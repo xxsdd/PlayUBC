@@ -1,3 +1,4 @@
+import {installCommunity} from './community.js';
 import ui from './en-CA.cjs';
 import {connectGuide} from './guide-data.js';
 import {campusAtlas} from './campus-atlas.js';
@@ -74,6 +75,7 @@ const updateJunction=addJunction(scene);
 const updateExchange=addExchangeRoute(scene);
 const updateLadner=ladnerClock(scene);
 const player=initPlayer(),held=new Set(),pointers=new Map();
+const community=installCommunity(scene,player);
 const jump=jumpMotion();
 function land(){jump.reset();player.jumpHeight=0;}
 land();
@@ -495,7 +497,7 @@ const campusAPI=Object.freeze({
   joinGuest:room.joinGuest,setNickname:room.setNickname,sendChat:room.sendChat,chatHistory:room.chatHistory,
   graphics:()=>({...display.read(),quality:lightingBudget.quality,activeQuality:quality.active,
     qualityOptions:quality.options,pixelRatio:renderer.getPixelRatio()}),setQuality,
-  snapshot,searchPlaces:(text,limit)=>searchCatalog(landmarks,text,limit),teleportPlace,teleportPoint,
+  snapshot,creations:community.list,searchPlaces:(text,limit)=>searchCatalog(landmarks,text,limit),teleportPlace,teleportPoint,
   drawNearby:(canvas,options)=>paintMap(canvas,player.p,player.yaw,options),
   nearbyMap:({radius}={})=>{
     const data=mapAround(player.p,radius);
@@ -598,6 +600,7 @@ function frame(now){
   if(network)time=Math.max(0,now/1000+clockOffset);else if(active)time+=dt;
   currentBuses=fleet.map(v=>busAt(v,time));currentBuses.forEach((b,i)=>models[i].update(b));
   const walking=stepWalk(dt);
+  community.step(now/1000,!room.choosing&&!firstCampusFrame&&!loadingQuality&&!settingsOpen&&!chat.editing,mapMode,message);
   sound.update(player,mapMode||settingsOpen||loadingQuality,walking,boosting());
   player.jumpHeight=jump.step(dt);
   if(player.mode==='ferrari'){

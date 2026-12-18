@@ -1,0 +1,11 @@
+{
+  "name":"playubc-community",
+  "private":true,
+  "scripts":{
+    "setup":"npm ci --prefix work --ignore-scripts && node tools/create.mjs setup",
+    "preview":"node tools/create.mjs preview",
+    "check":"node tools/create.mjs check",
+    "contribute":"node tools/create.mjs contribute",
+    "test":"node --test tools/*.test.mjs"
+  }
+}

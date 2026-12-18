@@ -1,5 +1,11 @@
 # UBC Simulator
 
+## Community contributions (v1)
+
+- GET /create/ serves the contributor instructions. GET /contributors/<github-login> returns the credited releases and direct game links. The Pages GET /build/live response adds an optional community array to the existing Studio response. A catalog failure must leave the game playable.
+- The public community branch in xxsdd/PlayUBC owns catalog.json. Its records use {id, author, site, kind, color, offset, parts}. The public schema and bounds are in work/pack-schema.mjs. Only additive, bounded, non-executable records from the authenticated PR author qualify for automatic merging. Only one record per submission. Code and external assets need normal review on main.
+- The query ?creation=<id> starts near a pack. window.ubcCampus.creations() lists installed records with their walkable approach and world coordinates. Approach a creation for its reaction and credit. The offline build accepts the identical data via the local preview command. The blank default is an empty array.
+
 ## Studio releases
 
 The Studio runs on a separate origin. The fragment carries a bearer invitation and is removed before any requests. Only the trusted editor uses Authorization headers. All writes require a matching Origin. Never expose invitation or owner URLs in issues, logs or previews.

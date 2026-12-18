@@ -7,7 +7,11 @@ async function boot(parts,mobile,studio){
   if(!trial){
     try{
       const res=await fetch('/build/live',{cache:'no-store',signal:AbortSignal.timeout(4000)});
-      if(res.ok)version=(await res.json()).id;
+      if(res.ok){
+        const live=await res.json();
+        version=live.id;
+        globalThis.__playUBCCommunity=live.community;
+      }
     }catch{/* Keep the packaged game playable during an outage. */}
   }
   if(!/^[a-f0-9-]{36}$/.test(version||''))version=null;
