@@ -1,0 +1,14 @@
+{
+  "name":"playubc-places",
+  "main":"worker.mjs",
+  "compatibility_date":"2026-05-01",
+  "workers_dev":false,
+  "preview_urls":false,
+  "vars":{"SITE_ORIGIN":"https://playubc.com","READ_ONLY":"false"},
+  "durable_objects":{"bindings":[{"name":"GUIDES","class_name":"Place"}]},
+  "migrations":[{"tag":"v1","new_sqlite_classes":["Place"]}],
+  "ratelimits":[
+    {"name":"EDIT_LIMIT","namespace_id":"67934","simple":{"limit":6,"period":60}},
+    {"name":"TOTAL_LIMIT","namespace_id":"67935","simple":{"limit":40,"period":60}}
+  ]
+}

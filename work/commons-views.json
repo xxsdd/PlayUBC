@@ -1,0 +1,452 @@
+{
+  "commons-nest": {
+    "title": "AMS Student Nest · 斜撑下的南入口",
+    "ref": "nest/u4.jpg",
+    "note": "以南端两根斜撑和挑空大厅外框对齐。",
+    "x": -73.99,
+    "z": 164.377,
+    "bearing": 318.1,
+    "pitch": 0,
+    "hfov": 63.5,
+    "shift": 0.32,
+    "opticalHeight": 1.55,
+    "date": "2025-06-15T04:19:00Z",
+    "cloud": 0.27,
+    "size": [
+      1500,
+      857
+    ]
+  },
+  "commons-knoll": {
+    "title": "The Knoll · 草坡与锯齿屋顶",
+    "ref": "nest/u0.jpg",
+    "note": "从广场上方看西立面，远处天际线是游戏原场景。",
+    "x": -193.23,
+    "z": 172.96,
+    "bearing": 35.95,
+    "pitch": 0,
+    "hfov": 66,
+    "shift": -0.04,
+    "opticalHeight": 15.25,
+    "date": "2025-06-14T22:25:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      857
+    ]
+  },
+  "commons-lee": {
+    "title": "Robert H. Lee Alumni Centre · 玻璃转角",
+    "ref": "alumni/r1-1.jpg",
+    "note": "从西南角看两面幕墙与入口。",
+    "x": -174.16,
+    "z": 201.55,
+    "bearing": 32.68,
+    "pitch": 0,
+    "hfov": 85.9,
+    "shift": 0.3095,
+    "opticalHeight": 1.2,
+    "date": "2025-06-14T23:55:00Z",
+    "cloud": 0.23,
+    "size": [
+      1500,
+      842
+    ]
+  },
+  "commons-life": {
+    "title": "UBC Life Building · 南入口",
+    "ref": "life/metcalfe.jpg",
+    "note": "近景以自行车架、窗框和字标配准。",
+    "x": -120.987,
+    "z": 23.929,
+    "bearing": 295.14,
+    "pitch": 0.655,
+    "hfov": 63.56,
+    "shift": 0,
+    "opticalHeight": 1.545,
+    "date": "2019-09-07T19:00:00Z",
+    "cloud": 0.69,
+    "size": [
+      1500,
+      1125
+    ]
+  },
+  "commons-field": {
+    "title": "MacInnes Field · 回看 Life 和 Nest",
+    "ref": "life/field3.jpg",
+    "note": "以前一轮的球场廊柱核对前后位置。",
+    "x": -24.65,
+    "z": 110.148,
+    "bearing": 326.595,
+    "pitch": 5.435,
+    "hfov": 66.446,
+    "shift": 0,
+    "opticalHeight": 1,
+    "date": "2025-06-14T22:25:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      999
+    ]
+  },
+  "commons-evening": {
+    "title": "校友中心 · 夜间灯光",
+    "ref": "alumni/r3-18.jpg",
+    "note": "参考照片的临时灯阵和人流未放入游戏。",
+    "x": -128.157,
+    "z": 184.344,
+    "bearing": 346.3,
+    "pitch": 0,
+    "hfov": 112,
+    "shift": 0.271,
+    "opticalHeight": 1.64,
+    "date": "2025-06-15T05:36:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      1003
+    ]
+  },
+  "commons-plaza": {
+    "title": "University Commons · 广场全景",
+    "ref": "plaza/08.jpg",
+    "note": "俯视草坡、广场、铺装与台阶。照片与现状的树木和铺装有年代差异。",
+    "x": -172.795,
+    "z": 209.664,
+    "bearing": 346,
+    "pitch": -39,
+    "hfov": 65,
+    "shift": 0,
+    "opticalHeight": 65,
+    "date": "2025-06-14T22:25:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      1085
+    ]
+  },
+  "commons-north": {
+    "title": "The Shadow · 从广场朝北",
+    "ref": "plaza/01.jpg",
+    "note": "以三种深浅的铺砖表现树影。枝叶按分枝算法生成，未逐砖描摹。",
+    "x": -179.023,
+    "z": 157.48,
+    "bearing": 331.5,
+    "pitch": 0,
+    "hfov": 67,
+    "shift": 0.06,
+    "opticalHeight": 1.67,
+    "date": "2025-06-14T22:25:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      1085
+    ]
+  },
+  "commons-south": {
+    "title": "University Boulevard · 广场南望",
+    "ref": "plaza/04.jpg",
+    "note": "从草坡边看向书店。",
+    "x": -186.156,
+    "z": 122.765,
+    "bearing": 178,
+    "pitch": 0,
+    "hfov": 76,
+    "shift": 0.076,
+    "opticalHeight": 1.61,
+    "date": "2025-06-14T22:25:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      1085
+    ]
+  },
+  "commons-science": {
+    "title": "Hebb Building 与 Abdul Ladha · 广场西侧",
+    "ref": "science/commons.png",
+    "note": "档案照片早于 Hebb 翻新，对照时保留现状改建部分。",
+    "x": -205,
+    "z": 96.64,
+    "bearing": 237.21,
+    "pitch": 0,
+    "hfov": 60.99,
+    "shift": 0.1,
+    "opticalHeight": 1.65,
+    "date": "2019-09-07T19:00:00Z",
+    "cloud": 0.69,
+    "size": [
+      1500,
+      1104
+    ]
+  },
+  "commons-ladha": {
+    "title": "Abdul Ladha Science Student Centre · 玻璃楼梯间",
+    "ref": "science/f0-0-0.jpg",
+    "note": "对照科学学生中心的挑檐与楼梯间。",
+    "x": -223.607,
+    "z": 147.967,
+    "bearing": 279.1,
+    "pitch": 0,
+    "hfov": 65,
+    "shift": 0.245,
+    "opticalHeight": 1.73,
+    "date": "2025-06-14T21:30:00Z",
+    "cloud": 0.23,
+    "size": [
+      1500,
+      1471
+    ]
+  },
+  "commons-bookstore": {
+    "title": "UBC Bookstore · 北立面橱窗",
+    "ref": "bookstore/u5.jpg",
+    "note": "以北侧书店转角为参照。",
+    "x": -216.28,
+    "z": 214.8,
+    "bearing": 145,
+    "pitch": 0,
+    "hfov": 64,
+    "shift": 0.16,
+    "opticalHeight": 1.8,
+    "date": "2025-06-15T04:19:00Z",
+    "cloud": 0.27,
+    "size": [
+      1500,
+      857
+    ]
+  },
+  "commons-heritage": {
+    "title": "Great Trek Cairn · 大迁徙纪念碑",
+    "ref": "heritage/g-5.jpg",
+    "note": "按 Main Mall 纪念碑位置放置，青铜纪念牌采用简化几何。",
+    "x": -415.532,
+    "z": 190.35,
+    "bearing": 57,
+    "pitch": -1,
+    "hfov": 60,
+    "shift": 0,
+    "opticalHeight": 1.55,
+    "date": "2019-09-07T19:00:00Z",
+    "cloud": 0.69,
+    "size": [
+      1500,
+      1125
+    ]
+  },
+  "commons-time": {
+    "title": "Millennial Time Machine · 暗箱马车",
+    "ref": "heritage/hero.jpg",
+    "note": "以玻璃亭短边和基座对齐，保留原测绘树木。",
+    "x": -488.041,
+    "z": -2.927,
+    "bearing": 45.54,
+    "pitch": 0,
+    "hfov": 72.6,
+    "shift": 0.182,
+    "opticalHeight": 1.82,
+    "date": "2025-06-15T04:19:00Z",
+    "cloud": 0.27,
+    "size": [
+      1500,
+      738
+    ]
+  },
+  "commons-carving": {
+    "title": "Irving K. Barber · 西门上方的两座石雕",
+    "ref": "heritage/m2-1.jpg",
+    "note": "保留上轮重建的西门，以原创低多边形几何近似石雕轮廓。",
+    "x": -390.68,
+    "z": 11.98,
+    "bearing": 62.02,
+    "pitch": 14.2,
+    "hfov": 92,
+    "shift": 0,
+    "opticalHeight": 1.42,
+    "date": "2019-09-07T19:00:00Z",
+    "cloud": 0.69,
+    "size": [
+      1500,
+      1125
+    ]
+  },
+  "commons-engineering": {
+    "title": "Engineering Cairn · 工程大红 E",
+    "ref": "engineering/e-0.jpg",
+    "note": "三角基座按草坪中的测绘开口定位。",
+    "x": -198.155565,
+    "z": 582.301847,
+    "bearing": 332.34,
+    "pitch": -2.73,
+    "hfov": 68.44,
+    "shift": 0,
+    "opticalHeight": 1.318,
+    "date": "2025-06-14T22:25:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      1000
+    ]
+  },
+  "commons-forest": {
+    "title": "Forest Sciences Centre · 林学院正门",
+    "ref": "forest/gate-3.jpeg",
+    "note": "沿 Main Mall 看正门，背景树冠沿用校园测绘。",
+    "x": -95.2026,
+    "z": 751.02262,
+    "bearing": 121.303,
+    "pitch": -0.13,
+    "hfov": 34.65,
+    "shift": 0.2211,
+    "opticalHeight": 1.59,
+    "date": "2025-06-14T22:25:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      1500
+    ]
+  },
+  "commons-gate": {
+    "title": "Sopron Gate · 林学院前木门",
+    "ref": "forest/gate-0.webp",
+    "note": "门柱对齐 OSM 木门线，从林学院西南侧斜望。",
+    "x": -36.546013,
+    "z": 845.800012,
+    "bearing": 341.989,
+    "pitch": 8.3,
+    "hfov": 68.65,
+    "shift": 0.10105,
+    "opticalHeight": 0.5723,
+    "date": "2025-06-14T22:25:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      1000
+    ]
+  },
+  "commons-asian": {
+    "title": "Asian Centre · 亚洲图书馆",
+    "ref": "asian/entrance.jpg",
+    "note": "从入口前庭看天窗、折面屋顶和水边小桥。",
+    "x": -737.894,
+    "z": 50.876,
+    "bearing": 245.98,
+    "pitch": 4.1,
+    "hfov": 58,
+    "shift": 0,
+    "opticalHeight": 1.62,
+    "date": "2019-09-07T19:00:00Z",
+    "cloud": 0.69,
+    "size": [
+      1500,
+      1125
+    ]
+  },
+  "commons-law": {
+    "title": "Allard Hall · 法学院临街面",
+    "ref": "law/d3.jpg",
+    "note": "沿 East Mall 看法学院转角与玻璃长窗。避开近景树木，两版机位均前移并使用广角。",
+    "x": -449.43,
+    "z": -314.86,
+    "bearing": 110.4,
+    "pitch": 0,
+    "hfov": 101,
+    "shift": 0.265,
+    "opticalHeight": 1.75,
+    "date": "2025-06-14T23:50:00Z",
+    "cloud": 0.23,
+    "size": [
+      1500,
+      997
+    ]
+  },
+  "commons-court": {
+    "title": "Allard Hall · 庭院",
+    "ref": "law/d14.jpg",
+    "note": "庭院机位前移避树。木柱保留位置和体量，未临摹原雕刻。",
+    "x": -418.69,
+    "z": -338,
+    "bearing": 162,
+    "pitch": 0,
+    "hfov": 103,
+    "shift": 0.31,
+    "opticalHeight": 2.2,
+    "date": "2025-06-14T22:25:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      777
+    ]
+  },
+  "commons-rose": {
+    "title": "UBC Rose Garden · 花架与北岸山景",
+    "ref": "rose/meerman.jpg",
+    "note": "按花架与两侧花池匹配视线。山线根据高程数据简化，保留原有平滑地形。",
+    "x": -612.175,
+    "z": -205.08,
+    "bearing": 330.71,
+    "pitch": -2.5,
+    "hfov": 67.37,
+    "shift": 0,
+    "opticalHeight": 4.05,
+    "date": "2025-06-14T22:25:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      1125
+    ]
+  },
+  "commons-chan": {
+    "title": "Chan Centre · 音乐厅入口",
+    "ref": "chan/c0.jpg",
+    "note": "从入口坡道仰望金属圆筒，按门窗高度与檐口反推透视。",
+    "x": -561.05,
+    "z": -216.54,
+    "bearing": 57.1,
+    "pitch": 23.8,
+    "hfov": 96,
+    "shift": 0,
+    "opticalHeight": 1.48,
+    "date": "2019-09-07T19:00:00Z",
+    "cloud": 0.69,
+    "size": [
+      1500,
+      998
+    ]
+  },
+  "commons-concert": {
+    "title": "Chan Centre · 蓝调时刻",
+    "ref": "chan/c3.jpg",
+    "note": "从道路一侧望向玻璃大厅，比较傍晚的内透光和弧形屋顶。",
+    "x": -576.36,
+    "z": -206.39,
+    "bearing": 69.8,
+    "pitch": 0,
+    "hfov": 78,
+    "shift": 0.08,
+    "opticalHeight": 4.9,
+    "date": "2025-06-15T04:19:00Z",
+    "cloud": 0.27,
+    "size": [
+      1500,
+      999
+    ]
+  },
+  "commons-museum": {
+    "title": "Museum of Anthropology · 西侧水面",
+    "ref": "moa/m-3.jpeg",
+    "note": "按倒影池岸线和大厅立柱估算。参考照片摄于 2015 年，早于 2024 年抗震改造。",
+    "x": -909.89115,
+    "z": -227.28795,
+    "bearing": 112.278,
+    "pitch": 8.189,
+    "hfov": 91.2974,
+    "shift": 0.05081,
+    "opticalHeight": 2.58,
+    "date": "2025-06-15T00:30:00Z",
+    "cloud": 0.1,
+    "size": [
+      1500,
+      844
+    ]
+  }
+}

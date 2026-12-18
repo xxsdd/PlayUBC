@@ -1,0 +1,16 @@
+node_modules/
+outputs/
+work/cloudflare/public/
+.wrangler/
+.dev.vars*
+.env*
+*.log
+*.pem
+*.key
+*.pfx
+*.sqlite*
+__pycache__/
+.DS_Store
+Thumbs.db
+playwright-report/
+test-results/

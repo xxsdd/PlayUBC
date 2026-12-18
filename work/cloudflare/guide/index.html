@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en-CA">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Campus guide · PlayUBC</title>
+<link rel="stylesheet" href="guide.css">
+<script defer src="guide.js"></script>
+<header><nav><a href="/">← PlayUBC</a><a href="https://github.com/xxsdd/PlayUBC">GitHub ↗</a></nav>
+<div><small>VANCOUVER &nbsp; / &nbsp; POINT GREY</small><h1>Campus guide</h1>
+<p>Share a study spot, a shortcut or a detail worth finding.</p></div></header>
+<main>
+<section><label for="place">Landmark</label><select disabled id="place"></select>
+<form id="guide"><fieldset disabled id="fields">
+<label for="description">Local notes</label>
+<textarea id="description" rows="4" maxlength="400" placeholder="What should a first-time visitor look for?"></textarea>
+<p>English · 400 characters max · No links or personal details</p>
+<label for="category">Category</label><select id="category"></select>
+<fieldset id="facilities"><legend>Facilities</legend></fieldset>
+<fieldset id="accessibility"><legend>Accessibility</legend></fieldset>
+<p>Anyone can edit. All revisions stay public. Check access details with the venue before visiting.</p>
+<button type="submit">Publish changes</button>
+</fieldset></form>
+<p role="status" id="status">Loading places…</p>
+<button id="refresh" hidden>Reload latest revision</button></section>
+<section><h2>Revision history</h2><p>Restoring a version adds a new entry.</p>
+<div id="history"></div><button id="older" hidden>Older revisions</button>
+<div id="original"></div></section>
+</main>
+</html>

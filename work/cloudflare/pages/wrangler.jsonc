@@ -1,0 +1,10 @@
+{
+  "name":"ubc-simulator",
+  "compatibility_date":"2026-05-01",
+  "pages_build_output_dir":"../public",
+  "services":[
+    {"binding":"PLACES_SERVICE","service":"playubc-places"},
+    {"binding":"ROOM_SERVICE","service":"ubc-simulator"},
+    {"binding":"FEEDBACK_SERVICE","service":"playubc-feedback"}
+  ]
+}

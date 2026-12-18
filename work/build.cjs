@@ -1,0 +1,33 @@
+const fs=require('node:fs'),path=require('node:path'),esbuild=require('esbuild');
+const root=__dirname,dest=path.join(root,'..','outputs','UBC Simulator');
+const ui=require('./en-CA.cjs');
+// The initial frame and loading worker run before the game bundle.
+function renderTemplate(file){
+ return fs.readFileSync(path.join(root,file),'utf8').replace(/\{\{(\w+)\}\}/g,(_,key)=>{
+   const value=ui[key];
+   if(typeof value!=='string'||/['"<>&\\\r\n]/.test(value))throw Error('Invalid template label: '+key);
+   return value;
+ });
+}
+// Use the same bundle and attribution path for release and replay verification.
+function gameDocument(contents,online){
+ const entry=path.join(root,'game.js');
+ const input=contents===undefined?{entryPoints:[entry]}:{stdin:{contents,resolveDir:root,sourcefile:entry,loader:'js'}};
+ const result=esbuild.buildSync({...input,bundle:true,write:false,platform:'browser',format:'iife',minify:true,legalComments:'inline',loader:{'.jpg':'dataurl','.png':'dataurl','.bin':'binary'},target:'es2021'});
+ const bundle=result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script');
+ const surfaces=require('./read-surfaces.cjs')();
+ if(!/^[a-zA-Z0-9:;,_={}./+"\[\]-]+$/.test(surfaces))throw Error('Unexpected surface data');
+ const intro=renderTemplate('campus-intro.js');
+ const html=renderTemplate('game-frame.html').replace('<!-- GAME_BUNDLE -->',()=>'<script>'+intro+'</script>'+(online?online(bundle,JSON.parse(surfaces)):'<script>globalThis.__ubcSurfaces23='+surfaces+';</script><script>'+bundle+'</script>'));
+ const licenses=['three','suncalc'].map(p=>fs.readFileSync(path.join(root,'node_modules',p,'LICENSE'),'utf8')).join('\n\n');
+ const game=html.replace('</html>','<!-- '+fs.readFileSync(path.join(root,'terrain-attribution.md'),'utf8').replace(/-->/g,'-- >')+'\n\n'+licenses.replace(/-->/g,'--&gt;')+'\n--></html>');
+ return {game,html};
+}
+module.exports={gameDocument,renderTemplate};
+if(require.main===module){
+  fs.mkdirSync(dest,{recursive:true});
+  fs.copyFileSync(path.join(root,'room.py'),path.join(dest,'room.py'));
+  const {game}=gameDocument();
+  fs.writeFileSync(path.join(dest,'index.html'),game);
+  console.log('Offline game:',dest,Buffer.byteLength(game),'bytes');
+}

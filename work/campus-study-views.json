@@ -1,0 +1,154 @@
+{
+  "mall": {
+    "file": "library-1615068633.jpg",
+    "x": -459.0,
+    "z": 92.19,
+    "bearing": 151,
+    "date": "2022-09-11T19:00:00Z",
+    "author": "jeepjockey",
+    "source": "https://kartaview.org/details/6137241/5/track-info",
+    "title": "Main Mall 步行轴",
+    "reportedHeading": 139.35,
+    "pitch": -4,
+    "hfov": 77,
+    "cloud": 0.63,
+    "shotDay": "2022-09-11",
+    "size": [
+      1200,
+      675
+    ]
+  },
+  "marine": {
+    "file": "museum-70107437.jpg",
+    "x": -782.07,
+    "z": -362.82,
+    "bearing": 234,
+    "date": "2017-07-12T19:00:00Z",
+    "author": "eeko1",
+    "source": "https://kartaview.org/details/495011/166/track-info",
+    "title": "Cecil Green Park Road",
+    "reportedHeading": 247.8,
+    "pitch": 3,
+    "hfov": 83,
+    "cloud": 0.58,
+    "shotDay": "2017-07-12",
+    "size": [
+      1200,
+      676
+    ]
+  },
+  "exchange": {
+    "file": "exchange-43157026.jpg",
+    "x": 64.63,
+    "z": -32.03,
+    "bearing": 269,
+    "date": "2017-06-08T19:00:00Z",
+    "author": "eeko2",
+    "source": "https://kartaview.org/details/465473/1709/track-info",
+    "title": "UBC Exchange 总站",
+    "reportedHeading": 165.17,
+    "pitch": 3.6,
+    "hfov": 83,
+    "cloud": 0.96,
+    "shotDay": "2017-06-08",
+    "size": [
+      1200,
+      675
+    ]
+  },
+  "village": {
+    "file": "village-262070693.jpg",
+    "x": 781.11,
+    "z": 1514.21,
+    "bearing": 29,
+    "date": "2018-06-06T19:00:00Z",
+    "author": "Rob Leslie",
+    "source": "https://kartaview.org/details/1226901/12/track-info",
+    "title": "Wesbrook Village · Webber Lane",
+    "reportedHeading": 33.72,
+    "pitch": 1,
+    "hfov": 75,
+    "cloud": 0.54,
+    "shotDay": "2018-06-06",
+    "size": [
+      1200,
+      900
+    ]
+  },
+  "sports": {
+    "file": "stadium-136203351.jpg",
+    "x": 528.7,
+    "z": 771.13,
+    "bearing": 150,
+    "date": "2017-10-02T19:00:00Z",
+    "author": "eeko1",
+    "source": "https://kartaview.org/details/930853/3380/track-info",
+    "title": "体育区 · Wesbrook Mall",
+    "reportedHeading": 181.59,
+    "pitch": 5,
+    "hfov": 75,
+    "cloud": 0.06,
+    "shotDay": "2017-10-02",
+    "size": [
+      1200,
+      676
+    ]
+  },
+  "garden": {
+    "file": "garden-236733005.jpg",
+    "x": -138.75,
+    "z": 1457.33,
+    "bearing": 150,
+    "date": "2018-04-30T19:00:00Z",
+    "author": "eeko1",
+    "source": "https://kartaview.org/details/1173899/1915/track-info",
+    "title": "植物园外围 · Southwest Marine Drive",
+    "reportedHeading": 199.26,
+    "pitch": 6,
+    "hfov": 80,
+    "cloud": 0.5,
+    "shotDay": "2018-04-30",
+    "size": [
+      1200,
+      675
+    ]
+  },
+  "farm": {
+    "file": "farm-160447055.jpg",
+    "x": 646.25,
+    "z": 1701.45,
+    "bearing": 115,
+    "date": "2017-11-09T19:00:00Z",
+    "author": "eeko1",
+    "source": "https://kartaview.org/details/966399/444/track-info",
+    "title": "农场外围 · Ross Drive",
+    "reportedHeading": 83.16,
+    "pitch": 4,
+    "hfov": 81,
+    "cloud": 0.88,
+    "shotDay": "2017-11-09",
+    "size": [
+      1200,
+      676
+    ]
+  },
+  "residence": {
+    "file": "housing-48877141.jpg",
+    "x": -487.56,
+    "z": 687.31,
+    "bearing": 333,
+    "date": "2017-06-21T19:00:00Z",
+    "author": "eeko1",
+    "source": "https://kartaview.org/details/472099/3151/track-info",
+    "title": "宿舍区 · Lower Mall",
+    "reportedHeading": 14.59,
+    "pitch": 4,
+    "hfov": 79,
+    "cloud": 0.06,
+    "shotDay": "2017-06-21",
+    "size": [
+      1200,
+      676
+    ]
+  }
+}

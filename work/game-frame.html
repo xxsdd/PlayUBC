@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="{{locale}}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>UBC Simulator</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;font:14px/1.35 system-ui,"Microsoft YaHei",sans-serif;color:#203438}body{height:100dvh}.world{position:relative;min-height:0;isolation:isolate;overflow:hidden;background:#435251}.world>canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}.clockbox,.locator,.map-panel{position:absolute;z-index:1;background:#fbfcf8;color:#183339;border:1px solid #667c744d;border-radius:6px;box-shadow:0 2px 9px #13262645}.clockbox{top:12px;left:12px;padding:8px 11px;display:grid;grid-template-columns:auto auto;gap:0 12px;align-items:center}.clockbox time{font-size:clamp(19px,2.1vw,29px);font-weight:750;font-variant-numeric:tabular-nums;grid-row:span 2}.clockbox small{font-size:10px;color:#526560}.weather{font:inherit;font-size:12px;border:0;padding:0;text-align:left;color:inherit;background:none;cursor:pointer}.weather:disabled{cursor:default}.locator{right:12px;top:12px;width:clamp(148px,18vw,214px);padding:4px;overflow:hidden;cursor:pointer;text-align:left;font:inherit}.locator canvas{display:block;width:100%;height:auto;border-radius:3px}.locator strong{display:block;padding:4px 3px 1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}.locator b{position:absolute;right:8px;top:8px;font:700 11px/18px system-ui;padding:0 4px;background:#fffefaec;border-radius:2px}.map-panel{top:12px;right:12px;padding:6px;max-width:min(268px,55%)}.map-panel input{width:100%;padding:5px 7px;border:1px solid #bac5bc;border-radius:3px}.map-panel div{display:flex;gap:4px;flex-wrap:wrap}.map-panel button,nav button,nav select{font:inherit;cursor:pointer}.map-panel button{padding:3px 6px}.map-panel [data-hits]{display:grid;gap:2px}.map-panel [data-hits] button{text-align:left}.map-panel div:not(:empty){margin-top:4px}.map-panel small{display:block;color:#226553;margin-top:4px}.world [hidden]{display:none}@media(max-width:580px){.clockbox{left:6px;top:6px;display:flex;flex-direction:column;align-items:flex-start;gap:0;padding:4px 7px;max-width:49%}.clockbox small{font-size:9px}.weather{font-size:10px}.locator,.map-panel{top:6px;right:6px}.locator{width:116px}.locator strong{font-size:10px}.locator b{font-size:9px}}
+body{display:block;background:#435251;overflow:hidden;--ink:#102733;--foam:#f5faf7;--mint:#99dcbe}
+.world{height:100%}
+.world>.atlas{pointer-events:none}
+body:has(canvas[aria-busy]) :is(.readouts,.weather,.locator,.console,#guide,.credit),.console:has(nav:empty){visibility:hidden}
+.world{--inset:12px;--map-width:clamp(148px,18vw,214px)}
+.locator{width:var(--map-width)}
+.readouts{position:absolute;top:var(--inset);left:var(--inset);z-index:1;display:grid;justify-items:start;gap:8px}
+.clockbox{display:flex;flex-direction:column;position:static;line-height:1.2;gap:2px;max-width:none;border-radius:12px}
+.online,.weather{color:#f8fffc;background:#0c2330ef;border:1px solid #ffffff2b;border-radius:13px;box-shadow:0 3px 12px #051c2d42;font:700 17px/1.25 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:9px;cursor:pointer}
+.online{padding:10px 14px;white-space:nowrap}
+.online svg{width:24px;height:24px;color:var(--mint)}
+.weather{position:absolute;top:var(--inset);right:calc(var(--inset) + var(--map-width) + 10px);z-index:1;padding:6px 12px 6px 7px;gap:6px}
+.weather span,.weather svg{display:block;width:46px;height:46px}
+.weather div{display:grid;gap:2px}
+.weather small{font-size:10px;font-weight:500;color:#c5e4db}
+.locator[hidden]~.weather{right:var(--inset)}
+@media(max-width:580px){
+  .world{--inset:6px;--map-width:116px}
+  .online{font-size:14px;gap:5px;padding:7px 9px}
+  .online svg{width:19px;height:19px}
+  .weather{font-size:14px;padding:4px 7px;gap:3px;right:calc(var(--map-width) + 12px)}
+  .weather span,.weather svg{width:33px;height:33px}
+  .weather small{font-size:9px}
+}
+@media(max-width:365px){.weather{flex-direction:column;text-align:center}.weather div{gap:0}.clockbox small{font-size:8px}}
+.console,#guide{position:fixed;left:50%;transform:translateX(-50%);color:var(--foam);font:600 13px/1.4 "Segoe UI","Microsoft YaHei",sans-serif}
+.console{bottom:max(25px,env(safe-area-inset-bottom));max-width:calc(100vw - 16px);width:max-content;pointer-events:none}
+nav,#guide,.status:not(:empty){background:rgba(11,32,44,.94);border:1px solid #badbd334;box-shadow:0 6px 22px #04182441;pointer-events:auto}
+nav{display:flex;align-items:center;gap:2px;border-radius:16px;padding:5px}
+nav button,nav label,.map-panel button{background:none;border:0;font:inherit;display:flex;align-items:center;justify-content:center;gap:7px;padding:0 10px;height:42px;color:inherit;cursor:pointer;border-radius:11px;white-space:nowrap}
+nav [hidden],#guide[hidden]{display:none}
+nav svg{fill:none;stroke:currentColor;width:20px;height:20px;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav kbd{font:600 11px/18px "Segoe UI",sans-serif;color:#cee0e6;background:#d5eff31a;border:1px solid #ffffff24;min-width:19px;border-radius:5px}
+nav button:hover,nav label:hover,nav label:focus-within,nav [aria-expanded=true]{background:#315060}
+nav [aria-pressed=true]{color:var(--ink);background:var(--mint)}
+nav [aria-pressed=true] kbd{background:#10273319;color:inherit}
+nav label{position:relative;color:#ffda91}
+nav label small{font:600 12px "Segoe UI";font-variant-numeric:tabular-nums}
+nav select{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:16px}
+.status{display:flex;gap:12px;justify-content:center;align-items:center;margin:0 auto 8px;width:fit-content;max-width:100%;background:#0b202ce8;border-radius:10px;font-size:13px;text-align:center}
+.status:has(:not(:empty)){padding:7px 14px}
+.status:has(:empty+:empty),.status span:empty{display:none}
+#velocity{color:var(--mint);font-variant-numeric:tabular-nums;white-space:nowrap}
+#guide{left:auto;right:12px;transform:none;z-index:2;display:flex;flex-direction:column;gap:9px;width:min(320px,calc(100vw - 24px));max-height:min(42dvh,calc(100dvh - var(--chat-top) - 18px));top:var(--chat-top);border-radius:16px;padding:12px;line-height:1.65;font-weight:400;overflow-wrap:anywhere}
+#guide output{display:block;overflow:auto;overscroll-behavior:contain;color:#c5e4db}
+#guide input{width:100%;flex:none;border:1px solid #badbd34d;border-radius:9px;background:#071923;color:inherit;padding:7px 10px;font:inherit;font-size:16px;outline-color:var(--mint)}
+@media(max-width:580px){#guide{right:6px;width:min(290px,calc(100vw - 12px))}}
+footer{font-size:11px;border-top:1px solid #ffffff30;padding-top:10px;margin-top:12px;color:#cedbdf}
+footer a,.credit a{color:inherit}
+.credit{position:fixed;right:0;bottom:0;padding:2px 7px;font-size:10px;background:#0b202cb8;color:white}
+.map-panel{padding:12px;border-radius:14px;max-height:calc(100% - 105px);overflow:auto}
+.map-panel button{background:#dfebe6;font-size:12px;padding:0 8px;height:32px}
+.map-panel button:hover{background:var(--mint)}
+.map-panel input{padding:9px;border-radius:8px}
+@media(max-width:860px){nav kbd{display:none}nav button,nav label{padding:0 8px;gap:4px}}
+@media(max-width:630px){nav{gap:0;padding:3px}nav button,nav label{font-size:10px;flex-direction:column;gap:2px;height:48px;min-width:clamp(38px,12vw,52px);padding:0 2px}nav label small{display:none}.map-panel{max-width:60%}.status{font-size:11px}}
+
+.map-panel{width:294px;padding:16px;box-shadow:0 8px 32px #051f3436;color:var(--ink)}
+.map-panel header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;font-weight:700;font-size:18px}
+.map-panel header button{border-radius:50%;font:22px Arial;width:30px;height:30px}
+.search{display:flex;align-items:center;border:1px solid #b4c6c8;background:white;padding:0 9px;border-radius:10px}
+.search svg{width:18px;color:#55727b}
+.map-panel input{border:0;min-width:0;background:transparent;font:inherit;outline:none}
+.search:focus-within{border-color:#007755}
+.map-panel .zoom:not(:empty){margin:12px 0 16px;gap:5px}
+.zoom button{height:36px;font-weight:600;flex:auto}
+.zoom button:nth-child(-n+2){width:34px;font:20px Arial}
+.zoom [data-map=me]{background:#126359;color:white}
+.map-panel [data-hits] button{justify-content:start;height:auto;min-height:34px}
+.map-panel .legend{border-top:1px solid #d5dfdb;padding-top:12px;justify-content:space-between;font-size:11px}
+.legend span:before{content:"";display:inline-block;margin-right:5px;border-radius:50%;width:9px;height:9px;background:#086650}
+.legend span:first-child:before{background:#df482f;clip-path:polygon(50% 0,100% 100%,50% 80%,0 100%);border-radius:0}
+.legend span:last-child:before{background:#b86a46;height:3px;width:13px;vertical-align:middle;border-radius:1px}
+.map-panel small{color:#547179;margin-top:10px}
+body:has(.map-panel:not([hidden])) :is(nav,#guide,.readouts,.weather){display:none}
+@media(max-width:630px){.map-panel{padding:10px;max-width:calc(100% - 12px)}.map-panel .legend,.map-panel small{display:none}.map-panel header{font-size:15px;margin-bottom:4px}.map-panel .zoom:not(:empty){margin:6px 0 0}}
+
+.world>canvas[tabindex]{cursor:none}
+.world>canvas[tabindex].pointer{cursor:auto}
+.world>canvas[tabindex].navigating{cursor:crosshair}
+.world>canvas[aria-hidden=true]{background:#435251}
+#arrival{
+  --edge:clamp(10px,1.2vw,24px);
+  --above-controls:calc(max(25px,env(safe-area-inset-bottom)) + var(--controls-height,96px) + 12px);
+  position:fixed;left:var(--edge);bottom:var(--above-controls);pointer-events:none;
+  width:max-content;max-width:min(92vw,880px);text-align:center;overflow-wrap:anywhere;
+  color:white;font:700 clamp(32px,2.2vw,44px)/1.14 "Segoe UI",sans-serif;
+  transform-origin:bottom left;transform:translateX(0) scale(.5);
+  transition:transform 1.6s cubic-bezier(.42,0,.22,1);
+}
+#arrival:not(:empty){
+  padding:.32em .74em .38em;border-radius:.45em;background:rgba(9,31,43,.92);
+  border:1px solid #badbd355;box-shadow:0 5px 20px #04182438;
+}
+#arrival b{display:block;font-weight:inherit;text-wrap:balance}
+#arrival span{display:block;color:var(--mint);font-size:.49em;font-weight:600;line-height:1.3;
+  opacity:0;max-height:0;overflow:hidden;transition:opacity .45s,max-height .65s .3s}
+#arrival.show{
+  transform:translateX(calc(50vw - var(--edge) - 50%)) scale(1);
+  transition:none;
+}
+#arrival.show span{opacity:1;max-height:4em;padding-bottom:.22em;transition:none}
+body:has(.map-panel:not([hidden])) #arrival,body:has(canvas[aria-busy]) #arrival{display:none}
+@media(min-width:2200px){
+  #arrival:not(.show){bottom:max(32px,env(safe-area-inset-bottom));
+    transition:transform 1.6s cubic-bezier(.42,0,.22,1),bottom .65s .95s}
+}
+@media(max-width:630px),(max-height:490px){
+  #arrival{font-size:clamp(23px,6.2vw,26px)}
+  #arrival:not(.show){transform:translateX(0) scale(.6)}
+}
+@media(prefers-reduced-motion:reduce){#arrival,#arrival *{transition:none!important}}
+.console.joining{bottom:max(32px,19dvh);width:min(92vw,clamp(440px,36vw,650px))}
+.joining nav{padding:8px;gap:6px;border-radius:22px;box-shadow:0 9px 36px #04182466}
+.joining nav button{flex:1;flex-direction:row;height:clamp(58px,8dvh,92px);font-size:clamp(17px,1.55vw,26px);font-weight:700;border-radius:15px;gap:12px}
+.joining nav button:first-child{flex:1.35;font-size:clamp(20px,1.8vw,32px)}
+.joining nav button:first-child:hover{background:#b5f5d9}
+.joining nav kbd{font-size:14px;line-height:24px;padding:0 6px}
+.joining .status{font-size:clamp(15px,1.2vw,20px);margin-bottom:12px}
+.joining .status:not(:has([contenteditable])){cursor:pointer}
+.joining #tip[contenteditable]{min-width:9em;text-align:left}
+@media(max-height:490px){.console.joining{bottom:12dvh}}
+.credit button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
+#sources{margin:auto;width:min(90vw,420px);background:#102733;color:#fff;padding:18px;border-radius:14px;border:none}
+@supports not selector(:popover-open){#sources{display:none}}
+.status #tip[contenteditable]{min-width:6em;max-height:4em;overflow:auto;overflow-wrap:anywhere;text-align:left;font-size:16px}
+</style></head><body>
+<main class="world"><canvas tabindex="0" aria-label="{{game}}"></canvas>
+<div class="readouts">
+<button class="online" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 20v-1a6 6 0 0 1 6-5h2a6 6 0 0 1 6 5v1M16 4a4 4 0 0 1 0 8M18 15q4 1 4 5"/></svg><span data-ubc-online></span></button>
+<div class="clockbox"><time data-ubc-clock>--:--</time><small>{{location}}</small></div>
+</div>
+<button class="locator" data-ubc-map-toggle title="{{openMap}} (M)" aria-label="{{openMap}}"><canvas width="380" height="240" data-ubc-minimap></canvas><b>N ↑</b><strong data-street>UBC Vancouver</strong></button>
+<section class="map-panel" aria-label="{{mapControls}}" hidden>
+<header>{{campusMap}}<button data-map="close" aria-label="{{resume}}" title="{{resume}} (M)">×</button></header>
+<label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input type="search" placeholder="{{search}}" aria-label="{{find}}" autocomplete="off"></label>
+<div data-hits></div>
+<div class="zoom"><button data-map="out" aria-label="{{zoomOut}}">−</button><button data-map="in" aria-label="{{zoomIn}}">＋</button><button data-map="all">{{campus}}</button><button data-map="me">{{locate}}</button></div>
+<div class="legend"><span>{{here}}</span><span>{{docks}}</span><span>{{routes}}</span></div>
+<small>{{teleport}}</small>
+</section></main>
+<div id="arrival" role="status"></div>
+<div class="console"><div class="status"><span id="velocity"></span><span id="tip"></span></div><nav aria-label="{{controls}}"></nav></div>
+<div class="credit">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · <button popovertarget="sources">TransLink</button></div>
+<footer id="sources" popover>Route and arrival data used in this product or service is provided by permission of TransLink. TransLink assumes no responsibility for the accuracy or currency of the Data used in this product or service. · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · UBC Campus + Community Planning · Terrain Tiles · Independent fan project.</footer>
+<aside id="guide" hidden><output role="log" aria-live="polite"></output><input id="chat-input" aria-label="{{room}}" enterkeyhint="send" autocomplete="off"></aside>
+<!-- GAME_BUNDLE -->
+</body></html>

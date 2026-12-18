@@ -1,0 +1,221 @@
+{
+  "station-hub": {
+    "title": "总站 · 司机休息室与宿舍裙楼",
+    "ref": "terminal/115829.jpg",
+    "note": "用门口折角、雨棚消失点和路缘弧线配准。",
+    "x": 33.43,
+    "z": -0.1,
+    "bearing": 349.7,
+    "pitch": 0,
+    "hfov": 64,
+    "shift": 0.106,
+    "opticalHeight": 1.49,
+    "date": "2019-09-07T19:00:00Z",
+    "cloud": 0.69,
+    "size": [
+      1500,
+      844
+    ],
+    "transitTime": 549
+  },
+  "station-tower": {
+    "title": "Exchange Residence · 西北街角",
+    "ref": "res/d0.jpg",
+    "note": "沿 Wesbrook Mall 向南看四翼宿舍，采用建筑摄影的竖向移轴。",
+    "x": 34.45,
+    "z": -243.04,
+    "bearing": 192.9,
+    "pitch": 0,
+    "hfov": 68.3,
+    "shift": 0.3527,
+    "opticalHeight": 1.65,
+    "date": "2025-06-14T22:25:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      1125
+    ]
+  },
+  "station-pool": {
+    "title": "UBC Aquatic Centre · 站台侧",
+    "ref": "aqua/14.webp",
+    "note": "隔街的高机位，泳馆折线屋顶横跨站台。",
+    "x": 2.94,
+    "z": 35.46,
+    "bearing": 325.99,
+    "pitch": 0,
+    "hfov": 94,
+    "shift": 0.105,
+    "opticalHeight": 16.13,
+    "date": "2025-06-15T04:19:00Z",
+    "cloud": 0.27,
+    "size": [
+      1500,
+      942
+    ]
+  },
+  "station-arrival": {
+    "title": "下客区 · 木梁与玻璃雨棚",
+    "ref": "terminal/123113.jpg",
+    "note": "照片中的公交班次和人流没有固定到本次游戏画面。",
+    "x": 26.23,
+    "z": -13.52,
+    "bearing": 353,
+    "pitch": 0,
+    "hfov": 69,
+    "shift": 0.072,
+    "opticalHeight": 1.5,
+    "date": "2019-09-07T19:00:00Z",
+    "cloud": 0.69,
+    "size": [
+      1500,
+      1000
+    ],
+    "transitTime": 549
+  },
+  "station-bay": {
+    "title": "南侧站台 · 7 号湾",
+    "ref": "terminal/120542.jpg",
+    "note": "照片拍于 2019 年，南侧施工围挡已省略。",
+    "x": 92.11,
+    "z": -9.35,
+    "bearing": 253,
+    "pitch": 0,
+    "hfov": 68,
+    "shift": 0.115,
+    "opticalHeight": 1.68,
+    "date": "2019-09-07T19:00:00Z",
+    "cloud": 0.69,
+    "size": [
+      1500,
+      1000
+    ]
+  },
+  "station-gym": {
+    "title": "War Memorial Gym · 南立面",
+    "ref": "gym/wiki2.jpg",
+    "note": "2009 年原拍摄点现被 Central 遮挡。两版同向前移、扩大视野，檐口透视比原片强。",
+    "x": 48.01,
+    "z": 109.74,
+    "bearing": 331.93,
+    "pitch": 0,
+    "hfov": 134.64,
+    "shift": 0,
+    "opticalHeight": 6.85,
+    "date": "2025-11-23T21:58:00Z",
+    "cloud": 0.85,
+    "size": [
+      1500,
+      1125
+    ]
+  },
+  "station-stairs": {
+    "title": "宿舍南端 · 台阶与车库",
+    "ref": "res/d18.jpg",
+    "note": "台阶通向架空平台。台阶和平台仅作外观。",
+    "x": 87.55,
+    "z": -18.93,
+    "bearing": 326.9,
+    "pitch": 0,
+    "hfov": 63.1,
+    "shift": 0.3,
+    "opticalHeight": 1.65,
+    "date": "2025-06-14T22:25:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      1125
+    ]
+  },
+  "station-entry": {
+    "title": "泳馆 · 入口折檐",
+    "ref": "aqua/2.webp",
+    "note": "原停车场轮廓在地下，修前画面可能受旧地面模型遮挡。",
+    "x": -60.65,
+    "z": 23.94,
+    "bearing": 2.7,
+    "pitch": 0,
+    "hfov": 100,
+    "shift": 0.301,
+    "opticalHeight": 1.47,
+    "date": "2025-06-15T04:19:00Z",
+    "cloud": 0.27,
+    "size": [
+      1500,
+      1122
+    ]
+  },
+  "station-field": {
+    "title": "MacInnes Field · 球场与长廊",
+    "ref": "field/field2.png",
+    "note": "地上恢复为人造草坪。远处 UBC Life Building 仍使用旧通用立面。",
+    "x": -26.5,
+    "z": 107.2,
+    "bearing": 321.3,
+    "pitch": 3,
+    "hfov": 47,
+    "shift": 0,
+    "opticalHeight": 1.65,
+    "date": "2025-06-14T22:25:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      1085
+    ]
+  },
+  "station-gate": {
+    "title": "宿舍 · 北侧公交通道",
+    "ref": "terminal/120303.jpg",
+    "note": "前景靠近巴士进出口。",
+    "x": 42.3,
+    "z": -167.54,
+    "bearing": 254,
+    "pitch": 0,
+    "hfov": 72,
+    "shift": 0.048,
+    "opticalHeight": 1.82,
+    "date": "2019-09-07T19:00:00Z",
+    "cloud": 0.69,
+    "size": [
+      1500,
+      1000
+    ]
+  },
+  "station-west": {
+    "title": "宿舍 · 西侧入口",
+    "ref": "res/d21.jpg",
+    "note": "街角入口、玻璃和门廊。",
+    "x": -67,
+    "z": -173,
+    "bearing": 114,
+    "pitch": 0,
+    "hfov": 105,
+    "shift": 0.305,
+    "opticalHeight": 2,
+    "date": "2025-06-14T22:25:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      1125
+    ]
+  },
+  "station-plaza": {
+    "title": "站前全景 · 宿舍与站台",
+    "ref": "res/d23.jpg",
+    "note": "实景为繁忙时段。游戏保留原 68 路模拟班次。",
+    "x": 6.77,
+    "z": 10.2,
+    "bearing": 15,
+    "pitch": 0,
+    "hfov": 71,
+    "shift": 0.161,
+    "opticalHeight": 1.65,
+    "date": "2025-06-14T22:25:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      844
+    ],
+    "transitTime": 549
+  }
+}

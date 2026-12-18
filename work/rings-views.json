@@ -1,0 +1,290 @@
+{
+  "rings-plaza": {
+    "title": "University Commons · 广场全景",
+    "ref": "plaza/08.jpg",
+    "note": "俯视草坡、广场、铺装与台阶。照片与现状的树木和铺装有年代差异。",
+    "x": -172.795,
+    "z": 209.664,
+    "bearing": 346,
+    "pitch": -39,
+    "hfov": 65,
+    "shift": 0,
+    "opticalHeight": 65,
+    "date": "2025-06-14T22:25:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      1085
+    ]
+  },
+  "rings-north": {
+    "title": "The Shadow · 从广场朝北",
+    "ref": "plaza/01.jpg",
+    "note": "以三种深浅的铺砖表现树影。枝叶按分枝算法生成，未逐砖描摹。",
+    "x": -179.023,
+    "z": 157.48,
+    "bearing": 331.5,
+    "pitch": 0,
+    "hfov": 67,
+    "shift": 0.06,
+    "opticalHeight": 1.67,
+    "date": "2025-06-14T22:25:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      1085
+    ]
+  },
+  "rings-koerner": {
+    "title": "Koerner · 中庭与北侧玻璃屏",
+    "ref": "library/koerner.jpg",
+    "note": "以中央穹顶、门头与钢撑对齐。玻璃屏的进深和屋檐尺寸为估算。",
+    "x": -486.77655,
+    "z": 53.125033,
+    "bearing": 245.2,
+    "pitch": 0,
+    "hfov": 38,
+    "shift": 0.34,
+    "opticalHeight": 1.87,
+    "date": "2025-06-14T17:48:00Z",
+    "cloud": 0.13,
+    "size": [
+      918,
+      1174
+    ]
+  },
+  "rings-ladner": {
+    "title": "Ladner · 钟楼的蓝金灯带",
+    "ref": "library/light-0.jpg",
+    "note": "按 UBC 灯光改造后的夜景估算四角彩色玻璃与钟面的相对位置。游戏指针随模拟时间运行。",
+    "x": -456.098131,
+    "z": 37.405132,
+    "bearing": 63.1,
+    "pitch": 0,
+    "hfov": 71,
+    "shift": 0.43,
+    "opticalHeight": 3,
+    "date": "2025-06-15T05:04:00Z",
+    "cloud": 0.19,
+    "size": [
+      1580,
+      888
+    ]
+  },
+  "rings-library": {
+    "title": "Irving K. Barber · 西门浮雕与石窗",
+    "ref": "library/arch.jpg",
+    "note": "保留西门的两幅石雕，补雕周饰、铁艺灯和石窗花格。实景使用超广角镜头，边缘有弯曲。",
+    "x": -389.40821,
+    "z": 11.429336,
+    "bearing": 62.02,
+    "pitch": 19.7,
+    "hfov": 98,
+    "shift": 0.003,
+    "opticalHeight": 1.43,
+    "date": "2025-04-16T22:46:00Z",
+    "cloud": 0.72,
+    "size": [
+      1440,
+      1080
+    ]
+  },
+  "rings-brock": {
+    "title": "Brock Hall · 东翼弧窗与南入口",
+    "ref": "brock/s2.jpg",
+    "note": "实景拍于屋面翻修期间。游戏复原移去临时屋架后的外观，屋顶与被围挡遮挡的部分为估算。",
+    "x": -253.03462,
+    "z": -71.7857,
+    "bearing": 332.5,
+    "pitch": 0,
+    "hfov": 48,
+    "shift": 0.26,
+    "opticalHeight": 2.6,
+    "date": "2025-03-03T23:45:00Z",
+    "cloud": 0.14,
+    "size": [
+      1200,
+      675
+    ]
+  },
+  "rings-services": {
+    "title": "Brock Hall · 东翼服务入口",
+    "ref": "brock/r0.jpg",
+    "note": "参考旧照中的蓝色导视牌和门厅钢桁架。标牌位置、草丛与玻璃分格依照片估算。",
+    "x": -264.02244,
+    "z": -97.27528,
+    "bearing": 334.4,
+    "pitch": 0,
+    "hfov": 113.3,
+    "shift": 0.032,
+    "opticalHeight": 1.46,
+    "date": "2025-07-19T21:32:00Z",
+    "cloud": 0.14,
+    "size": [
+      800,
+      600
+    ]
+  },
+  "rings-pole": {
+    "title": "Reconciliation Pole · 从南侧草地望向纪念柱",
+    "ref": "pole/hart.jpg",
+    "note": "2019 年南侧照片。柱体按 UBC 记录的 55 英尺估高。雕刻采用简化几何，原作由 7idansuu（James Hart）及协作者完成。",
+    "x": -62.751000000000005,
+    "z": 833.833,
+    "bearing": 332,
+    "pitch": 19.1,
+    "hfov": 44.8,
+    "shift": 0.012,
+    "opticalHeight": 1.75,
+    "date": "2025-06-14T20:51:00Z",
+    "cloud": 0.09,
+    "size": [
+      1110,
+      1480
+    ]
+  },
+  "rings-music": {
+    "title": "Music Building · 音乐厅正面",
+    "ref": "music/r0.jpg",
+    "note": "校准竖向窄窗、中央通高窗和右侧门廊。照片和游戏中植物、屋顶构件有差异。",
+    "x": -619.92876,
+    "z": 36.28632,
+    "bearing": 332,
+    "pitch": 0,
+    "hfov": 65.5,
+    "shift": 0.301,
+    "opticalHeight": 1.71,
+    "date": "2025-03-19T19:46:00Z",
+    "cloud": 0.14,
+    "size": [
+      1310,
+      1310
+    ]
+  },
+  "rings-lasserre": {
+    "title": "Roy Barnett Recital Hall · 通往 Lasserre 的连廊",
+    "ref": "music/r2.jpg",
+    "note": "从音乐学院前广场朝东侧斜望。连廊立柱、遮阳百叶和长椅位置按照片估算。",
+    "x": -622.25739,
+    "z": 26.36866,
+    "bearing": 17,
+    "pitch": 0,
+    "hfov": 75.4,
+    "shift": 0.297,
+    "opticalHeight": 1.56,
+    "date": "2025-06-23T20:30:00Z",
+    "cloud": 0.14,
+    "size": [
+      1024,
+      577
+    ]
+  },
+  "rings-nitobe": {
+    "title": "新渡户纪念庭园 · 正门",
+    "ref": "nitobe/d-2.webp",
+    "note": "冬季门前照片，门廊按票亭、入口石径及门墙的相对位置估算。",
+    "x": -818.24287,
+    "z": 95.67018,
+    "bearing": 240.8948,
+    "pitch": 4,
+    "hfov": 72,
+    "shift": 0,
+    "opticalHeight": 1.49,
+    "date": "2025-01-26T20:30:00Z",
+    "cloud": 0.33,
+    "size": [
+      1440,
+      1082
+    ]
+  },
+  "rings-bridge": {
+    "title": "新渡户纪念庭园 · 观景亭与七十七木桥",
+    "ref": "nitobe/3-0.jpg",
+    "note": "以近岸树下观景亭和后方木拱桥为准。树位及水岸依据园方导览图估算。",
+    "x": -849.82514,
+    "z": 107.672,
+    "bearing": 197.5,
+    "pitch": -3.5,
+    "hfov": 49,
+    "shift": 0,
+    "opticalHeight": 1.48,
+    "date": "2025-06-16T22:15:00Z",
+    "cloud": 0.33,
+    "size": [
+      1500,
+      1000
+    ]
+  },
+  "rings-lantern": {
+    "title": "新渡户纪念庭园 · 岛上雪见灯笼",
+    "ref": "nitobe/2-8.png",
+    "note": "石灯笼、岸石和对岸步道。池岸以修复报道及园方导览图为参考。",
+    "x": -849.66475,
+    "z": 105.43686,
+    "bearing": 219.4,
+    "pitch": 0,
+    "hfov": 56,
+    "shift": -0.125,
+    "opticalHeight": 1.4,
+    "date": "2025-06-08T22:35:00Z",
+    "cloud": 0.33,
+    "size": [
+      1440,
+      1080
+    ]
+  },
+  "rings-rose": {
+    "title": "UBC Rose Garden · 花架与北岸山景",
+    "ref": "rose/meerman.jpg",
+    "note": "按花架与两侧花池匹配视线。山线根据高程数据简化，保留原有平滑地形。",
+    "x": -612.175,
+    "z": -205.08,
+    "bearing": 330.71,
+    "pitch": -2.5,
+    "hfov": 67.37,
+    "shift": 0,
+    "opticalHeight": 4.05,
+    "date": "2025-06-14T22:25:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      1125
+    ]
+  },
+  "rings-museum": {
+    "title": "Museum of Anthropology · 西侧水面",
+    "ref": "moa/m-3.jpeg",
+    "note": "按倒影池岸线和大厅立柱估算。参考照片摄于 2015 年，早于 2024 年抗震改造。",
+    "x": -909.89115,
+    "z": -227.28795,
+    "bearing": 112.278,
+    "pitch": 8.189,
+    "hfov": 91.2974,
+    "shift": 0.05081,
+    "opticalHeight": 2.58,
+    "date": "2025-06-15T00:30:00Z",
+    "cloud": 0.1,
+    "size": [
+      1500,
+      844
+    ]
+  },
+  "rings-shore": {
+    "title": "Tower Beach · 潮线和北岸远山",
+    "ref": "shore/s0.jpg",
+    "note": "2009 年的海岸参考，具体位置及焦距未知。选择北岸同向近似机位，潮位、漂木和礁石分布为模拟。",
+    "x": -969,
+    "z": -436.5,
+    "bearing": 12.5,
+    "pitch": -4.15,
+    "hfov": 62.5,
+    "shift": 0,
+    "opticalHeight": 1.52,
+    "date": "2025-06-14T22:56:00Z",
+    "cloud": 0.07,
+    "size": [
+      1472,
+      870
+    ]
+  }
+}

@@ -1,0 +1,112 @@
+{
+  "license": "CC0-1.0",
+  "licenseUrl": "https://polyhaven.com/license",
+  "sources": {
+    "asphalt_04": {
+      "url": "https://polyhaven.com/a/asphalt_04",
+      "maps": {
+        "Diffuse": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/asphalt_04/asphalt_04_diff_4k.jpg",
+          "md5": "21fb15e625e3ce3a5cce8662b93c08a2",
+          "size": 17095862
+        },
+        "nor_gl": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/asphalt_04/asphalt_04_nor_gl_4k.jpg",
+          "md5": "ebcd0aaef02aaad62f38f0f738972bbc",
+          "size": 18878597
+        },
+        "Rough": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/asphalt_04/asphalt_04_rough_4k.jpg",
+          "md5": "2436008c3d1c2d9306b49b668ac42446",
+          "size": 10653459
+        }
+      },
+      "bake": {
+        "file": "scan-road.jpg",
+        "sha256": "951efda918a573915f043334205a207c9b137b959566c86fd9e2c279b2d2098b",
+        "size": 1024,
+        "bytes": 1205137,
+        "roughnessPivot": 238,
+        "luminanceMean": 130.2954,
+        "xyGain": 1,
+        "rmse8bit": [
+          4.536,
+          4.883,
+          4.813,
+          4.734
+        ]
+      }
+    },
+    "concrete_pavement": {
+      "url": "https://polyhaven.com/a/concrete_pavement",
+      "maps": {
+        "Diffuse": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/concrete_pavement/concrete_pavement_diff_4k.jpg",
+          "md5": "6810da2676a6c7acfbb71580e6751e36",
+          "size": 14704410
+        },
+        "nor_gl": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/concrete_pavement/concrete_pavement_nor_gl_4k.jpg",
+          "md5": "d8c6afa0b3fc9dcc871a5e45e1227f5a",
+          "size": 19450705
+        },
+        "Rough": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/concrete_pavement/concrete_pavement_rough_4k.jpg",
+          "md5": "2bd5c18b2b7259219862bb06a5aeb094",
+          "size": 8489706
+        }
+      },
+      "bake": {
+        "file": "scan-paving.jpg",
+        "sha256": "a780d0126abea57c2f5e0c37aef1446c7756f9c1fba3f394bce8c44b306e28de",
+        "size": 1024,
+        "bytes": 1426514,
+        "roughnessPivot": 220,
+        "luminanceMean": 118.4565,
+        "xyGain": 1,
+        "rmse8bit": [
+          4.367,
+          3.99,
+          4.524,
+          4.902
+        ]
+      }
+    },
+    "brick_wall_001": {
+      "url": "https://polyhaven.com/a/brick_wall_001",
+      "maps": {
+        "Diffuse": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/brick_wall_001/brick_wall_001_diffuse_4k.jpg",
+          "md5": "f7af74a75eb4e90556345061f480dcc6",
+          "size": 6544897
+        },
+        "nor_gl": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/brick_wall_001/brick_wall_001_nor_gl_4k.jpg",
+          "md5": "160685af8f872e458f46362982878182",
+          "size": 4489686
+        },
+        "Rough": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/brick_wall_001/brick_wall_001_rough_4k.jpg",
+          "md5": "99659a2a97f98cf3b67975cfdf4415b6",
+          "size": 2849392
+        }
+      },
+      "bake": {
+        "file": "scan-brick.jpg",
+        "sha256": "73eb0b7668ff034d9b130c9f977edf61ebc07790d5005e9a5b486678b2b89c2c",
+        "size": 768,
+        "bytes": 643311,
+        "roughnessPivot": 232,
+        "luminanceMean": 80.3563,
+        "xyGain": 1,
+        "rmse8bit": [
+          3.919,
+          3.198,
+          3.896,
+          3.917
+        ]
+      }
+    }
+  },
+  "format": "Single-channel packed quadrants. Top X, luma. Bottom Y, encoded linear roughness. Decode roughness as pivot + (value - 128)/4 in byte units. Runtime repeat sampling."
+}

@@ -1,0 +1,546 @@
+{
+  "grass": {
+    "512": [
+      "grass-512-0.webp",
+      "grass-512-1.jpeg"
+    ],
+    "2048": [
+      "grass-2048-0.webp",
+      "grass-2048-1.jpeg"
+    ],
+    "mean": [
+      0.41569,
+      0.36078,
+      0.23137
+    ],
+    "asset": "grass_ground"
+  },
+  "meadow": {
+    "512": [
+      "meadow-512-0.webp",
+      "meadow-512-1.jpeg"
+    ],
+    "2048": [
+      "meadow-2048-0.webp",
+      "meadow-2048-1.jpeg"
+    ],
+    "mean": [
+      0.56078,
+      0.4902,
+      0.33333
+    ],
+    "asset": "leafy_grass"
+  },
+  "grit": {
+    "512": [
+      "grit-512-0.webp",
+      "grit-512-1.jpeg"
+    ],
+    "2048": [
+      "grit-2048-0.webp",
+      "grit-2048-1.jpeg"
+    ],
+    "mean": [
+      0.51373,
+      0.4549,
+      0.38431
+    ],
+    "asset": "gravel_concrete_02"
+  },
+  "path": {
+    "512": [
+      "path-512-0.webp",
+      "path-512-1.jpeg"
+    ],
+    "2048": [
+      "path-2048-0.webp",
+      "path-2048-1.jpeg"
+    ],
+    "mean": [
+      0.40784,
+      0.38039,
+      0.33725
+    ],
+    "asset": "brushed_concrete"
+  },
+  "paver": {
+    "512": [
+      "paver-512-0.webp",
+      "paver-512-1.jpeg"
+    ],
+    "2048": [
+      "paver-2048-0.webp",
+      "paver-2048-1.jpeg"
+    ],
+    "mean": [
+      0.44314,
+      0.37255,
+      0.3098
+    ],
+    "asset": "concrete_pavers_02"
+  },
+  "blacktop": {
+    "512": [
+      "blacktop-512-0.webp",
+      "blacktop-512-1.jpeg"
+    ],
+    "2048": [
+      "blacktop-2048-0.webp",
+      "blacktop-2048-1.jpeg"
+    ],
+    "mean": [
+      0.33333,
+      0.33333,
+      0.31373
+    ],
+    "asset": "asphalt_02"
+  },
+  "bark": {
+    "512": [
+      "bark-512-0.webp",
+      "bark-512-1.jpeg"
+    ],
+    "2048": [
+      "bark-2048-0.webp",
+      "bark-2048-1.jpeg"
+    ],
+    "mean": [
+      0.41176,
+      0.33725,
+      0.19216
+    ],
+    "asset": "bark_brown_01"
+  },
+  "maple": {
+    "512": [
+      "maple-512-0.webp",
+      "maple-512-1.jpeg"
+    ],
+    "2048": [
+      "maple-2048-0.webp",
+      "maple-2048-1.jpeg"
+    ],
+    "mean": [
+      0.29804,
+      0.23137,
+      0.16471
+    ],
+    "asset": "trident_maple_bark"
+  },
+  "cedar": {
+    "512": [
+      "cedar-512-0.webp",
+      "cedar-512-1.jpeg"
+    ],
+    "2048": [
+      "cedar-2048-0.webp",
+      "cedar-2048-1.jpeg"
+    ],
+    "mean": [
+      0.32157,
+      0.24314,
+      0.18431
+    ],
+    "asset": "chinese_cedar_bark"
+  },
+  "mulch": {
+    "512": [
+      "mulch-512-0.webp",
+      "mulch-512-1.jpeg"
+    ],
+    "2048": [
+      "mulch-2048-0.webp",
+      "mulch-2048-1.jpeg"
+    ],
+    "mean": [
+      0.30588,
+      0.21569,
+      0.10196
+    ],
+    "asset": "wood_chips"
+  },
+  "litter": {
+    "512": [
+      "litter-512-0.webp",
+      "litter-512-1.jpeg"
+    ],
+    "2048": [
+      "litter-2048-0.webp",
+      "litter-2048-1.jpeg"
+    ],
+    "mean": [
+      0.2549,
+      0.2,
+      0.11765
+    ],
+    "asset": "forest_leaves_03"
+  },
+  "brick": {
+    "512": [
+      "brick-512-0.webp",
+      "brick-512-1.jpeg"
+    ],
+    "2048": [
+      "brick-2048-0.webp",
+      "brick-2048-1.jpeg"
+    ],
+    "mean": [
+      0.5098,
+      0.40784,
+      0.32549
+    ],
+    "asset": "brick_wall_005"
+  },
+  "rock": {
+    "512": [
+      "rock-512-0.webp",
+      "rock-512-1.jpeg"
+    ],
+    "2048": [
+      "rock-2048-0.webp",
+      "rock-2048-1.jpeg"
+    ],
+    "mean": [
+      0.36078,
+      0.30588,
+      0.26667
+    ],
+    "asset": "stone_wall_02"
+  },
+  "tower": {
+    "512": [
+      "tower-512-0.webp",
+      "tower-512-1.jpeg"
+    ],
+    "2048": [
+      "tower-2048-0.webp",
+      "tower-2048-1.jpeg"
+    ],
+    "mean": [
+      0.45098,
+      0.40784,
+      0.34902
+    ],
+    "asset": "wood_textured_concrete"
+  },
+  "metal": {
+    "512": [
+      "metal-512-0.webp",
+      "metal-512-1.jpeg"
+    ],
+    "2048": [
+      "metal-2048-0.webp",
+      "metal-2048-1.jpeg"
+    ],
+    "mean": [
+      0.23529,
+      0.19216,
+      0.10588
+    ],
+    "asset": "metal_plate"
+  },
+  "precast": {
+    "512": [
+      "precast-512-0.webp",
+      "precast-512-1.jpeg"
+    ],
+    "2048": [
+      "precast-2048-0.webp",
+      "precast-2048-1.jpeg"
+    ],
+    "mean": [
+      0.44314,
+      0.43137,
+      0.37255
+    ],
+    "asset": "concrete_wall_004"
+  },
+  "granite": {
+    "512": [
+      "granite-512-0.webp",
+      "granite-512-1.jpeg"
+    ],
+    "2048": [
+      "granite-2048-0.webp",
+      "granite-2048-1.jpeg"
+    ],
+    "mean": [
+      0.41961,
+      0.32157,
+      0.24706
+    ],
+    "asset": "granite_tile_02"
+  },
+  "ashlar": {
+    "512": [
+      "ashlar-512-0.webp",
+      "ashlar-512-1.jpeg"
+    ],
+    "2048": [
+      "ashlar-2048-0.webp",
+      "ashlar-2048-1.jpeg"
+    ],
+    "mean": [
+      0.67059,
+      0.59608,
+      0.50588
+    ],
+    "asset": "sandstone_blocks_05"
+  },
+  "basalt": {
+    "512": [
+      "basalt-512-0.webp",
+      "basalt-512-1.jpeg"
+    ],
+    "2048": [
+      "basalt-2048-0.webp",
+      "basalt-2048-1.jpeg"
+    ],
+    "mean": [
+      0.22353,
+      0.2,
+      0.16863
+    ],
+    "asset": "dark_rock_02"
+  },
+  "slate": {
+    "512": [
+      "slate-512-0.webp",
+      "slate-512-1.jpeg"
+    ],
+    "2048": [
+      "slate-2048-0.webp",
+      "slate-2048-1.jpeg"
+    ],
+    "mean": [
+      0.42353,
+      0.31373,
+      0.22353
+    ],
+    "asset": "slate_floor_02"
+  },
+  "bench": {
+    "512": [
+      "bench-512-0.webp",
+      "bench-512-1.jpeg"
+    ],
+    "2048": [
+      "bench-2048-0.webp",
+      "bench-2048-1.jpeg"
+    ],
+    "mean": [
+      0.32157,
+      0.18431,
+      0.08235
+    ],
+    "asset": "wood_table_worn"
+  },
+  "oak": {
+    "512": [
+      "oak-512-0.webp",
+      "oak-512-1.jpeg"
+    ],
+    "2048": [
+      "oak-2048-0.webp",
+      "oak-2048-1.jpeg"
+    ],
+    "mean": [
+      0.56078,
+      0.47451,
+      0.38431
+    ],
+    "asset": "white_oak_veneer"
+  },
+  "walnut": {
+    "512": [
+      "walnut-512-0.webp",
+      "walnut-512-1.jpeg"
+    ],
+    "2048": [
+      "walnut-2048-0.webp",
+      "walnut-2048-1.jpeg"
+    ],
+    "mean": [
+      0.44314,
+      0.42745,
+      0.40784
+    ],
+    "asset": "american_walnut_veneer"
+  },
+  "deck": {
+    "512": [
+      "deck-512-0.webp",
+      "deck-512-1.jpeg"
+    ],
+    "2048": [
+      "deck-2048-0.webp",
+      "deck-2048-1.jpeg"
+    ],
+    "mean": [
+      0.4,
+      0.36863,
+      0.32549
+    ],
+    "asset": "rough_wood"
+  },
+  "plaster": {
+    "512": [
+      "plaster-512-0.webp",
+      "plaster-512-1.jpeg"
+    ],
+    "2048": [
+      "plaster-2048-0.webp",
+      "plaster-2048-1.jpeg"
+    ],
+    "mean": [
+      0.52157,
+      0.49804,
+      0.44706
+    ],
+    "asset": "white_plaster_02"
+  },
+  "limestone": {
+    "512": [
+      "limestone-512-0.webp",
+      "limestone-512-1.jpeg"
+    ],
+    "2048": [
+      "limestone-2048-0.webp",
+      "limestone-2048-1.jpeg"
+    ],
+    "mean": [
+      0.52549,
+      0.40392,
+      0.23922
+    ],
+    "asset": "old_sandstone_02"
+  },
+  "foundation": {
+    "512": [
+      "foundation-512-0.webp",
+      "foundation-512-1.jpeg"
+    ],
+    "2048": [
+      "foundation-2048-0.webp",
+      "foundation-2048-1.jpeg"
+    ],
+    "mean": [
+      0.6902,
+      0.67843,
+      0.58431
+    ],
+    "asset": "rough_concrete"
+  },
+  "terrace": {
+    "512": [
+      "terrace-512-0.webp",
+      "terrace-512-1.jpeg"
+    ],
+    "2048": [
+      "terrace-2048-0.webp",
+      "terrace-2048-1.jpeg"
+    ],
+    "mean": [
+      0.44706,
+      0.40392,
+      0.33725
+    ],
+    "asset": "concrete_floor_01"
+  },
+  "steps": {
+    "512": [
+      "steps-512-0.webp",
+      "steps-512-1.jpeg"
+    ],
+    "2048": [
+      "steps-2048-0.webp",
+      "steps-2048-1.jpeg"
+    ],
+    "mean": [
+      0.41176,
+      0.35686,
+      0.29412
+    ],
+    "asset": "brushed_concrete_03"
+  },
+  "panel": {
+    "512": [
+      "panel-512-0.webp",
+      "panel-512-1.jpeg"
+    ],
+    "2048": [
+      "panel-2048-0.webp",
+      "panel-2048-1.jpeg"
+    ],
+    "mean": [
+      0.33725,
+      0.29804,
+      0.2549
+    ],
+    "asset": "concrete_wall_006"
+  },
+  "roof": {
+    "512": [
+      "roof-512-0.webp",
+      "roof-512-1.jpeg"
+    ],
+    "2048": [
+      "roof-2048-0.webp",
+      "roof-2048-1.jpeg"
+    ],
+    "mean": [
+      0.53333,
+      0.49412,
+      0.43529
+    ],
+    "asset": "roof_slates_02"
+  },
+  "stone": {
+    "512": [
+      "stone-512-0.webp",
+      "stone-512-1.jpeg"
+    ],
+    "2048": [
+      "stone-2048-0.webp",
+      "stone-2048-1.jpeg"
+    ],
+    "mean": [
+      0.43529,
+      0.36471,
+      0.28235
+    ],
+    "asset": "granite_wall"
+  },
+  "soffit": {
+    "512": [
+      "soffit-512-0.webp",
+      "soffit-512-1.jpeg"
+    ],
+    "2048": [
+      "soffit-2048-0.webp",
+      "soffit-2048-1.jpeg"
+    ],
+    "mean": [
+      0.24706,
+      0.18039,
+      0.12549
+    ],
+    "asset": "fine_grained_wood"
+  },
+  "aggregate": {
+    "512": [
+      "aggregate-512-0.webp",
+      "aggregate-512-1.jpeg"
+    ],
+    "2048": [
+      "aggregate-2048-0.webp",
+      "aggregate-2048-1.jpeg"
+    ],
+    "mean": [
+      0.56078,
+      0.53725,
+      0.49412
+    ],
+    "asset": "gravel_embedded_concrete"
+  }
+}

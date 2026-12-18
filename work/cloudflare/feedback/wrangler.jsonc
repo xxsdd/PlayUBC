@@ -1,0 +1,14 @@
+{
+  "name": "playubc-feedback",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-05-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "send_email": [
+    {"name":"MAIL","allowed_sender_addresses":["feedback@mail.playubc.com"]}
+  ],
+  "ratelimits": [
+    {"name":"SENDER_LIMIT","namespace_id":"67931","simple":{"limit":2,"period":60}},
+    {"name":"SITE_LIMIT","namespace_id":"67932","simple":{"limit":12,"period":60}}
+  ]
+}

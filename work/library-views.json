@@ -1,0 +1,208 @@
+{
+  "sauder-east": {
+    "x": -371.577,
+    "z": 241.806,
+    "bearing": 250,
+    "pitch": 0,
+    "hfov": 97,
+    "size": [
+      1280,
+      720
+    ],
+    "date": "2025-03-25T18:25:00Z",
+    "cloud": 0.16,
+    "opticalHeight": 1.8,
+    "shift": 0.175
+  },
+  "sauder-east-night": {
+    "x": -371.577,
+    "z": 241.806,
+    "bearing": 250,
+    "pitch": 0,
+    "hfov": 97,
+    "size": [
+      1280,
+      720
+    ],
+    "date": "2025-06-15T05:58:00Z",
+    "cloud": 0.19,
+    "opticalHeight": 1.8,
+    "shift": 0.175
+  },
+  "koerner-plaza": {
+    "x": -474.483,
+    "z": 44.614,
+    "bearing": 186.36258,
+    "pitch": 3.3,
+    "hfov": 79,
+    "size": [
+      990,
+      716
+    ],
+    "date": "2025-06-14T19:30:00Z",
+    "cloud": 0.16
+  },
+  "koerner-plaza-night": {
+    "x": -474.483,
+    "z": 44.614,
+    "bearing": 186.36258,
+    "pitch": 3.3,
+    "hfov": 79,
+    "size": [
+      990,
+      716
+    ],
+    "date": "2025-06-15T05:58:00Z",
+    "cloud": 0.19
+  },
+  "library-garden": {
+    "x": -446.6,
+    "z": 34.22,
+    "bearing": 97.38349,
+    "pitch": 1.8,
+    "hfov": 86,
+    "size": [
+      1162,
+      930
+    ],
+    "date": "2025-06-15T05:01:00Z",
+    "cloud": 0.16
+  },
+  "library-garden-night": {
+    "x": -446.6,
+    "z": 34.22,
+    "bearing": 97.38349,
+    "pitch": 1.8,
+    "hfov": 86,
+    "size": [
+      1162,
+      930
+    ],
+    "date": "2025-06-15T05:58:00Z",
+    "cloud": 0.19
+  },
+  "oak-walk": {
+    "x": -426.4,
+    "z": 161.72,
+    "bearing": 152,
+    "pitch": 1.2,
+    "hfov": 70,
+    "size": [
+      990,
+      716
+    ],
+    "date": "2025-06-14T22:55:00Z",
+    "cloud": 0.16
+  },
+  "oak-walk-night": {
+    "x": -426.4,
+    "z": 161.72,
+    "bearing": 152,
+    "pitch": 1.2,
+    "hfov": 70,
+    "size": [
+      990,
+      716
+    ],
+    "date": "2025-06-15T05:58:00Z",
+    "cloud": 0.19
+  },
+  "library-ground-overlook": {
+    "x": -410.894,
+    "z": 130.863,
+    "bearing": 181.63056,
+    "pitch": -40,
+    "hfov": 78,
+    "size": [
+      896,
+      504
+    ],
+    "date": "2025-02-22T21:15:00Z",
+    "cloud": 0.16,
+    "opticalHeight": 51
+  },
+  "library-ground-overlook-night": {
+    "x": -410.894,
+    "z": 130.863,
+    "bearing": 181.63056,
+    "pitch": -40,
+    "hfov": 78,
+    "size": [
+      896,
+      504
+    ],
+    "date": "2025-06-15T05:58:00Z",
+    "cloud": 0.19,
+    "opticalHeight": 51
+  },
+  "barber-west": {
+    "x": -464.373,
+    "z": 38.704,
+    "bearing": 57.83661,
+    "pitch": -9.4087,
+    "hfov": 100.5248,
+    "size": [
+      1280,
+      640
+    ],
+    "date": "2025-09-13T14:43:00Z",
+    "cloud": 0.16,
+    "opticalHeight": 45.35
+  },
+  "barber-west-night": {
+    "x": -464.373,
+    "z": 38.704,
+    "bearing": 57.83661,
+    "pitch": -9.4087,
+    "hfov": 100.5248,
+    "size": [
+      1280,
+      640
+    ],
+    "date": "2025-06-15T05:58:00Z",
+    "cloud": 0.19,
+    "opticalHeight": 45.35
+  },
+  "library-ride": {
+    "x": -340.578,
+    "z": 290.537,
+    "bearing": 356.50614,
+    "pitch": 12,
+    "hfov": 84,
+    "size": [
+      896,
+      504
+    ],
+    "date": "2025-06-14T22:55:00Z",
+    "cloud": 0.16,
+    "mode": "bike"
+  },
+  "library-ride-night": {
+    "x": -340.578,
+    "z": 290.537,
+    "bearing": 356.50614,
+    "pitch": 12,
+    "hfov": 84,
+    "size": [
+      896,
+      504
+    ],
+    "date": "2025-06-15T05:58:00Z",
+    "cloud": 0.19,
+    "mode": "bike"
+  },
+  "mall-amber": {
+    "x": -340.578,
+    "z": 290.537,
+    "bearing": 356.50614,
+    "pitch": 12,
+    "hfov": 84,
+    "size": [
+      896,
+      504
+    ],
+    "date": "2025-06-15T03:11:00Z",
+    "cloud": 0.18,
+    "mode": "bike"
+  }
+}

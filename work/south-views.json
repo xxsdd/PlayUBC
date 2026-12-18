@@ -1,0 +1,272 @@
+{
+  "south-sauder": {
+    "title": "Sauder · 喷泉与东南角",
+    "ref": "sauder/a1.jpg",
+    "note": "以喷泉边线和 Henry Angus 东南转角为准。照片与游戏的喷泉运行状态有差异。",
+    "x": -344.451,
+    "z": 294.902,
+    "bearing": 294,
+    "pitch": 0,
+    "hfov": 68,
+    "shift": 0.15,
+    "opticalHeight": 1.9,
+    "date": "2019-03-23T16:50:00Z",
+    "cloud": 0.19,
+    "size": [
+      1500,
+      1056
+    ]
+  },
+  "south-braces": {
+    "title": "Henry Angus · 南面斜撑",
+    "ref": "sauder/a9.jpg",
+    "note": "从 University Boulevard 朝北看雨棚和南面外露结构。",
+    "x": -388.61045,
+    "z": 324.188615,
+    "bearing": 332,
+    "pitch": 0,
+    "hfov": 61,
+    "shift": 0.25,
+    "opticalHeight": 1.58,
+    "date": "2019-03-23T16:50:00Z",
+    "cloud": 0.19,
+    "size": [
+      1500,
+      1008
+    ]
+  },
+  "south-canopy": {
+    "title": "Sauder · 暮色中的青柠色雨棚",
+    "ref": "sauder/a22.jpg",
+    "note": "按前廊的立柱与挑檐估算近距离仰角。",
+    "x": -400.297,
+    "z": 258.423,
+    "bearing": 313.565,
+    "pitch": 0,
+    "hfov": 50.6,
+    "shift": 0.1915,
+    "opticalHeight": 1.375,
+    "date": "2025-06-15T04:19:00Z",
+    "cloud": 0.27,
+    "size": [
+      1500,
+      2250
+    ]
+  },
+  "south-oaks": {
+    "title": "Main Mall · 南望双排行道树",
+    "ref": "mall/9.png",
+    "note": "沿草带向南看。按校方第 9 段照片估计视点，季节和树冠有差异。",
+    "x": -266.656,
+    "z": 453.184,
+    "bearing": 152,
+    "pitch": -4.6,
+    "hfov": 68,
+    "shift": 0,
+    "opticalHeight": 1.61,
+    "date": "2025-06-14T22:25:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      1085
+    ]
+  },
+  "south-beaty": {
+    "title": "Beaty Biodiversity Museum · 鲸鱼厅",
+    "ref": "beaty/0_1.png",
+    "note": "从 Main Mall 朝东，按玻璃馆跨度和柱距对齐。",
+    "x": -245.9369,
+    "z": 470.0971,
+    "bearing": 62,
+    "pitch": 0,
+    "hfov": 79.92,
+    "shift": 0.049,
+    "opticalHeight": 2.37,
+    "date": "2025-06-14T22:25:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      844
+    ]
+  },
+  "south-whale": {
+    "title": "Beaty · 暮色中的蓝鲸骨架",
+    "ref": "beaty/1_3.jpeg",
+    "note": "从庭院回看玻璃馆。悬挂骨架依据轮廓与骨骼比例近似建模。",
+    "x": -206.6136,
+    "z": 457.2822,
+    "bearing": 274.189,
+    "pitch": 0,
+    "hfov": 109.12,
+    "shift": 0,
+    "opticalHeight": 1.527,
+    "date": "2025-06-15T04:19:00Z",
+    "cloud": 0.27,
+    "size": [
+      1500,
+      984
+    ]
+  },
+  "south-lab": {
+    "title": "AERL · 廊下东望",
+    "ref": "beaty/0_10.png",
+    "note": "从水生生态研究楼的步行通道望向研究楼。",
+    "x": -236.8517,
+    "z": 436.7477,
+    "bearing": 61.853,
+    "pitch": 0,
+    "hfov": 82.66,
+    "shift": 0.147,
+    "opticalHeight": 1.529,
+    "date": "2025-06-14T22:25:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      844
+    ]
+  },
+  "south-court": {
+    "title": "Beaty · 长凳和内庭",
+    "ref": "beaty/0_5.png",
+    "note": "按庭院立面折角和连廊对齐。",
+    "x": -175.328,
+    "z": 418.791,
+    "bearing": 263.648,
+    "pitch": 0,
+    "hfov": 74.14,
+    "shift": 0.018,
+    "opticalHeight": 2.755,
+    "date": "2025-06-14T22:25:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      844
+    ]
+  },
+  "south-cairn": {
+    "title": "Main Mall · 工程红 E 与两侧步道",
+    "ref": "mall/10.png",
+    "note": "校方第 10 段南望。按红 E、铺装边界和林荫估算机位。",
+    "x": -213.411,
+    "z": 561.631,
+    "bearing": 151,
+    "pitch": -3.7,
+    "hfov": 69,
+    "shift": 0,
+    "opticalHeight": 1.6,
+    "date": "2025-06-14T19:32:00Z",
+    "cloud": 0.1,
+    "size": [
+      1500,
+      1085
+    ]
+  },
+  "south-kaiser": {
+    "title": "Fred Kaiser · Main Mall 玻璃转角",
+    "ref": "kaiser/p0-01.jpg",
+    "note": "按玻璃转角和主楼标高拟合镜头。",
+    "x": -161.4935,
+    "z": 615.1446,
+    "bearing": 17.93,
+    "pitch": 0,
+    "hfov": 101.89,
+    "shift": 0.0495,
+    "opticalHeight": 3.19,
+    "date": "2025-06-14T22:25:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      995
+    ]
+  },
+  "south-porch": {
+    "title": "Fred Kaiser · 门廊与幕墙",
+    "ref": "kaiser/p1-00.jpg",
+    "note": "从西侧步道斜看门廊，叶片图案用程序生成。",
+    "x": -178.6307,
+    "z": 582.098,
+    "bearing": 132.2,
+    "pitch": 0,
+    "hfov": 79.6,
+    "shift": 0.293,
+    "opticalHeight": 2.01,
+    "date": "2025-06-14T22:25:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      1270
+    ]
+  },
+  "south-esc": {
+    "title": "Engineering Student Centre · 南庭院",
+    "ref": "kaiser/p3-17.jpg",
+    "note": "朝庭院北侧看学生中心入口。",
+    "x": -93.4337,
+    "z": 620.3342,
+    "bearing": 3.641,
+    "pitch": 0,
+    "hfov": 54.248,
+    "shift": 0.1951,
+    "opticalHeight": 1.22,
+    "date": "2025-06-15T04:19:00Z",
+    "cloud": 0.27,
+    "size": [
+      1500,
+      1125
+    ]
+  },
+  "south-macleod": {
+    "title": "MacLeod · 西侧入口",
+    "ref": "kaiser/m5.jpg",
+    "note": "顺入口步道回望，比较挑檐与灯光。",
+    "x": -123.354,
+    "z": 679.668,
+    "bearing": 12.8,
+    "pitch": 0,
+    "hfov": 74,
+    "shift": 0.178,
+    "opticalHeight": 2.04,
+    "date": "2025-06-15T04:07:00Z",
+    "cloud": 0.17,
+    "size": [
+      1500,
+      1125
+    ]
+  },
+  "south-folds": {
+    "title": "MacLeod · 折面窗框",
+    "ref": "kaiser/m6.jpg",
+    "note": "较高的近立面机位，绕开行道树，按窗洞和挑檐对齐。",
+    "x": -133.369,
+    "z": 645.07,
+    "bearing": 62,
+    "pitch": 0,
+    "hfov": 82.5,
+    "shift": 0.116,
+    "opticalHeight": 7.1,
+    "date": "2025-06-14T22:25:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      1125
+    ]
+  },
+  "south-path": {
+    "title": "Main Mall · 南端的横向步道",
+    "ref": "mall/11.png",
+    "note": "校方第 11 段，利用草坪尖角和人行道交汇处估算方向。",
+    "x": -164.361,
+    "z": 654.731,
+    "bearing": 156,
+    "pitch": -4.6,
+    "hfov": 68,
+    "shift": 0,
+    "opticalHeight": 1.69,
+    "date": "2025-06-14T22:25:00Z",
+    "cloud": 0.18,
+    "size": [
+      1500,
+      1085
+    ]
+  }
+}
