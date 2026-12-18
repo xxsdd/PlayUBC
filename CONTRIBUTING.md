@@ -1,5 +1,7 @@
 # Contributing to PlayUBC
 
+For local-first, data-only creations, [follow this guide](docs/creator.md). The community branch accepts one validated addition at a time. Everything below applies to reviewed code changes on main.
+
 **Improve a place** · Open the [campus guide](https://playubc.com/places/), choose a landmark, and publish a factual note or a correction. All revisions are public. Leave unknown amenities unchecked. Do not post personal details, advertising or unsafe directions. A previous revision can be restored from the same page.
 
 **Improve the game** · Fork the repo, create a topic branch, and open a pull request against `main`. You can also use the pencil icon on GitHub to propose a small change. Include what changed, what you tested and any remaining limitations. For visuals include a before/after pair from the same camera and time of day. For map and texture updates include provenance and licensing.

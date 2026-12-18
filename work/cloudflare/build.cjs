@@ -72,11 +72,13 @@ const mobile=await mobileBundle();
 const catalog=require('./studio/catalog.cjs').prepare();
 const studio={mobile:await mobileBundle(catalog(true))};
 gameDocument(catalog(false),bundle=>{studio.parts=pack(bundle);return '';});
+fs.mkdirSync(path.join(dest,'create'),{recursive:true});
+fs.copyFileSync(path.join(__dirname,'../../docs/create.html'),path.join(dest,'create/index.html'));
 fs.cpSync(path.join(__dirname,'guide'),path.join(dest,'places'),{recursive:true});
 const {game}=gameDocument(undefined,(bundle,surfaces)=>online(bundle,surfaces,mobile,studio));
 // Keep the texture and JS downloads off the Functions request budget. An
 // explicit 404 prevents missing asset URLs from falling back to the game.
-fs.writeFileSync(path.join(dest,'_routes.json'),JSON.stringify({version:1,include:['/*'],exclude:['/game/*']}));
+fs.writeFileSync(path.join(dest,'_routes.json'),JSON.stringify({version:1,include:['/*'],exclude:['/game/*','/create','/create/*']}));
 fs.writeFileSync(path.join(dest,'404.html'),'');
 fs.writeFileSync(path.join(dest,'index.html'),game.replace('<html ','<html data-live-room '));
 fs.writeFileSync(path.join(dest,'_headers'),'/game/*\n  Cache-Control: public, max-age=31536000, immutable\n/\n  Cache-Control: no-cache\n');

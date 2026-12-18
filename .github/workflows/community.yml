@@ -1,0 +1,27 @@
+name: Community pack
+on:
+  pull_request_target:
+    branches: [community]
+    types: [opened, reopened, synchronize, ready_for_review]
+permissions: {}
+jobs:
+  validate-and-merge:
+    if: github.repository == 'xxsdd/PlayUBC' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # Only trusted main. Do not fetch or execute a contributor checkout.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --prefix work
+      - run: node tools/gate.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

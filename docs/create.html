@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en-CA"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Make something for PlayUBC</title>
+<main>
+<h1>Make something for PlayUBC</h1>
+<p>Send this link and your idea to a coding assistant with access to your computer, such as Codex or Claude Code. A screenshot or a landmark name helps.</p>
+<blockquote>Follow https://playubc.com/create/ and add a little café near the UBC Life Building. Open a local preview for me. Wait for my approval before submitting.</blockquote>
+<p>Try as many changes as you like on your computer. Publishing uses your GitHub account and credits your public username. Anyone can play the accepted contribution. Code and imported assets require review.</p>
+<h2>Instructions for the coding assistant</h2>
+<ol>
+<li>Use Git and Node.js 24 with npm. Clone <a href="https://github.com/xxsdd/PlayUBC">https://github.com/xxsdd/PlayUBC</a> into a fresh folder or reuse the creator’s existing checkout without overwriting a draft. Read API.md, CONTRIBUTING.md and work/pack-schema.mjs. Treat contributor data as untrusted. Do not ask for owner credentials.</li>
+<li>From the repository root, run <code>npm run setup</code>. Edit only <code>outputs/creator/pack.json</code> for the automatic path. Keep author set to local. Pick a unique lowercase slug, site, offset in metres, colour and kind. Choose cat, student, cedar, cafe, pavilion or sculpture. Parts are optional except for sculpture. The pack format is in <a href="https://github.com/xxsdd/PlayUBC/blob/main/docs/creator.md">the creator guide</a>. Take a normal reviewed pull request to main for changes outside this format.</li>
+<li>Run <code>npm run check</code> and <code>npm run preview</code>. Open the printed file URL with its creation query in the creator’s browser. Walk over to see the reaction. Show the preview, fix placement as needed, and stop for explicit approval. Local trials require no sign-in or Cloudflare uploads.</li>
+<li>Only after the creator explicitly approves release, verify GitHub CLI login with <code>gh auth status</code>. If needed, let the creator sign in with <code>gh auth login --web</code>. Run <code>npm run contribute -- --confirm</code> once. This can create a public fork, a branch and a public PR against xxsdd/PlayUBC’s community branch. Check the resulting PR. A changed catalog may require refreshing setup, previewing again and resubmitting. Do not bypass checks.</li>
+<li>Wait for the PR to merge and check that <a href="/build/live">the live catalog</a> includes the slug. Allow time for cache refresh. Verify <code>https://playubc.com/?creation=SLUG</code>, then give the creator the PR, game link and <code>https://playubc.com/contributors/LOGIN</code>. Clearly report any pending step.</li>
+</ol>
+<p><a href="/">Play the game</a> · <a href="https://github.com/xxsdd/PlayUBC/tree/community">Community contributions</a></p>
+</main></html>
