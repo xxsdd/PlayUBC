@@ -80,9 +80,22 @@ function render(){
 async function load(){
   if(!/^[a-f0-9]{64}$/.test(key))throw Error('Open the private invitation from the owner to start editing.');
   state=await request('state');
-  base??=await (await fetch('/base.json')).json();
-  files=state.head.id?await request('source/'+state.head.id):{...base.sources};
-  if(!files||typeof files['game.js']!=='string'||Object.entries(files).some(([n,v])=>!valid(n)||typeof v!=='string'))throw Error('Invalid snapshot.');
+  // The owner must be able to revoke or roll back even if a bad snapshot
+  // cannot be read. Do not run submitted code on the editor origin.
+  if(state.owner){
+    render();
+    $('studio').hidden=false;
+  }
+  try{
+    base??=await (await fetch('/base.json')).json();
+    files=state.head.id?await request('source/'+state.head.id):{...base.sources};
+    if(!files||typeof files['game.js']!=='string'||Object.entries(files).some(([n,v])=>!valid(n)||typeof v!=='string'))throw Error('Invalid snapshot.');
+  }catch(err){
+    if(!state.owner)throw err;
+    for(const el of document.querySelectorAll('#studio > :not(details)'))el.hidden=true;
+    throw Error('The live source is unavailable. Use Release history to restore a working version.');
+  }
+  for(const el of document.querySelectorAll('#studio > :not(details)'))el.hidden=false;
   resetPreview();dirty=false;
   select('game.js');render();
   $('studio').hidden=false;
