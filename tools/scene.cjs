@@ -53,8 +53,12 @@ async function submit(pack){
     git('-c','core.autocrlf=false','add','-f','--',folder+'/scene.json',folder+'/room.glb');
     const files=git('diff','--cached','--name-only').split('\n');
     if(!files.every(f=>[folder+'/scene.json',folder+'/room.glb'].includes(f)))throw Error('No scene changes or unexpected files.');
-    const target=await fork(login),branch='scene/'+id+'-'+Date.now().toString(36);
     const title='Scene: '+pack.room.title;
+    if(gh('api','repos/'+repo,'--jq','.permissions.push')==='true'&&!process.argv.includes('--review')){
+      await require('./ship.cjs').ship(tmp,title);
+      return;
+    }
+    const target=await fork(login),branch='scene/'+id+'-'+Date.now().toString(36);
     git('-c','user.name='+login,'-c','user.email='+uid+'+'+login+'@users.noreply.github.com','commit','-qm',title);
     git('-c','credential.helper=','-c','credential.helper=!gh auth git-credential','push','https://github.com/'+target+'.git','HEAD:refs/heads/'+branch);
     console.log('Pushed',target,branch);

@@ -3,6 +3,7 @@
   "private":true,
   "scripts":{
     "scene":"node tools/scene.cjs",
+    "ship":"node tools/ship.cjs",
     "setup":"npm ci --prefix work --ignore-scripts && node tools/create.mjs setup",
     "preview":"node tools/create.mjs preview",
     "check":"node tools/create.mjs check",

@@ -1,1 +1,10 @@
 * @xxsdd
+# Browser modules and room assets still require one review. Eligible invited
+# submissions can receive that review from the trusted main workflow.
+/work/*.js
+/scenes/*/scene.json
+/scenes/*/room.glb
+/work/campus-intro.js @xxsdd
+/work/scene-loader.js @xxsdd
+/work/scene-registry.js @xxsdd
+/.github/ @xxsdd

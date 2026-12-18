@@ -38,6 +38,8 @@ jobs:
       - run: node cloudflare/build.cjs
       - if: github.event_name == 'pull_request'
         run: node cloudflare/studio/bundle.mjs "$RUNNER_TEMP/studio-bundle"
+      - if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'publish/')
+        run: node ../tools/check-release.cjs
       - if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
         with:

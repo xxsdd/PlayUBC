@@ -43,7 +43,7 @@ Budget per room is 12 MiB of GLB, 48,000 bytes of JSON, up to 500 collision boxe
 
 ### Submit after approval
 
-Use the contributor's own GitHub CLI login. Confirm the final preview and permission to publish the two files publicly. Run `npm run scene -- submit music-lobby --confirm`. It checks the preview fingerprint, prepares a fresh Git branch, uses the contributor's public fork if needed and opens a reviewed pull request against main. Return the PR link. If upstream changed this room, reconcile it in a fresh checkout and preview again. Never copy credentials or ask for deployment access.
+Confirm the final preview and permission to publish the two files publicly. With the contributor's own GitHub CLI login, run `npm run scene -- submit music-lobby --confirm`. It checks the preview fingerprint and prepares a fresh branch. For [invited writers](friends.md) this requests automated approval, merges after checks and waits for publication. Use `--review` as an additional flag for a human-reviewed PR only. Contributors without write access get a fork and a reviewed PR. Return the PR link. If upstream changed this room, reconcile it in a fresh checkout and preview again. Never copy credentials or ask for deployment access.
 
 ### Review and release
 

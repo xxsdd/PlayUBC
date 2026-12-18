@@ -1,0 +1,28 @@
+name: Invited publishing
+on:
+  workflow_run:
+    workflows: [Check]
+    types: [completed]
+permissions: {}
+jobs:
+  review:
+    if: github.repository == 'xxsdd/PlayUBC' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && startsWith(github.event.workflow_run.head_branch, 'publish/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      # No candidate checkout, artifacts, dependency installs, or release secrets.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            tools
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node tools/review-publish.cjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

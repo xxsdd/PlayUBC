@@ -2,6 +2,8 @@
 
 # PlayUBC
 
+[Invited to build with friends? Start here · 受邀朋友从这里开始](docs/friends.md)
+
 **A browser game set on UBC’s Vancouver campus**
 
 [Play the game](https://playubc.com/) · [Edit the campus guide](https://playubc.com/places/) · [Watch the tour](https://youtu.be/u6snCr35J4o) · [Start with an AI assistant](AI_HANDOFF.md)

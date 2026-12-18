@@ -1,16 +1,22 @@
 # UBC Simulator
 
-## Reviewed interiors v1
+## Invited publishing v1
+
+- A friend signs in with their own GitHub account. After local preview and explicit publication consent, `npm run ship -- --confirm` submits a single commit from the staged browser module changes on top of current main. `npm run scene -- submit <id> --confirm` uses the same publishing path for an invited writer's previewed scene. A public fork continues to require human review.
+- Only a successful Check run for the author's own `publish/<login>/<id>` branch in xxsdd/PlayUBC may receive an automated approval. Verify the live write permission, actor, exact head and current main parent, non-draft state and file scope against GitHub. No deployment token enters this review. One change set contains supported browser JS or the two files of one room. Infrastructure, generated entry points, account management and repository policy stay owner-reviewed.
+- The contributor CLI merges the approved revision under their own account, then waits for the production job on that exact merge. A review, merge or preview alone does not confirm publication. There is no new public HTTP endpoint.
+
+## Walkable interiors v1
 
 - One folder per building at `scenes/<id>/`. The public contract is `scene.json` (id, title, author, site, bounds, spawn, exit, solids, credits) and one self-contained `room.glb`. Units are metres with Y up. Bounds and solid rectangles are [minX,minZ,maxX,maxZ], spawn is [x,z,yaw,pitch] in radians (zero faces +Z), exit is [x,z,radius]. Rectangles include player clearance. See docs/scenes.md for limits.
 - The catalog in the reviewed build ties the GLB to a SHA-256 digest. Accepted models load on entry. No third-party URLs, scripts or external texture files are allowed in a pack. Local previews include their own copy. The walkable campus position stays at the doorway in multiplayer.
 - `?scene=<id>` opens the interior, `?door=<id>` starts at its campus approach. Walk through the threshold or press E to enter. Use E or the indoor exit to leave. `window.ubcCampus.interiors()` returns the public catalog, loading and active IDs and local position. Map travel and returning home cancel a pending entry.
-- Scene proposals use normal reviewed pull requests to main. They never use the automatic community branch. A public claim is a coordination issue, not a write grant. Only the manifest and model are submitted by the scene command.
+- Scene proposals use pull requests to main. They never use the automatic community branch. A public claim is a coordination issue. Only the manifest and model are submitted by the scene command.
 
 ## Community contributions (v1)
 
 - GET /create/ serves the contributor instructions. GET /contributors/<github-login> returns the credited releases and direct game links. The Pages GET /build/live response adds an optional community array to the existing Studio response. A catalog failure must leave the game playable.
-- The public community branch in xxsdd/PlayUBC owns catalog.json. Its records use {id, author, site, kind, color, offset, parts}. The public schema and bounds are in work/pack-schema.mjs. Only additive, bounded, non-executable records from the authenticated PR author qualify for automatic merging. Only one record per submission. Code and external assets need normal review on main.
+- The public community branch in xxsdd/PlayUBC owns catalog.json. Its records use {id, author, site, kind, color, offset, parts}. The public schema and bounds are in work/pack-schema.mjs. Only additive, bounded, non-executable records from the authenticated PR author qualify for automatic merging. Only one record per submission. Code and external assets use the main branch process above.
 - The query ?creation=<id> starts near a pack. window.ubcCampus.creations() lists installed records with their walkable approach and world coordinates. Approach a creation for its reaction and credit. The offline build accepts the identical data via the local preview command. The blank default is an empty array.
 
 ## Studio releases
