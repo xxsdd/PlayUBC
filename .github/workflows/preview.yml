@@ -54,10 +54,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
           BUILD_ID: ${{ steps.release.outputs.id }}
         run: |
           set -eu
           pr=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/pulls" --jq '.[] | select(.state=="open" and .base.ref=="main") | .number' | head -1)
           [[ "$pr" =~ ^[0-9]+$ ]] || exit 0
           [[ "$(gh pr view "$pr" --json headRefOid --jq .headRefOid)" == "$HEAD_SHA" ]] || exit 0
-          gh pr comment "$pr" --body "[Play this build ↗](https://playubc-trials.pages.dev/?v=$BUILD_ID) · ${HEAD_SHA:0:8} · Solo preview of community code. No login required. Do not enter personal information. Preview available for up to seven days."
+          rooms=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" --jq '.artifacts[] | select(.name=="rooms-preview") | .id')
+          note=""
+          if [[ "$rooms" =~ ^[0-9]+$ ]]; then
+            note=" · [Download room previews](https://github.com/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts/$rooms) within one day. The browser trial blocks external room downloads. Inspect contributor code before opening offline HTML."
+          fi
+          gh pr comment "$pr" --body "[Play this build ↗](https://playubc-trials.pages.dev/?v=$BUILD_ID) · ${HEAD_SHA:0:8} · Solo preview of community code. No login required. Do not enter personal information. Preview available for up to seven days.$note"

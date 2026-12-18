@@ -3,4 +3,5 @@
 *.jpeg binary
 *.png binary
 *.bin binary
+*.glb binary
 *.webp binary

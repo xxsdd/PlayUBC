@@ -16,6 +16,10 @@ Start at UBC Exchange, grab a bike and head up Main Mall. Find the clock tower, 
 | :---: | :---: | :---: |
 | ![Rose Garden](docs/garden.jpg) | ![Museum of Anthropology](docs/museum.jpg) | ![Main Mall at night](docs/night.jpg) |
 
+## Build a room
+
+[Walk through the Nest pizza counter or start your own scene](docs/scenes.md). Work locally, try the entrance on campus and share a reviewed model through GitHub.
+
 ## Take a ride
 
 | Move | Change vehicles | Look around | Meet up |

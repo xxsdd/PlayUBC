@@ -25,8 +25,15 @@ if(prod){
   const git=(args)=>execFileSync('git',args,{encoding:'utf8'});
   const changed=git(['diff','--no-renames','--name-only',before,'HEAD','--','.']).split('\n').filter(v=>/^work\/(?:cloudflare\/(?:mobile-render\.js|social\.mjs)|[^/]+\.[cm]?js)$/.test(v)).map(v=>v.slice(5));
   const active=head.id?await api('source/'+head.id):base.sources;
-  let count=0;
+  // Generated modules have no editable Studio source equivalent. Refresh them
+  // only for changes to their inputs, including a scene-only merge.
+  const sceneChange=git(['diff','--name-only',before,'HEAD','--','../scenes','../tools/scenes.cjs']).trim();
+  const generated=new Set();
+  if(sceneChange||changed.includes('scene-registry.js'))generated.add('scene-registry.js');
+  if(changed.includes('scene-loader.js'))generated.add('scene-loader.js');
+  let count=generated.size;
   for(const file of changed){
+    if(generated.has(file))continue;
     if(!Object.hasOwn(active,file)&&!Object.hasOwn(sources,file))continue;
     count++;
     if(git(['ls-tree',before,'--',file]).trim())previous[file]=git(['show',before+':work/'+file]);
@@ -34,6 +41,7 @@ if(prod){
   }
   if(!count){console.log('No runtime module changes.');process.exit(0)}
   const merged=combine(previous,sources,active);
+  for(const file of generated)merged[file]=sources[file];
   await build(merged,deps,out);
   const response=await fetch('https://api.github.com/repos/xxsdd/PlayUBC/commits/main',{headers:{Authorization:'Bearer '+process.env.GITHUB_TOKEN,Accept:'application/vnd.github.sha'}});
   if(!response.ok||(await response.text()).trim()!==process.env.GITHUB_SHA)throw Error('Superseded main revision.');

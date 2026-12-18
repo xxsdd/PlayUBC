@@ -1,5 +1,7 @@
 # PlayUBC · AI contributor handoff
 
+For a walkable interior or custom building scene, follow [the scene guide](docs/scenes.md). Give the contributor a local walkthrough before asking to open a reviewed PR. Use the small community catalog below for decorative items.
+
 Give an assistant this file, the [repository](https://github.com/xxsdd/PlayUBC) and one concrete task. If it cannot access GitHub, attach a checkout of the public source. This file can orient a model on its own. It does not contain the whole game.
 
 ## Community packs

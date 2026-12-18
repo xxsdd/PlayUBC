@@ -1,5 +1,12 @@
 # UBC Simulator
 
+## Reviewed interiors v1
+
+- One folder per building at `scenes/<id>/`. The public contract is `scene.json` (id, title, author, site, bounds, spawn, exit, solids, credits) and one self-contained `room.glb`. Units are metres with Y up. Bounds and solid rectangles are [minX,minZ,maxX,maxZ], spawn is [x,z,yaw,pitch] in radians (zero faces +Z), exit is [x,z,radius]. Rectangles include player clearance. See docs/scenes.md for limits.
+- The catalog in the reviewed build ties the GLB to a SHA-256 digest. Accepted models load on entry. No third-party URLs, scripts or external texture files are allowed in a pack. Local previews include their own copy. The walkable campus position stays at the doorway in multiplayer.
+- `?scene=<id>` opens the interior, `?door=<id>` starts at its campus approach. Walk through the threshold or press E to enter. Use E or the indoor exit to leave. `window.ubcCampus.interiors()` returns the public catalog, loading and active IDs and local position. Map travel and returning home cancel a pending entry.
+- Scene proposals use normal reviewed pull requests to main. They never use the automatic community branch. A public claim is a coordination issue, not a write grant. Only the manifest and model are submitted by the scene command.
+
 ## Community contributions (v1)
 
 - GET /create/ serves the contributor instructions. GET /contributors/<github-login> returns the credited releases and direct game links. The Pages GET /build/live response adds an optional community array to the existing Studio response. A catalog failure must leave the game playable.

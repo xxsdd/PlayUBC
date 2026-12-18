@@ -21,6 +21,10 @@ function gameDocument(contents,online){
  const html=renderTemplate('game-frame.html').replace('<!-- GAME_BUNDLE -->',()=>'<script>'+intro+'</script>'+(online?online(bundle,JSON.parse(surfaces)):'<script>globalThis.__ubcSurfaces23='+surfaces+';</script><script>'+bundle+'</script>'));
  const licenses=['three','suncalc'].map(p=>fs.readFileSync(path.join(root,'node_modules',p,'LICENSE'),'utf8')).join('\n\n');
  const game=html.replace('</html>','<!-- '+fs.readFileSync(path.join(root,'terrain-attribution.md'),'utf8').replace(/-->/g,'-- >')+'\n\n'+licenses.replace(/-->/g,'--&gt;')+'\n--></html>');
+ if(!online){
+   const scenes=require('../tools/scenes.cjs');
+   return {game:scenes.inject(game,scenes.catalog(true)),html};
+ }
  return {game,html};
 }
 module.exports={gameDocument,renderTemplate};
