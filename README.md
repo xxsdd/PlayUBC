@@ -2,6 +2,8 @@
 
 # PlayUBC
 
+[Invited to build with friends? Start here · 受邀朋友从这里开始](docs/friends.md)
+
 **A browser game set on UBC’s Vancouver campus**
 
 [Play the game](https://playubc.com/) · [Edit the campus guide](https://playubc.com/places/) · [Watch the tour](https://youtu.be/u6snCr35J4o) · [Start with an AI assistant](AI_HANDOFF.md)
@@ -15,6 +17,10 @@ Start at UBC Exchange, grab a bike and head up Main Mall. Find the clock tower, 
 | Rose Garden | Museum of Anthropology | Main Mall after dark |
 | :---: | :---: | :---: |
 | ![Rose Garden](docs/garden.jpg) | ![Museum of Anthropology](docs/museum.jpg) | ![Main Mall at night](docs/night.jpg) |
+
+## Build a room
+
+[Walk through the Nest pizza counter or start your own scene](docs/scenes.md). Work locally, try the entrance on campus and share a reviewed model through GitHub.
 
 ## Take a ride
 

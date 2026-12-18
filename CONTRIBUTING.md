@@ -1,5 +1,7 @@
 # Contributing to PlayUBC
 
+**Invited GitHub writers** can use [the friend workflow](docs/friends.md) to preview and publish supported browser modules or a walkable room. GitHub checks the change and the contributor's access before automated approval. Other pull requests follow the guide below.
+
 For local-first, data-only creations, [follow this guide](docs/creator.md). The community branch accepts one validated addition at a time. Everything below applies to reviewed code changes on main.
 
 **Improve a place** · Open the [campus guide](https://playubc.com/places/), choose a landmark, and publish a factual note or a correction. All revisions are public. Leave unknown amenities unchecked. Do not post personal details, advertising or unsafe directions. A previous revision can be restored from the same page.

@@ -1,5 +1,7 @@
 # Create a PlayUBC contribution
 
+**Building a walkable room, restaurant or lobby?** Follow the [scene guide](scenes.md) for models, textures, collision and campus entrances. The instructions below cover small community items.
+
 [Start here](https://playubc.com/create/) · [Source](../work/pack-schema.mjs) · [Published packs](https://github.com/xxsdd/PlayUBC/blob/community/catalog.json)
 
 Use Node 24 and Git. From the repository root run `npm run setup`. Edit `outputs/creator/pack.json`. Save a copy outside the checkout before deleting it. Re-running setup refreshes the catalog and preserves this draft. It does not publish anything.

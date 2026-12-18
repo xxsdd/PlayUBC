@@ -58,7 +58,8 @@ function online(bundle,surfaces,mobile,studio){
   }
   const chunks=pack(bundle);
   const boot=renderTemplate('cloudflare/boot.js');
-  return '<script>globalThis.__ubcSurfaces23='+JSON.stringify(surfaces)+';('+boot+')('+JSON.stringify(chunks)+','+JSON.stringify(mobile)+','+JSON.stringify(studio)+')</script>';
+  const rooms=require('../../tools/scenes.cjs').catalog(false,process.env.GITHUB_SHA||'main');
+  return '<script>globalThis.__playUBCRooms='+JSON.stringify(rooms).replaceAll('<','\\u003c')+';globalThis.__ubcSurfaces23='+JSON.stringify(surfaces)+';('+boot+')('+JSON.stringify(chunks)+','+JSON.stringify(mobile)+','+JSON.stringify(studio)+')</script>';
 }
 function pack(bundle){
   const payload=zlib.gzipSync(Buffer.from(bundle),{level:6});

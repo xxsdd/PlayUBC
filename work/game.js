@@ -1,3 +1,4 @@
+import {sceneDoors} from './scene-doors.js';
 import {installCommunity} from './community.js';
 import ui from './en-CA.cjs';
 import {connectGuide} from './guide-data.js';
@@ -159,6 +160,9 @@ function act(id){
     return;
   }
   if(id==='chat'){chat.openChat();return}
+  if(id==='interact'&&!mapMode&&interiors.interact())return;
+  if(id==='home'||id==='map')interiors.leave();
+  if(interiors.busy)return;
   wake();
   if(id==='home'||id==='map'||id==='bike'||id==='interact'||powered(id)){
     land();stick.end();pointers.clear();boostPointer=null;
@@ -240,6 +244,7 @@ for(const courtyard of [artsSite.place,eastSite.place,towerSite.place,...commons
   places.add(new Option(courtyard.name,courtyard.name));landmarks.set(courtyard.name,courtyard);
 }
 function travelTo(p,lookAt,name){
+  interiors.leave();
   if(!relocate(player,p,lookAt))return false;
   if(powered(player.mode)){
     const clear=parkingSpace(player.mode,player.p,player.yaw);
@@ -362,7 +367,7 @@ addEventListener('keydown',e=>{
   if(e.target.closest?.('select,input,textarea,[contenteditable=true]'))return;
   if(settingsOpen&&e.code!=='KeyK')return;
   if(e.code==='Space'||e.key===' '){
-    if(mapMode||player.ride||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||
+    if(interiors.busy||mapMode||player.ride||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||
        e.target.closest?.('button,select,[contenteditable]'))return;
     e.preventDefault();
     if(!e.repeat&&jump.start(player.mode))wake();
@@ -456,6 +461,7 @@ function stepWalk(dt){
     speed=1;
   }
   const dx=(Math.sin(player.yaw)*forward+Math.cos(player.yaw)*left)*speed*dt,dz=(Math.cos(player.yaw)*forward-Math.sin(player.yaw)*left)*speed*dt;
+  if(interiors.step(dx,dz))return false;
   const p=player.p,[oldX,oldZ]=p;if(dx&&canWalk([p[0]+dx,p[1]]))p[0]+=dx;if(dz&&canWalk([p[0],p[1]+dz]))p[1]+=dz;
   const distance=Math.hypot(p[0]-oldX,p[1]-oldZ);bob+=distance*2.8;return distance>0;
 }
@@ -497,7 +503,7 @@ const campusAPI=Object.freeze({
   joinGuest:room.joinGuest,setNickname:room.setNickname,sendChat:room.sendChat,chatHistory:room.chatHistory,
   graphics:()=>({...display.read(),quality:lightingBudget.quality,activeQuality:quality.active,
     qualityOptions:quality.options,pixelRatio:renderer.getPixelRatio()}),setQuality,
-  snapshot,creations:community.list,searchPlaces:(text,limit)=>searchCatalog(landmarks,text,limit),teleportPlace,teleportPoint,
+  snapshot,interiors:()=>interiors.state(),creations:community.list,searchPlaces:(text,limit)=>searchCatalog(landmarks,text,limit),teleportPlace,teleportPoint,
   drawNearby:(canvas,options)=>paintMap(canvas,player.p,player.yaw,options),
   nearbyMap:({radius}={})=>{
     const data=mapAround(player.p,radius);
@@ -539,9 +545,14 @@ const arrival=document.querySelector('#arrival');
 new ResizeObserver(([entry])=>{
   arrival.style.setProperty('--controls-height',entry.contentRect.height+'px');
 }).observe(actions.parentElement);
+let where;
+const interiors=sceneDoors(player,()=>{stopInput();land();walkChase=false;where=null},message);
+for(const {from,yaw,room:r} of interiors.doors){
+  landmarks.set('scene-'+r.id,{name:r.title,pos:from,center:[from[0]+Math.sin(yaw),from[1]+Math.cos(yaw)],kind:'interior'});
+}
 const districts=[...landmarks].filter(([id,v])=>!v.kind&&v.center&&id&&!/^\d+$/.test(id))
   .map(([id,v])=>[v.name??id,v]);
-let currentName='',arrivalUntil=0,where;
+let currentName='',arrivalUntil=0;
 function showLocation(now){
   if(mapMode||where&&dist(player.p,where)<4)return;
   where=player.p.slice();
@@ -556,6 +567,7 @@ function showLocation(now){
   if(title.startsWith('Ponderosa Commons')){caption='West Mall';title='Ponderosa Commons'}
   if(cafeLanding&&dist(where,cafeLanding)<16){title='Starbucks';caption='UBC Bookstore'}
   title=title||street||'UBC Vancouver';
+  if(interiors.room){title=interiors.room.info.title;caption='@'+interiors.room.info.author}
   if(currentName===title)return;
   currentName=title;
   arrivalUntil=now+4000;
@@ -665,7 +677,10 @@ function frame(now){
     const state=snapshot();syncHUD(state);window.dispatchEvent(new CustomEvent('ubc:state',{detail:state}));
   }
   if(mapMode)paper.draw(atlas.position,metresPerPixel,atlasZoom,player);
-  else {
+  else if(interiors.room&&!loadingQuality){
+    interiors.room.render(renderer,camera.aspect,player.yaw,player.pitch);
+    display.present?.(sky.material.uniforms,0,camera.position,0,0);
+  }else {
     const compiling=renderCampus(camera,nightUniform.value,now/1000,sky.material.uniforms,loadingQuality&&qualityFrame===2,player.speed);
     if(compiling?.then){
       // Keep the same room alive even if the first GPU compile takes several seconds.
