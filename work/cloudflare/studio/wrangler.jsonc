@@ -1,0 +1,11 @@
+{
+  "name":"playubc-studio",
+  "main":"worker.mjs",
+  "compatibility_date":"2026-05-01",
+  "workers_dev":true,
+  "preview_urls":false,
+  "assets":{"directory":"./dist","binding":"ASSETS","run_worker_first":true},
+  "durable_objects":{"bindings":[{"name":"STORE","class_name":"Releases"}]},
+  "migrations":[{"tag":"v1","new_sqlite_classes":["Releases"]}],
+  "ratelimits":[{"name":"WRITE_LIMIT","namespace_id":"67937","simple":{"limit":20,"period":60}}]
+}

@@ -13,10 +13,10 @@ function save(data,ext){
 }
 // Keep binary assets out of the mobile JS parser. No base64 copies or
 // inline campus-sized text nodes need to coexist with the geometry.
-async function mobileBundle(){
+async function mobileBundle(entry){
   const models=new Set();
   const result=await require('esbuild').build({
-    entryPoints:[path.join(__dirname,'../game.js')],bundle:true,write:false,
+    ...(entry?{stdin:{contents:entry,resolveDir:path.join(__dirname,'..')}}:{entryPoints:[path.join(__dirname,'../game.js')]}),bundle:true,write:false,
     platform:'browser',format:'iife',minify:true,target:'es2021',legalComments:'inline',
     plugins:[{name:'mobile-assets',setup(build){
       build.onResolve({filter:/^\.\/(atlas-output|finish-render)\.js$/},()=>({path:path.join(__dirname,'mobile-render.js')}));
@@ -45,7 +45,7 @@ async function mobileBundle(){
   console.log('mobile JS',source.length,'bytes,',models.size,'external models');
   return {entry:save(source,'js'),models:[...models].sort()};
 }
-function online(bundle,surfaces,mobile){
+function online(bundle,surfaces,mobile,studio){
   for(const info of Object.values(surfaces)){
     for(const tier of [512,2048]){
       info[tier]=info[tier].map(uri=>{
@@ -56,17 +56,24 @@ function online(bundle,surfaces,mobile){
       });
     }
   }
+  const chunks=pack(bundle);
+  const boot=renderTemplate('cloudflare/boot.js');
+  return '<script>globalThis.__ubcSurfaces23='+JSON.stringify(surfaces)+';('+boot+')('+JSON.stringify(chunks)+','+JSON.stringify(mobile)+','+JSON.stringify(studio)+')</script>';
+}
+function pack(bundle){
   const payload=zlib.gzipSync(Buffer.from(bundle),{level:6});
   const chunks=[],step=6*1024*1024;
   for(let i=0;i<payload.length;i+=step)chunks.push(save(payload.subarray(i,i+step),'bin'));
   console.log('compressed JS',payload.length,'bytes',chunks.length,'chunks');
-  const boot=renderTemplate('cloudflare/boot.js');
-  return '<script>globalThis.__ubcSurfaces23='+JSON.stringify(surfaces)+';('+boot+')('+JSON.stringify(chunks)+','+JSON.stringify(mobile)+')</script>';
+  return chunks;
 }
 async function build(){
 const mobile=await mobileBundle();
+const catalog=require('./studio/catalog.cjs').prepare();
+const studio={mobile:await mobileBundle(catalog(true))};
+gameDocument(catalog(false),bundle=>{studio.parts=pack(bundle);return '';});
 fs.cpSync(path.join(__dirname,'guide'),path.join(dest,'places'),{recursive:true});
-const {game}=gameDocument(undefined,(bundle,surfaces)=>online(bundle,surfaces,mobile));
+const {game}=gameDocument(undefined,(bundle,surfaces)=>online(bundle,surfaces,mobile,studio));
 // Keep the texture and JS downloads off the Functions request budget. An
 // explicit 404 prevents missing asset URLs from falling back to the game.
 fs.writeFileSync(path.join(dest,'_routes.json'),JSON.stringify({version:1,include:['/*'],exclude:['/game/*']}));
@@ -78,5 +85,11 @@ for(const file of fs.readdirSync(assets)){
   if(!keep.has(file)&&/^[a-f0-9]{24}\.(bin|webp|jpeg|jpg|png|js)$/.test(file))fs.unlinkSync(path.join(assets,file));
 }
 console.log('index',Buffer.byteLength(game),'bytes',keep.size,'assets');
+const trials=path.join(__dirname,'trials/public');
+fs.mkdirSync(trials,{recursive:true});
+fs.cpSync(assets,path.join(trials,'game'),{recursive:true});
+fs.writeFileSync(path.join(trials,'index.html'),game.replace('<html ','<html data-trial '));
+fs.writeFileSync(path.join(trials,'404.html'),'Unavailable');
+fs.writeFileSync(path.join(trials,'_headers'),"/*\n  X-Robots-Tag: noindex\n  Referrer-Policy: no-referrer\n  Content-Security-Policy: default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; worker-src blob:; form-action 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'\n");
 }
 build().catch(e=>{console.error(e);process.exitCode=1});

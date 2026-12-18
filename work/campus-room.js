@@ -7,7 +7,7 @@ import {cleanText} from './cloudflare/social.mjs';
 
 // One id for each open game, including multiple windows on the same machine.
 export function campusRoom(scene,bikes,readPose,fireworks,onClock){
-  const http=/^https?:$/.test(location.protocol);
+  const http=/^https?:$/.test(location.protocol)&&!document.documentElement.hasAttribute('data-trial');
   const live=http&&document.documentElement.hasAttribute('data-live-room');
   const id=crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
   const peers=new Map(),seen=new Map();

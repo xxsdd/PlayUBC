@@ -8,6 +8,6 @@
 - Use Canadian English in the game. Preserve keyboard controls, touch input, offline startup and attribution.
 - Run the Node tests and build from the README. Exercise the affected path locally. Use synthetic data when testing public edits or feedback.
 - Exclude generated builds, private photographs, mail recipients, logs, account identifiers, secrets and local configuration.
-- A maintainer reviews code and handles releases. CI has no deploy step. Report suspected credential leaks privately through GitHub's private vulnerability reporting if available. Never paste a secret into a public issue.
+- A maintainer reviews code and handles releases. Verified merges publish game modules. [Invited contributors](docs/studio.md) can publish from Studio. Report suspected credential leaks privately through GitHub's private vulnerability reporting if available. Never paste a secret into a public issue.
 
 By contributing, you confirm that you can share the work under the applicable [project terms](NOTICE.md).

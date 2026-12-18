@@ -1,0 +1,63 @@
+name: Playable preview
+on:
+  workflow_run:
+    workflows: [Check]
+    types: [completed]
+permissions:
+  contents: read
+  actions: read
+  pull-requests: write
+jobs:
+  preview:
+    if: github.repository == 'xxsdd/PlayUBC' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    environment: pages-deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      # Only main's release tool runs in this job. Never check out a PR here.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+        working-directory: work
+      - name: Read only the three expected data files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -eu
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" --jq '.artifacts[] | select(.name=="studio-preview" and .size_in_bytes<1800000) | .id')
+          [[ "$id" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/preview.zip"
+          python3 - <<'PY'
+          import os, pathlib, zipfile
+          tmp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          out = tmp / 'studio-bundle'
+          out.mkdir()
+          with zipfile.ZipFile(tmp / 'preview.zip') as bundle:
+              for name in ('src.gz','desktop.gz','mobile.gz'):
+                  if bundle.getinfo(name).file_size > 700000:
+                      raise ValueError('Oversize artifact')
+                  (out / name).write_bytes(bundle.read(name))
+          PY
+      - name: Stage preview
+        id: release
+        working-directory: work
+        run: node cloudflare/studio/release.mjs preview
+        env:
+          STUDIO_RELEASE_KEY: ${{ secrets.STUDIO_RELEASE_KEY }}
+      - name: Link preview on the matching pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          BUILD_ID: ${{ steps.release.outputs.id }}
+        run: |
+          set -eu
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/pulls" --jq '.[] | select(.state=="open" and .base.ref=="main") | .number' | head -1)
+          [[ "$pr" =~ ^[0-9]+$ ]] || exit 0
+          [[ "$(gh pr view "$pr" --json headRefOid --jq .headRefOid)" == "$HEAD_SHA" ]] || exit 0
+          gh pr comment "$pr" --body "[Play this build ↗](https://playubc-trials.pages.dev/?v=$BUILD_ID) · ${HEAD_SHA:0:8} · Solo preview of community code. No login required. Do not enter personal information. Preview available for up to seven days."

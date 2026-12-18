@@ -1,5 +1,15 @@
 # UBC Simulator
 
+## Studio releases
+
+The Studio runs on a separate origin. The fragment carries a bearer invitation and is removed before any requests. Only the trusted editor uses Authorization headers. All writes require a matching Origin. Never expose invitation or owner URLs in issues, logs or previews.
+
+- GET /api/state returns the live version, release history and caller role. GET /api/source/:id returns gzip-compressed source JSON. The original is available in the editor as /base.json.
+- POST /api/preview stores a source snapshot and desktop and mobile browser bundles as three size-bounded gzip parts. It returns an opaque id. This can only change the preview site until publication.
+- POST /api/publish accepts {id,version}. The link must own the preview and the version must match the base. HTTP 409 protects intervening changes. POST /api/restore accepts {version,revision} and appends a restoration. Revision 0 is the original.
+- The owner can POST /api/invite and /api/revoke with a label or invitation ID respectively. Revoking an invitation prevents subsequent writes and leaves previous releases intact.
+- The public GET /build/live endpoint returns the published pointer. GET /build/:id/:target returns compressed JavaScript bytes for desktop or mobile. No editor keys or source snapshots are embedded in public responses. Use a new page load to pick up changes.
+
 ## Community landmark guide
 
 The hosted site serves an English guide at `/places/#<id>`. The map can read the same public data on demand. Offline play never requires a service. Community notes are unverified. They cannot change names, routes, coordinates, game logic, or deployment settings.

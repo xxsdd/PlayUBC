@@ -24,3 +24,38 @@ jobs:
       - run: node build.cjs
       - run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
       - run: node cloudflare/build.cjs
+      - if: github.event_name == 'pull_request'
+        run: node cloudflare/studio/bundle.mjs "$RUNNER_TEMP/studio-bundle"
+      - if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-preview
+          path: ${{ runner.temp }}/studio-bundle/*.gz
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+  publish:
+    if: github.repository == 'xxsdd/PlayUBC' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify
+    environment: pages-deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    concurrency:
+      group: studio-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+        working-directory: work
+      - run: node cloudflare/studio/release.mjs production
+        working-directory: work
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          GITHUB_TOKEN: ${{ github.token }}
+          STUDIO_RELEASE_KEY: ${{ secrets.STUDIO_RELEASE_KEY }}

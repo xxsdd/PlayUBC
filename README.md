@@ -24,6 +24,8 @@ Start at UBC Exchange, grab a bike and head up Main Mall. Find the clock tower, 
 
 ## Make a change
 
+**Have a private Studio invitation?** [Open the contributor guide](docs/studio.md) to edit browser code, share a playable trial and publish directly without waiting for review.
+
 **Know the campus?** [Choose a landmark](https://playubc.com/places/#exchange) and add a short English note, category, facilities or accessibility details. No account needed. Published changes appear in the guide immediately. Open a revision to restore it, including the original. All versions are public, so leave out personal information. Verify access details with the venue before visiting.
 
 On desktop, press **M**, search for a supported landmark and hover over the result for details. **Shift + click** opens its guide. A regular click still takes you there.

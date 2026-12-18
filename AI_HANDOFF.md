@@ -63,7 +63,7 @@ In the second, from `work/`, run `node cloudflare/test-guide.cjs`. It routes the
 ## Review and release boundaries
 
 - Keep changes small. A clean checkout must build using the lockfile. Never commit dependencies, generated bundles, credentials, screenshots of accounts, local logs or production records.
-- CI verifies changes without deployment credentials. Forks submit pull requests. Production releases are separate maintainer actions.
+- [Studio](docs/studio.md) invitations grant direct game-code publishing. Never request or share an invitation. Fork PRs get solo trials after checks. Verified main pushes publish browser module changes automatically. Treat the live Studio snapshot and the Git checkout as separate versions.
 - A self-hosted fork needs its own project names, bindings, domain, email routing and secrets. Check the Pages middleware, room origin, guide SITE_ORIGIN, feedback sender and support links. The checked-in configuration refers to the original service. Never point test writes at it.
 - Deployment order for a new installation is the room, feedback and places Workers, then Pages with the three service bindings. Preserve Durable Object identities and migrations. Roll back faulty code to a previously tested version without removing storage. Recover ordinary guide content through revision history.
 - Read [NOTICE.md](NOTICE.md) before adding or reusing assets. Capture original game screenshots for comparisons and credit third-party sources.

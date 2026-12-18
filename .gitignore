@@ -1,6 +1,8 @@
 node_modules/
 outputs/
 work/cloudflare/public/
+work/cloudflare/studio/dist/
+work/cloudflare/trials/public/
 .wrangler/
 .dev.vars*
 .env*

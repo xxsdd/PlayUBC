@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en-CA">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PlayUBC Studio</title>
+<link rel="stylesheet" href="/studio.css">
+<script src="/browser.min.js" defer></script>
+<script type="module" src="/app.js"></script>
+<header><strong>PlayUBC <span>Studio</span></strong><a href="https://playubc.com/" target="_blank" rel="noopener noreferrer">Live game ↗</a></header>
+<main>
+<p id="status" role="status">Opening workspace…</p>
+<section hidden id="studio">
+<div class="row"><h1>Game code</h1><b id="version"></b></div>
+<p>Edit a file or import files from your local copy. Only publish changes you trust. Every visitor will run this code.</p>
+<div class="row tools"><select id="files" aria-label="Game module"></select><button id="add">New module</button><button id="import">Import files</button><input type="file" multiple hidden id="upload" accept=".js,.mjs,.cjs"><button id="export">Export draft</button></div>
+<textarea id="editor" aria-label="Source editor" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+<div class="row"><button id="preview">Build preview</button><a hidden id="play" target="_blank" rel="noopener noreferrer">Play &amp; share ↗</a><button id="publish" disabled>Publish to playubc.com</button></div>
+<p>Preview links are public and run in solo mode. An invitation grants publishing access. Keep it private.</p>
+<details id="admin" hidden><summary>Manage invitations</summary>
+<p>Use a separate invitation for each person. Anyone with that link can publish without review.</p>
+<button id="invite">Create invitation</button>
+<input hidden readonly aria-label="Private invitation URL" id="link">
+<div id="invites"></div></details>
+<details><summary>Release history</summary><div id="history"></div></details>
+</section>
+</main>
+</html>

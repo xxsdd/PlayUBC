@@ -1,7 +1,17 @@
-async function boot(parts,mobile){
+async function boot(parts,mobile,studio){
   const query=new URLSearchParams(location.search);
   const light=!['balanced','high','ultra','auto'].includes(query.get('quality'))&&!query.has('renderer')&&
     (matchMedia('(pointer:coarse)').matches||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent));
+  const trial=document.documentElement.hasAttribute('data-trial');
+  let version=trial?query.get('v'):null;
+  if(!trial){
+    try{
+      const res=await fetch('/build/live',{cache:'no-store',signal:AbortSignal.timeout(4000)});
+      if(res.ok)version=(await res.json()).id;
+    }catch{/* Keep the packaged game playable during an outage. */}
+  }
+  if(!/^[a-f0-9-]{36}$/.test(version||''))version=null;
+  if(version){mobile=studio.mobile;parts=studio.parts;}
   if(light)parts=mobile.models;
   const target=document.querySelector('.world > canvas');
   let loaded=0;
@@ -20,6 +30,20 @@ async function boot(parts,mobile){
     }
   }
   try{
+    const addition=version?fetch('/build/'+version+'/'+(light?'mobile':'desktop')).then(async r=>{
+      if(!r.ok)return '';
+      return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text();
+    }).catch(()=> ''):null;
+    async function launch(){
+      if(!version)return;
+      const js=await addition;
+      if(!js)throw Error('This build is unavailable. Please reload or request a fresh preview.');
+      const script=document.createElement('script');
+      script.textContent=js;
+      document.head.appendChild(script);
+      script.remove();
+      document.documentElement.dataset.release=version;
+    }
     if(light){
       globalThis.__ubcMobile=true;
       const models=globalThis.__ubcModels={};
@@ -31,6 +55,7 @@ async function boot(parts,mobile){
         document.head.appendChild(script);
       });
       delete globalThis.__ubcModels;
+      await launch();
       return;
     }
     const data=await Promise.all(parts.map(get));
@@ -39,6 +64,7 @@ async function boot(parts,mobile){
     script.textContent=await new Response(source).text();
     document.head.appendChild(script);
     script.remove();
+    await launch();
   }catch(error){
     window.dispatchEvent(new ErrorEvent('error',{error}));
     console.error(error);
