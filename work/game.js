@@ -698,3 +698,5 @@ function frame(now){
 if(display.stats.mobile)stage(92,ui.rendering);
 requestAnimationFrame(frame);
 }
+
+if(document.documentElement.hasAttribute('data-trial'))document.documentElement.dataset.trialCheck='ready';
