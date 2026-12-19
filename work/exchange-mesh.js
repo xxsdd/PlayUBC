@@ -48,7 +48,8 @@ function wallScans(skins,site){
     scans.push({id,test,scale,tone,relief,rough,maps,gain,ready});
   }
   if(skins.has(0)||skins.has(1)){
-    if(site==='Library masonry')add('rock','skin<1.5',2.68,.79,.72,.54);
+    if(site==='VBL10338')add('rock','skin<.5',1.32,.92,.87,.55);
+    else if(site==='Library masonry')add('rock','skin<1.5',2.68,.79,.72,.54);
     else add('precast','skin<1.5',3.14,.79,.49,.42);
   }
   // Six bricks across, sixteen courses vertically, approximately 96 mm pitch.
@@ -210,6 +211,18 @@ function finish(key,labels,site,skins){
       diffuseColor.rgb*=mix(1.,max(.35,shade),range);
     `;
 
+    // The Choi garden uses natural boulders, not concrete panel joints.
+    if(site==='VBL10338'&&key==='wall')code+=`
+      if(skin<.5){
+        float grainStone=texture2D(detailBits,p*1.9).g-.5;
+        diffuseColor.rgb/=mix(1.,max(.35,shade),range);
+        diffuseColor.rgb*=1.09+.65*grainStone+.44*grain+.32*fleck.r;
+      }
+      if(abs(skin-6.)<.1&&diffuseColor.r>.72){
+        totalEmissiveRadiance+=diffuseColor.rgb*(.29-.23*terminalNight);
+        roughnessFactor=.46;
+      }
+    `;
     code+=bindWalls(shader,scans);
     // Baked falloffs for the natatorium luminaires. Their diffuse spill is
     // restricted to the inside of the folded shell, including the soffit.

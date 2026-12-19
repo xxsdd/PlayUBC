@@ -24,6 +24,8 @@ const aliases=new Map(Object.entries({'UBC Exchange':'总站 公交 巴士 bus e
   'Monkey and the Bearded Man':'老图书馆 猴子 石雕','Engineering Cairn':'红色 大红 E 工程碑',
   'UBC Rose Garden':'玫瑰园 花园 flag pole plaza','Chan Centre for the Performing Arts':'陈氏表演艺术中心 音乐厅',
   'Allard Hall':'法学院 法律图书馆 law library','Forest Sciences Centre':'林学院 林业',
+  'C.K. Choi Stone Garden':'五德石园 五德石園 儒家石 仁義禮智信 仁义礼智信 stone garden',
+  'C.K. Choi Building for the Institute of Asian Research':'CK Choi 蔡章阁大楼 蔡章閣大樓 1855 West Mall',
   'Asian Centre':'亚洲中心 亚洲图书馆 asian library','Sopron Gate':'林学院 木门',
   'The Knoll':'草坡 草丘 草坪','Robert H. Lee Alumni Centre':'校友中心',
   'UBC Life Building':'学生活动楼 生活楼','UBC Bookstore / NCE':'书店',

@@ -1,3 +1,4 @@
+import {choi,choiObstacles} from './commons-choi.js';
 import {asian,asianObstacles} from './commons-asian.js';
 import {forest,forestObstacles} from './commons-forest.js';
 import {law,lawObstacles} from './commons-law.js';
@@ -17,6 +18,7 @@ import {rose,roseObstacles} from './commons-rose.js';
 import {chan,chanObstacles} from './commons-chan.js';
 import {moa,moaObstacles} from './commons-moa.js';
 export const commonsSites={
+  VBL10338:[choi,choiObstacles,true],
   VBL10054:[rose,roseObstacles,false],
   VBL10282:[chan,chanObstacles,false],
   VBL10235:[moa,moaObstacles,true],
