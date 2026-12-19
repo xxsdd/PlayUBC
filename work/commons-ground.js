@@ -1,3 +1,4 @@
+import {marineArrivals,marinePlaces} from './commons-marine.js';
 import {polePlace} from './rings-pole.js';
 import data from './commons-ground.json';
 const yaw=28*Math.PI/180, c=Math.cos(yaw), s=Math.sin(yaw);
@@ -66,7 +67,9 @@ export const arrivals=new Map([
   const r=heading*Math.PI/180;
   return [name,{pos:[x,z],center:[x+22*Math.sin(r),z-22*Math.cos(r)]}];
 }));
+for(const [name,arrival] of marineArrivals)arrivals.set(name,arrival);
 export const commonsPlaces=[
+  ...marinePlaces,
   polePlace,
   {name:'Tower Beach',pos:[-969,-437],center:[-968,-468]},
   {name:'UBC Rose Garden',pos:[-611.33,-205.405],center:[-630,-240]},

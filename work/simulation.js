@@ -1,3 +1,4 @@
+import {marineHeight} from './commons-marine.js';
 import {parkingFootprints} from './street-sites25.js';
 import {nitobeRise} from './rings-nitobe.js';
 import {poleRing} from './rings-pole.js';
@@ -41,7 +42,7 @@ const banks=[gardenBank,eastBank];
 import {barberSteps,inBarberRail} from './barber-steps.js';
 export function footHeight(x,z){
   const terrain=ground(x,z);
-  return barberSteps(x,z,terrain+nitobeRise(x,z)+commonsStepHeight(x,z,terrain));
+  return marineHeight(x,z,barberSteps(x,z,terrain+nitobeRise(x,z)+commonsStepHeight(x,z,terrain)));
 }
 export function inside(p,r){
   let yes=false;

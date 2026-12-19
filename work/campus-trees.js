@@ -579,6 +579,10 @@ export function campusTrees(scene){
     }
     // Remove the two former tree positions enclosed by the south wall
     // of Allard Hall. Keep the RNG sequence for all other trees intact.
+    // The east stair of MD6 occupies this corner of the survey footprint.
+    if(x===-551.4&&z===676.5)continue;
+    // Keep trunks clear of the paved entrances to Marine Drive 5 and 2.
+    if((x===-525.9&&z===716.9)||(x===-644.2&&z===593)||(x===-643.7&&z===597.2))continue;
     if((x===-400.5&&z===-254.4)||(x===-396.5&&z===-256.4))continue;
     // The survey predates the south Beaty wing. Retain clearances at the east passage.
     const su=.882948*x-.469472*z,sv=.469472*x+.882948*z;

@@ -1,3 +1,4 @@
+import {marineSites} from './commons-marine.js';
 import {asian,asianObstacles} from './commons-asian.js';
 import {forest,forestObstacles} from './commons-forest.js';
 import {law,lawObstacles} from './commons-law.js';
@@ -49,6 +50,7 @@ export const ringsSites={
   VBL10230:[nitobe,nitobeObstacles,false]
 };
 export const exchangeSites={
+  ...marineSites,
   ...ringsSites,
   ...southSites,
   ...commonsSites,
