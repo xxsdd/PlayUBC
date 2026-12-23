@@ -1,3 +1,6 @@
+import {reservedStreet} from './boulevard-plan.js';
+import {forestTrees} from './rose-woodland.js';
+import {gardenSite,at,verge} from './rose-levels.js';
 import {lightingBudget} from './lighting-budget.js';
 import {summerTrees} from './east-canopy.js';
 import * as T from 'three';
@@ -589,6 +592,7 @@ export function campusTrees(scene){
     if(su> -483&&su< -472&&sv> -12&&sv<65&&!measured)continue;
     if((su>=-399.96&&su<=-380.05&&sv>=327&&sv<=348.9)||
        (su>=-399.92&&su<=-387.13&&sv>348.9&&sv<=356.64))continue;
+    if(gardenSite(x,z)||reservedStreet(x,z))continue;
     if(!summerTrees.has(i))cells.get(cell).push(tree);
   }
   // Estimated backdrop of the Asian Centre from the garden side.
@@ -598,23 +602,41 @@ export function campusTrees(scene){
     // Keep the centre low, with the open prospect to English Bay above it.
     [-655.79,-231.72,14.2,2,6],[-655.54,-239.78,17.3,6,9],[-660.93,-258.44,18,2,10],
     [-649.42,-245.30,19,2,7],[-641.66,-239.24,13.7,2,7],[-651.28,-265.84,15.3,6,12],
-    [-634.60,-242.99,8.7,3,7.3],[-631.07,-244.87,8.2,3,7],[-641.62,-273.24,12,6,10],
-    [-630.11,-260.1,14,2,7],[-627.04,-262.86,18.3,6,9],[-623.98,-265.62,17.6,2,8],
-    [-628.9,-283.4,23,2,8],[-609.88,-256.14,13.3,2,8],
+    [-641.62,-273.24,9,6,8],[-628.9,-283.4,18,2,8],[-609.88,-256.14,13.3,2,8],
+    [-671.63,-274.16,11,4,9],
+    [-663.62,-276.14,9.2,3,9],
+    [-658.79,-279.84,8.3,4,6.5],
+    [-646.07,-289.99,8.6,4,8],
+    [-639.36,-290.16,10.7,3,8],
+    [-631.36,-292.15,12,4,8],
     [-893.66,-197.81,14.3,6,7],[-886.37,-236.97,19.4,2,8.1]];
   // Estimated garden groups, deliberately clear of the central walkway.
   const courtTrees=[[-12,-21,10,3,6],[-6,-26,8,4,5],[9,-22,11,3,7],[21,-12,9,3,6],[16,-18,7,4,5],[-16,-37,12,2,4],[-46,-18,10,3,5]]
     .map(([u,v,...shape])=>[.882948*(u-550)+.469472*(v+850),-.469472*(u-550)+.882948*(v+850),...shape]);
-  for(const [x,z,h,kind,spread] of woodland.concat(garden,nitobeTrees,coastGrove,courtTrees)){
+  // Conifer fringe at the lower eastern stair. Leave both cross walks open.
+  const cedars=[[25.4,-39,16,6,7],[28.6,-41,23,2,9],[26,-34,21,6,8],[29.7,-35,18,2,8],
+    [25.1,-29,24,2,8],[30,-27,20,6,11],[32,-31,22,2,9],[34,-24,18,6,10],
+    [34,-36,23,2,8],[35,-40,18,6,8],[-27,-32,15,6,7],[-31,-40,15,2,7],...forestTrees]
+    .map(([u,v,...p])=>[...at(u,v),...p,verge(u,v,ground)]);
+  const courtMaples=[[36.7,23.29,7.9,6.3,88.04],[42.28,30.71,8.4,7.8,89.08],
+    [55.56,23.48,6.4,5.9,88.08],[48.77,31.56,7.4,6.7,89.22]]
+    .map(([u,v,h,w,y])=>[...at(u,v),h,3,w,y]);
+  for(const [u,v,h,w,kind] of [[-29,-14.6,13,7,3],[-36,-16.5,16,8,2],[-45,-15.8,20,9,6],[-38.76,9.2,8.5,4.8,3],[-39.56,27.2,7.6,4.4,3],[-41,38.7,10,6,3],[-35.9,16.9,9,4.8,3],[-33.12,-26.2,21,7,6],[-49.65,35.64,9.5,5.6,3],[-38,-9.69,11,5.7,3]]){
+    const p=at(u,v);
+    cedars.push([...p,h,kind,w,verge(u,v,ground)]);
+  }
+  for(const [x,z,h,kind,spread,level] of woodland.concat(garden,nitobeTrees,coastGrove,courtTrees,cedars,courtMaples)){
     const cell=Math.floor(x/100)+','+Math.floor(z/100);
     if(!cells.has(cell))cells.set(cell,[]);
     // The woodland pack contains estimated positions. Blend silhouette shapes
     // in patches without assigning surveyed species or changing a tree point.
     const patch=Math.sin(x*.041+z*.018)+Math.sin(z*.058-x*.023);
     const shape=kind===2?(patch>.66?6:patch<-.88?7:2):(kind===1&&patch>.82?9:kind);
-    cells.get(cell).push({x,z,y:ground(x,z)-.06,h,kind:shape,budgetKind:kind,width:spread/(h*(kind===2?.51:.70)),angle:rand()*6.28,variant:rand()<.5?0:1});
+    const a=rand()*6.28,variant=rand()<.5?0:1;
+    if(level===undefined&&gardenSite(x,z))continue;
+    cells.get(cell).push({x,z,y:(level??ground(x,z))-.06,h,kind:shape,budgetKind:kind,width:spread/(h*(kind===2?.51:.70)),angle:a,variant});
   }
-  const month=new Date(studyView?.date??Date.now()-7*3600000).getUTCMonth(),leafOn=!document.documentElement.dataset.start&&month>=3&&month<=9;
+  const month=new Date(studyView?.date??document.documentElement.dataset.previewDate??Date.now()-7*3600000).getUTCMonth(),leafOn=!document.documentElement.dataset.start&&month>=3&&month<=9;
   for(const kind of detailedKinds)for(const fine of [false,true])for(const variant of [0,1]){
     if(globalThis.__ubcMobile&&fine)continue;
     const oak=kind===5;

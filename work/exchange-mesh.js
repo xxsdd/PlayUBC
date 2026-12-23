@@ -1,3 +1,5 @@
+import {gardenTile,tileUV} from './rose-tiles.js';
+import {boxwoodMaterial,leafUV} from './rose-leaves.js';
 import {mapleMaterial} from './garden-leaves.js';
 import {stageTrim} from './atlas-stream.js';
 import {cladMaterial,measureEdges} from './cladding27.js';
@@ -21,7 +23,7 @@ import {reflectiveGlass} from './glass-reflections.js';
 import {surveyMaps} from './surface23.js';
 import {ground} from './simulation.js';
 import {foundation} from './building-foundations.js';
-const types=['stone','concrete','brick','metal','steel','wood','matte','turf','pavers','busway','glass','darkglass','warmglass','poolglass','light','sign','skyglass','plaza','court','pond','maple'];
+const types=['stone','concrete','brick','metal','steel','wood','matte','turf','pavers','busway','glass','darkglass','warmglass','poolglass','light','sign','skyglass','plaza','court','pond','maple','boxwood','gardenTile','courtTile'];
 const porchLights={
   VBL10331:[[-235.46,-286.07,89.41,4.8],[-189.94,-239.38,89.3,4.6],[-186.7,-211.8,89.6,4.5]],
   VBL10101:[[-561,-283,91,6.8],[-557,-283,91,6.8],[-552.4,-283,91,6.8],[-542.2,-286.2,89.85,5.4]],
@@ -101,6 +103,8 @@ function bindWalls(shader,scans){
     }`;
 }
 function finish(key,labels,site,skins){
+  if(key==='gardenTile'||key==='courtTile')return gardenTile(key==='courtTile');
+  if(key==='boxwood')return boxwoodMaterial();
   if(key==='maple')return mapleMaterial();
   const scans=key==='wall'?wallScans(skins,site):[];
   const brickScan=scans.some(scan=>scan.id==='brick');
@@ -420,7 +424,9 @@ export function exchangeBuilder(scene,building){
   function face(points,col,finish='stone',st=null){
     const type=types.indexOf(finish);
     if(type===-1)throw Error('Missing surface '+finish);
-    const key=type===20?'maple':type===19?'pond':type<10||type>=17?'wall':type<13?'window':type===14?'light':type===15?'sign':'clear';
+    if(finish==='boxwood')st=leafUV(points);
+    if(finish==='gardenTile'||finish==='courtTile')st=tileUV(points,finish==='courtTile');
+    const key=finish==='gardenTile'||finish==='courtTile'||finish==='boxwood'?finish:type===20?'maple':type===19?'pond':type<10||type>=17?'wall':type<13?'window':type===14?'light':type===15?'sign':'clear';
     if(key==='wall')skins.add(type);
     const id=key+(hidden?'-small':'');
     if(!batches.has(id))batches.set(id,{key,hidden,p:[],c:[],uv:[],type:[],index:[]});
@@ -487,7 +493,7 @@ export function exchangeBuilder(scene,building){
       if(!shared.has(b.key))shared.set(b.key,finish(b.key,labels,building[6],skins));
       const mesh=new T.Mesh(geometry,shared.get(b.key));
       mesh.name=building[6]+'/'+id;mesh.receiveShadow=true;
-      mesh.castShadow=building[6]!=='South Promenade'&&(b.key==='wall'||b.key==='window'||b.key==='maple');
+      mesh.castShadow=building[6]!=='South Promenade'&&(b.key==='wall'||b.key==='window'||b.key==='maple'||b.key==='boxwood');
       mesh.userData.noAutoCast=!mesh.castShadow;
       meshes.push([mesh,b.hidden]);scene.add(mesh);if(b.hidden)stageTrim(mesh);
     }
