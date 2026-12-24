@@ -75,6 +75,14 @@ The in-game action bar binds `data-id="ferrari"` and `"moto"` to G and V and `"c
 
 Local Web Audio starts on user interaction. Settings or K toggles mute outside text input. The preference uses `ubc.muted.v1` when local storage is available. No audio is transmitted. Firework effects use the existing flare events and attenuate with distance.
 
+The game passes the sky's night flag to the internal audio mixer after lighting updates. The two Sound instrumentals follow the Vancouver light clock (day from 06:00 inclusive to 18:00 exclusive) including fixed-time study views. Changing location, entering a vehicle or closing the map does not restart the track. The same master mute covers music and effects.
+
+The build injects `globalThis.__playUBCAudio` with `marks` (sample boundaries) and `bank`, `day`, `night` MP3 URLs. Offline copies use embedded data URLs. Production and trial pages use immutable same-origin `/game/<hash>.bin` assets. Only the effects bank and current track load on audio unlock. Deploy both Pages packages before promoting a runtime that needs new assets. No new public methods, storage keys or multiplayer fields.
+
+The internal `driveMotor` step returns the unsigned speed in m/s immediately before a blocked movement, or zero otherwise. The game passes the current signed throttle, this frame's impact speed and camera perspective to the local audio update. Simulated gears and RPM only affect sound.
+
+The local walking sound input is the horizontal distance actually travelled this frame in metres, plus the simulation step duration in seconds. It excludes teleports and blocked moves. The audio layer infers walking or running from pace, and skips steps during jumps and rides.
+
 Campus studies 3–8 use the existing optional `?view=` parameter. The inspection views in `work/rings-views.json` use the `rings-` prefix. `rings-3-day` through `rings-8-day` and their `-night` counterparts start short, independent outdoor bicycle rides. Each pair has the same path and camera cues, with different fixed Vancouver times. The rider uses the regular bike controls. Existing launchers, live clock, map and network contracts remain in place. The searchable catalogue adds Tower Beach and Reconciliation Pole and Chinese aliases for the garden, libraries, clock tower, Brock Hall and Music Building. Arrival coordinates are outdoor viewing points. Shoreline effects and distant peaks are scenery only.
 
 

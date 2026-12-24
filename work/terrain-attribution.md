@@ -62,3 +62,19 @@ Surface library expansion. CC0 1.0 source assets by Poly Haven (https://polyhave
 - stone — https://polyhaven.com/a/granite_wall
 - soffit — https://polyhaven.com/a/fine_grained_wood
 - aggregate — https://polyhaven.com/a/gravel_embedded_concrete
+
+## Vehicle recordings
+
+Source recordings released under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+The excerpts were trimmed, equalized, pitch stabilized, looped and encoded into a local MP3 sample bank.
+
+- Ferrari 360 Spider, start and revs, PritzProductions https://freesound.org/people/PritzProductions/sounds/241083/
+- Ferrari Engine (passive), idle, EwanPenman11 https://freesound.org/people/EwanPenman11/sounds/659554/
+- Kawasaki Ninja Burnout, revs and idle, Hurry_Joe33 https://freesound.org/people/Hurry_Joe33/sounds/428191/
+- Motorcycle cranck up.aiff, ignition, esperpentium https://freesound.org/people/esperpentium/sounds/370340/
+
+Shift, overrun, tire, wind, impact, walking and sprinting effects generated with Sound and edited for in-game playback.
+
+## Original instrumental music
+
+"Main Mall" (day) and "Library Lights" (night) were generated with Sound for PlayUBC. Levels and loop boundaries were edited for the game.

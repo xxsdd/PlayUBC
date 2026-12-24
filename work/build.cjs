@@ -1,6 +1,13 @@
 const fs=require('node:fs'),path=require('node:path'),esbuild=require('esbuild');
 const root=__dirname,dest=path.join(root,'..','outputs','UBC Simulator');
 const ui=require('./en-CA.cjs');
+function audioManifest(save=data=>'data:audio/mpeg;base64,'+data.toString('base64')){
+ const audio={marks:require('./vehicle-samples.json')};
+ for(const [key,file] of Object.entries({bank:'vehicle-samples',day:'campus-day',night:'campus-night'})){
+  audio[key]=save(fs.readFileSync(path.join(root,file+'.bin')),'bin');
+ }
+ return 'globalThis.__playUBCAudio='+JSON.stringify(audio).replaceAll('<','\\u003c')+';';
+}
 // The initial frame and loading worker run before the game bundle.
 function renderTemplate(file){
  return fs.readFileSync(path.join(root,file),'utf8').replace(/\{\{(\w+)\}\}/g,(_,key)=>{
@@ -18,7 +25,7 @@ function gameDocument(contents,online){
  const surfaces=require('./read-surfaces.cjs')();
  if(!/^[a-zA-Z0-9:;,_={}./+"\[\]-]+$/.test(surfaces))throw Error('Unexpected surface data');
  const intro=renderTemplate('campus-intro.js');
- const html=renderTemplate('game-frame.html').replace('<!-- GAME_BUNDLE -->',()=>'<script>'+intro+'</script>'+(online?online(bundle,JSON.parse(surfaces)):'<script>globalThis.__ubcSurfaces23='+surfaces+';</script><script>'+bundle+'</script>'));
+ const html=renderTemplate('game-frame.html').replace('<!-- GAME_BUNDLE -->',()=>'<script>'+intro+'</script>'+(online?online(bundle,JSON.parse(surfaces)):'<script>'+audioManifest()+'globalThis.__ubcSurfaces23='+surfaces+';</script><script>'+bundle+'</script>'));
  const licenses=['three','suncalc'].map(p=>fs.readFileSync(path.join(root,'node_modules',p,'LICENSE'),'utf8')).join('\n\n');
  const game=html.replace('</html>','<!-- '+fs.readFileSync(path.join(root,'terrain-attribution.md'),'utf8').replace(/-->/g,'-- >')+'\n\n'+licenses.replace(/-->/g,'--&gt;')+'\n--></html>');
  if(!online){
@@ -27,7 +34,7 @@ function gameDocument(contents,online){
  }
  return {game,html};
 }
-module.exports={gameDocument,renderTemplate};
+module.exports={gameDocument,renderTemplate,audioManifest};
 if(require.main===module){
   fs.mkdirSync(dest,{recursive:true});
   fs.copyFileSync(path.join(root,'room.py'),path.join(dest,'room.py'));

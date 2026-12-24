@@ -441,7 +441,9 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture'])app.addEventL
   }
   if(!mapTouches.size)mapGesture=null;
 });
+let motorThrottle=0,motorImpact=0;
 function stepWalk(dt){
+  motorThrottle=motorImpact=0;
   if(mapMode||settingsOpen||loadingQuality)return false;
   const arrows=Number(held.has('ArrowLeft'))-Number(held.has('ArrowRight'));
   if(!powered(player.mode))player.yaw+=arrows*dt*1.75;
@@ -453,7 +455,11 @@ function stepWalk(dt){
     if(Math.abs(forward)<.09)forward=0;
     if(boostPointer!==null&&forward>=0)forward=1;
   }
-  if(powered(player.mode)){driveMotor(player,dt,forward,left+arrows,sprint);return false}
+  if(powered(player.mode)){
+    motorThrottle=forward;
+    motorImpact=driveMotor(player,dt,forward,left+arrows,sprint);
+    return false;
+  }
   if(bikes.update(player,dt,forward,left,sprint))return false;
   let speed=(sprint?6.8:2.6)/Math.max(1,Math.hypot(left,forward));
   if(stick.active&&boostPointer===null){
@@ -463,7 +469,7 @@ function stepWalk(dt){
   const dx=(Math.sin(player.yaw)*forward+Math.cos(player.yaw)*left)*speed*dt,dz=(Math.cos(player.yaw)*forward-Math.sin(player.yaw)*left)*speed*dt;
   if(interiors.step(dx,dz))return false;
   const p=player.p,[oldX,oldZ]=p;if(dx&&canWalk([p[0]+dx,p[1]]))p[0]+=dx;if(dz&&canWalk([p[0],p[1]+dz]))p[1]+=dz;
-  const distance=Math.hypot(p[0]-oldX,p[1]-oldZ);bob+=distance*2.8;return distance>0;
+  const distance=Math.hypot(p[0]-oldX,p[1]-oldZ);bob+=distance*2.8;return distance;
 }
 let lastStatusTick=-1;
 const fireworks=campusFireworks(scene,sound);
@@ -611,10 +617,10 @@ function frame(now){
   const dt=clamp(seconds,0,.075);lastFrame=now;
   if(network)time=Math.max(0,now/1000+clockOffset);else if(active)time+=dt;
   currentBuses=fleet.map(v=>busAt(v,time));currentBuses.forEach((b,i)=>models[i].update(b));
-  const walking=stepWalk(dt);
+  const distance=stepWalk(dt)||0,walking=distance>0;
   community.step(now/1000,!room.choosing&&!firstCampusFrame&&!loadingQuality&&!settingsOpen&&!chat.editing,mapMode,message);
-  sound.update(player,mapMode||settingsOpen||loadingQuality,walking,boosting());
   player.jumpHeight=jump.step(dt);
+  sound.update(player,mapMode||settingsOpen||loadingQuality,distance,boosting(),motorThrottle,motorImpact,chase,dt);
   if(player.mode==='ferrari'){
     const x=player.p[0]+Math.sin(player.yaw),z=player.p[1]+Math.cos(player.yaw);
     camera.position.set(x,support(x,z)+1.13,z);
@@ -650,6 +656,7 @@ function frame(now){
   }
   const localSky=mapMode?skyReadout:updateSun(studyDay||(nightRide?evening:new Date()),mapMode,camera.position,now/1000);
   skyReadout=localSky;
+  if(!firstCampusFrame&&!room.choosing)sound.music(nightUniform.value===1);
   if(!firstCampusFrame)room.poll(performance.now());
   room.animate(dt,camera,thirdPerson()&&!mapMode,app.clientHeight);
   fireworks.draw(now/1000,camera,renderer.domElement.height);

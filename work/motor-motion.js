@@ -51,14 +51,15 @@ export function driveMotor(p,dt,throttle,turn,boost,free=canWalk){
     p.speed=approach(v,target,a*dt);
   }else p.speed=approach(v,0,dt*(1.7+Math.abs(v)*.062));
   const travel=(p.speed+v)*.5*dt;
-  if(!travel)return;
+  if(!travel)return 0;
   const wheelAngle=cfg.lock*p.steer/(1+.013*v*v);
   const steps=Math.ceil(Math.abs(travel)/.22),length=travel/steps;
   const turnStep=length*Math.tan(wheelAngle)/cfg.base;
   for(let i=0;i<steps;i++){
     const yaw=p.yaw+turnStep;
     const x=p.p[0]+Math.sin(yaw)*length,z=p.p[1]+Math.cos(yaw)*length;
-    if(!fits(p.mode,x,z,yaw,free)){p.speed=0;p.braking=true;break}
+    if(!fits(p.mode,x,z,yaw,free)){const impact=Math.abs(p.speed);p.speed=0;p.braking=true;return impact}
     p.p[0]=x;p.p[1]=z;p.yaw=yaw;
   }
+  return 0;
 }
