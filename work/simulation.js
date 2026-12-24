@@ -1,3 +1,6 @@
+import {streetObstacles,landingRise} from './boulevard-plan.js';
+import {roseHeight} from './rose-levels.js';
+import {marineHeight} from './commons-marine.js';
 import {parkingFootprints} from './street-sites25.js';
 import {nitobeRise} from './rings-nitobe.js';
 import {poleRing} from './rings-pole.js';
@@ -40,8 +43,8 @@ const banks=[gardenBank,eastBank];
 // raise only the local player, their camera, wheels and contact shadows.
 import {barberSteps,inBarberRail} from './barber-steps.js';
 export function footHeight(x,z){
-  const terrain=ground(x,z);
-  return barberSteps(x,z,terrain+nitobeRise(x,z)+commonsStepHeight(x,z,terrain));
+  const terrain=ground(x,z)+landingRise(x,z);
+  return roseHeight(x,z,marineHeight(x,z,barberSteps(x,z,terrain+nitobeRise(x,z)+commonsStepHeight(x,z,terrain))),ground);
 }
 export function inside(p,r){
   let yes=false;
@@ -79,7 +82,7 @@ for(const b of world.buildings){
   if(b[6]==='VBL10409')for(const ring of mainMall.bioCollision)indexBuilding([ring]);
   else indexBuilding(b[3]);
 }
-for(const ring of [...parkingFootprints(),poleRing,...engineeringObstacles(),...arts.colliders.filter(r=>!inside(tower.center,r)),tower.solid,...arts.obstacles,...east.obstacles,...tower.obstacles])indexBuilding([ring]);
+for(const ring of [...streetObstacles(),...parkingFootprints(),poleRing,...engineeringObstacles(),...arts.colliders.filter(r=>!inside(tower.center,r)),tower.solid,...arts.obstacles,...east.obstacles,...tower.obstacles])indexBuilding([ring]);
 function inPolygon(p,rs){return inside(p,rs[0])&&!rs.slice(1).some(r=>inside(p,r));}
 export function onLand(p){
   return p.every(Number.isFinite)&&inside(p,world.boundary)&&ground(...p)>=.32&&!water.some(rs=>inPolygon(p,rs));

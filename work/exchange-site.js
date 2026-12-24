@@ -1,3 +1,6 @@
+import {avenueSites} from './boulevard-buildings.js';
+import {marineSites} from './commons-marine.js';
+import {choi,choiObstacles} from './commons-choi.js';
 import {asian,asianObstacles} from './commons-asian.js';
 import {forest,forestObstacles} from './commons-forest.js';
 import {law,lawObstacles} from './commons-law.js';
@@ -16,7 +19,10 @@ import {field,fieldObstacles} from './exchange-field.js';
 import {rose,roseObstacles} from './commons-rose.js';
 import {chan,chanObstacles} from './commons-chan.js';
 import {moa,moaObstacles} from './commons-moa.js';
+import {koerner,koernerObstacles} from './commons-koerner.js';
 export const commonsSites={
+  VBL10093:[koerner,koernerObstacles,true],
+  VBL10338:[choi,choiObstacles,true],
   VBL10054:[rose,roseObstacles,false],
   VBL10282:[chan,chanObstacles,false],
   VBL10235:[moa,moaObstacles,true],
@@ -49,6 +55,8 @@ export const ringsSites={
   VBL10230:[nitobe,nitobeObstacles,false]
 };
 export const exchangeSites={
+  ...avenueSites,
+  ...marineSites,
   ...ringsSites,
   ...southSites,
   ...commonsSites,
@@ -58,4 +66,4 @@ export const exchangeSites={
   VBL10161:[gym,gymObstacles,true],
   VBL10355:[field,fieldObstacles,false]
 };
-export const exchangeBuilding=b=>Object.hasOwn(exchangeSites,b[6]);
+export const exchangeBuilding=b=>Object.hasOwn(exchangeSites,b[6])&&(b[6]!=='VBL10328'||[4,54].includes(b[3][0].length));

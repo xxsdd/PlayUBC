@@ -1,3 +1,8 @@
+import {mallFronts} from './mall-fronts.js';
+import {streetFurniture,installBoulevard} from './boulevard-landmarks.js';
+import {rows,xy} from './boulevard-plan.js';
+import {shopRow,avenueSites} from './boulevard-buildings.js';
+import {installFlag} from './rose-flag.js';
 import * as T from 'three';
 import {pole,polePlace} from './rings-pole.js';
 import {libraryDetails} from './rings-library.js';
@@ -107,6 +112,7 @@ function architecture(scene){
   finish(scene,roofs,new T.MeshLambertMaterial({side:T.DoubleSide}));finish(scene,edge,new T.MeshLambertMaterial({side:T.DoubleSide}));
 }
 export function makeWorld(scene){
+  const flag=installFlag(scene,ground);
   terrain(scene);architecture(scene);const mainMall=mainMallScene(scene),libraries=libraryScene(scene);addPhotoBuildings(scene);mallEntrance(scene);
   const arts=buchananScene(scene),forest=campusTrees(scene),facades=detailedFrontages(scene),grass=nearbyBlades(scene);
   const stations=world.buildings.filter(exchangeBuilding).map(b=>{
@@ -125,11 +131,16 @@ export function makeWorld(scene){
     const g=exchangeBuilder(scene,[id,1,'Monument',[[[x-2,z-2],[x+2,z-2],[x+2,z+2],[x-2,z+2]]],'survey','UBC',id]);
     draw(g);stations.push(g.install());
   }
+  const streetLight=installBoulevard(scene,ground);
+  addDetail('University Boulevard',xy(-320,90),streetFurniture);
+  addDetail('Main Mall frontages',xy(-448,93),g=>mallFronts(g,world.buildings));
+  for(const r of rows)if(!avenueSites[r.id])addDetail('Retail '+r.id,r.at(r.L/2),g=>shopRow(g,r));
   addDetail('Hawthorn Place',[-100,992],hawthorn);
   addDetail('Library masonry',[-462,31],libraryDetails);
   addDetail('Reconciliation Pole',polePlace.center,pole);
   const beds=districtPlanting(scene),curbs=campusCurbs(scene);
   return (eye,map,night,seconds)=>{
+    flag(eye,seconds);streetLight(eye,map,night,seconds);
     walk(eye,map);exchangeNight(night);for(const display of stations)display(eye,map);
     if(!map)updateGlass(eye,night);
     arts(eye,map,night);libraries(eye,map,night,seconds);mainMall(eye,map,night,seconds);
