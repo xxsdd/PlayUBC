@@ -23,7 +23,7 @@ const oval=(t,offset=0)=>{
 };
 const lerp=(p,q,a)=>[p[0]+(q[0]-p[0])*a,p[1]+(q[1]-p[1])*a];
 const bollard=door(4.72,9.66);
-const stairs=[13.37,18.2],bank=[[5.25,7.17],[5.25,12.96],[8.11,12.96],[8.11,7.17]];
+const bank=[[5.25,7.17],[5.25,12.96],[8.11,12.96],[8.11,7.17]];
 function plan(b){
   const q=b[3][0].map(uv);
   // The recessed side doors take the last half-metre of the south path.
@@ -42,8 +42,7 @@ export function chanObstacles(b){
   const ground=[...q.slice(0,5),...upper,...q.slice(13,24),...west,...q.slice(38,41),
     ...arc(2.819,.538,39,oval),...q.slice(53)];
   const post=arc(0,tau*7/8,7,t=>[bollard[0]+.255*Math.cos(t),bollard[1]+.255*Math.sin(t)]);
-  const rails=stairs.map(d=>[[5.5,d-.059],[8.61,d-.059],[8.61,d+.059],[5.5,d+.059]]);
-  return [ground.map(xy),post.map(xy),...[bank,...rails].map(r=>r.map(p=>xy(door(...p))))];
+  return [ground.map(xy),post.map(xy),bank.map(p=>xy(door(...p)))];
 }
 
 export function chan(g,b){
@@ -276,7 +275,7 @@ function westPlaza(g,grade,post){
     const p=door(x,d);
     return P(p,grade(p)+dy);
   };
-  const silver='#a9b2af',border='#857c69';
+  const border='#857c69';
   const tile=(a,b,c,d,col,mat)=>g.quad([a,b,c,d],col,mat);
   const rows=24,cols=18;
   for(let j=0;j<rows;j++){
@@ -288,18 +287,7 @@ function westPlaza(g,grade,post){
       tile(place(i,d0),place(i+1,d0),place(i+1,d1),place(i,d1),joint?'#aaa59b':'#b7b8b5',joint?'pavers':'stone');
     }
   }
-  for(let j=0;j<6;j++){
-    const x=5.46+j*.53,r=x+.53;
-    const [d0,d1]=stairs,a=foot(r,d0),b=foot(r,d1),l=foot(x,d0),p=foot(x,d1);
-    const c=[l[0],a[1],l[2]],d=[p[0],b[1],p[2]];
-    tile(c,a,b,d,'#b3ab9c','stone');
-    tile(c,d,p,l,border,'concrete');
-    g.beam(c,d,.044,.021,'#dedbd4','stone');
-  }
-  for(const d of stairs){
-    for(const x of [5.51,7.04,8.54])post(door(x,d),grade(door(x,d)),grade(door(x,d))+1.137,.056,.056,silver,'steel');
-    for(const h of [.74,1.122])g.beam(foot(5.37,d,h),foot(8.71,d,h),.053,.057,silver,'steel');
-  }
+  // The wider flight and its branching upper landing are modelled in rose-court.
   for(let i=0;i<bank.length;i++){
     const [x,d]=bank[i],[u,v]=bank[(i+1)%bank.length];
     const n=Math.round(Math.hypot(u-x,v-d)/.47);

@@ -75,14 +75,19 @@ function finishSite(mat,name,kind){
   const [id,scale,mix,normal,rough,grain]=recipe;
   return applySurvey(mat,id,{scale,mix,normal,rough,grain});
 }
+// Keep other surveyed wings and all their original buffer offsets.
+const replacedShells=new Set([
+  'Henry Angus Building -115',
+  'Chemistry Building - B, C, D, E -160',
+  'Chemistry Building - B, C, D, E -35',
+  'David Lam Management Research Centre -115'
+]);
 export function loadSiteModel(root,model,lit,chooseMaterial,scanSite=false){
   const raw=model.buffer,start=model.byteOffset,header=new DataView(raw,start).getUint32(0,true);
   const manifest=JSON.parse(new TextDecoder().decode(new Uint8Array(raw,start+4,header)));
   let offset=start+4+header;const materials=new Map(),textures=new Map();
   for(const [name,kind,color,count,indices] of manifest){
-    // The old Henry Angus shell in library-model.bin overlaps the new
-    // walkable Sauder arcade. Skip its position and index buffers only.
-    if(name==='Henry Angus Building -115'){
+    if(replacedShells.has(name)){
       offset+=count*3*Float32Array.BYTES_PER_ELEMENT+indices*Uint32Array.BYTES_PER_ELEMENT;
       continue;
     }

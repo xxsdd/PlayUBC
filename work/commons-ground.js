@@ -1,3 +1,7 @@
+import {stops} from './boulevard-plan.js';
+import {at as gardenPoint,mast} from './rose-levels.js';
+import {marineArrivals,marinePlaces} from './commons-marine.js';
+import {choiGarden,choiDoor} from './commons-choi.js';
 import {polePlace} from './rings-pole.js';
 import data from './commons-ground.json';
 const yaw=28*Math.PI/180, c=Math.cos(yaw), s=Math.sin(yaw);
@@ -66,10 +70,19 @@ export const arrivals=new Map([
   const r=heading*Math.PI/180;
   return [name,{pos:[x,z],center:[x+22*Math.sin(r),z-22*Math.cos(r)]}];
 }));
+arrivals.set('Leon and Thea Koerner University Centre',{pos:gardenPoint(-37.16,32.4),center:gardenPoint(-51,21)});
+for(const [name,arrival] of marineArrivals)arrivals.set(name,arrival);
+arrivals.set('C.K. Choi Building for the Institute of Asian Research',choiDoor);
 export const commonsPlaces=[
+  ...stops,
+  ...marinePlaces,
+  {name:'Leon and Thea Koerner University Centre',pos:gardenPoint(-37.16,32.4),center:gardenPoint(-51,21)},
+  choiGarden,
   polePlace,
   {name:'Tower Beach',pos:[-969,-437],center:[-968,-468]},
-  {name:'UBC Rose Garden',pos:[-611.33,-205.405],center:[-630,-240]},
+  {name:'UBC Rose Garden',pos:gardenPoint(0,5.1),center:gardenPoint(0,-14.5)},
+  {name:'UBC Flag Pole',pos:gardenPoint(-2,60),center:gardenPoint(...mast)},
+  {name:'Rose Garden Parkade',pos:gardenPoint(10,-49),center:gardenPoint(0,-35)},
   {name:'Sopron Gate',pos:[-37.487,838.977],center:[-39.634,835.604]},
   {name:'Engineering Cairn',pos:[-195.30,586.05],center:[-199.056817,578.98439]},
   {name:'Great Trek Cairn',pos:[-415.532,190.35],center:[-409.19825,185.52218]},
