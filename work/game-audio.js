@@ -1,7 +1,18 @@
-// All sources are synthesized locally. No audio files or extra room messages.
+import {vehicleAudio} from './vehicle-audio.js';
+import {shoePlayer} from './footsteps.js';
+import {campusMusic} from './campus-music.js';
+
+async function loadAudio(name){
+  const url=globalThis.__playUBCAudio?.[name];
+  if(!url)throw Error('Missing audio manifest');
+  const response=await fetch(url,{signal:AbortSignal.timeout(60000)});
+  if(!response.ok)throw Error('Audio asset '+response.status);
+  return response.arrayBuffer();
+}
 export function gameAudio(storage){
   const key='ubc.muted.v1';
-  let muted=false,ctx,master,noise,drive,onMap=false,stepAt=0,burstAt=0,previous=0;
+  let selectMusic;
+  let muted=false,ctx,master,noise,drive,onMap=false,stepAt=0,burstAt=0,motors,walk,lastMode='walk',startPending=false;
   try{muted=storage?.getItem(key)==='1'}catch{}
   function unlock(){
     if(document.hidden||muted||!window.AudioContext)return;
@@ -11,6 +22,9 @@ export function gameAudio(storage){
       const limiter=ctx.createDynamicsCompressor();
       master.gain.value=.52;
       master.connect(limiter).connect(ctx.destination);
+      selectMusic=campusMusic(ctx,master,loadAudio);
+      motors=vehicleAudio(ctx,master,loadAudio);
+      motors.ready.then(bank=>{if(bank)walk=shoePlayer(ctx,master,bank)});
       noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
       const samples=noise.getChannelData(0);
       for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
@@ -31,7 +45,7 @@ export function gameAudio(storage){
   for(const type of ['pointerdown','pointerup','keydown'])addEventListener(type,unlock,true);
   document.addEventListener('visibilitychange',()=>{
     level();
-    if(document.hidden)stopDrive();
+    if(document.hidden){stopDrive();motors?.stop();walk?.(0,0);startPending=false}
     else unlock();
   });
   function source(type){
@@ -87,53 +101,47 @@ export function gameAudio(storage){
     for(const s of drive.sources)s.stop(t+.12);
     drive=null;
   }
-  function startDrive(mode){
+  function startBike(){
     const mix=ctx.createGain(),road=ctx.createBiquadFilter(),rubber=source('noise'),air=ctx.createGain();
     mix.gain.value=air.gain.value=0;
     mix.connect(master);road.type='bandpass';road.Q.value=.47;
     rubber.connect(road).connect(air).connect(mix);
-    const sources=[rubber];
-    if(mode!=='bike'){
-      const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=1400;
-      filter.connect(mix);
-      for(const [type,level] of [['triangle',.49],['sawtooth',.17],['sine',.15]]){
-        const s=source(type),g=ctx.createGain();
-        g.gain.value=level;s.connect(g).connect(filter);sources.push(s);
-      }
-    }
-    for(const s of sources)s.start();
-    drive={mode,sources,mix,air,road};
+    rubber.start();
+    drive={sources:[rubber],mix,air,road};
   }
-  function update(player,map,walking,sprint){
+  function update(player,map,distance,sprint,throttle=0,impact=0,chase=true,dt=0){
     if(map!==onMap){onMap=map;level()}
-    if(!ctx||muted||document.hidden||onMap||ctx.state!=='running'){stopDrive();return}
-    const {mode}=player,v=Math.abs(player.speed),t=ctx.currentTime;
-    if(drive&&drive.mode!==mode){stopDrive();stepAt=t}
-    if(mode==='walk'){
-      if(walking&&!player.jumpHeight&&t>=stepAt){
-        hit('noise',t,.18,sprint?.115:.074,530,92);
-        hit('noise',t+.03,.11,.038,3100,920);
-        stepAt=t+(sprint?.254:.395);
-      }
-    }else{
-      if(!drive)startDrive(mode);
-      const {sources,mix,air,road}=drive,bike=mode==='bike',moto=mode==='moto';
-      const effort=Math.min(1,v/(bike?10:moto?32:43));
-      if(t>=stepAt&&v>1&&(player.braking||bike)){
-        hit('noise',t,bike?.066:.21,bike?.022:.12,2800,940);
-        stepAt=t+(bike?.32/(1+v):.22);
+    const {mode}=player;
+    const powered=mode==='ferrari'||mode==='moto';
+    if(mode!==lastMode){startPending=powered;lastMode=mode}
+    if(!ctx||muted||document.hidden||onMap||ctx.state!=='running'){
+      stopDrive();motors?.stop();walk?.(0,0);
+      if(muted||document.hidden||onMap)startPending=false;
+      return;
+    }
+    const v=Math.abs(player.speed),t=ctx.currentTime;
+    walk?.(mode==='walk'&&!player.jumpHeight&&!player.ride?distance:0,dt);
+    if(drive&&mode!=='bike'){stopDrive();stepAt=t}
+    if(powered){
+      if(motors.update(player,throttle,sprint,impact,chase,startPending))startPending=false;
+      return;
+    }
+    motors.stop();
+    if(mode==='bike'){
+      if(!drive)startBike();
+      const {mix,air,road}=drive;
+      const effort=Math.min(1,v/10);
+      if(t>=stepAt&&v>1){
+        hit('noise',t,.066,.022,2800,940);
+        stepAt=t+.32/(1+v);
       }
       air.gain.setTargetAtTime(effort*.54,t,.08);
       road.frequency.setTargetAtTime(430+effort*1150,t,.08);
-      mix.gain.setTargetAtTime(bike?.27:.105+effort*.16+(v>previous?.043:0),t,.05);
-      if(!bike){
-        const pitch=(moto?86:49)+effort*(moto?248:151)+Math.sin(t*14)*1.2;
-        sources[1].frequency.setTargetAtTime(pitch,t,.063);
-        sources[2].frequency.setTargetAtTime(pitch*(moto?2.01:1.508),t,.055);
-        sources[3].frequency.setTargetAtTime(pitch*(moto?3.02:2.005),t,.062);
-      }
+      mix.gain.setTargetAtTime(.27,t,.05);
     }
-    previous=v;
   }
-  return {update,firework,toggle,get enabled(){return !muted}};
+  function music(isNight){
+    if(ctx?.state==='running'&&!muted&&!document.hidden&&!onMap)selectMusic(isNight);
+  }
+  return {update,music,firework,toggle,get enabled(){return !muted}};
 }

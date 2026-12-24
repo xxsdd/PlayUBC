@@ -1,5 +1,5 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),zlib=require('node:zlib');
-const {gameDocument,renderTemplate}=require('../build.cjs');
+const {gameDocument,renderTemplate,audioManifest}=require('../build.cjs');
 const dest=path.join(__dirname,'public');
 const assets=path.join(dest,'game');
 fs.mkdirSync(assets,{recursive:true});
@@ -59,7 +59,7 @@ function online(bundle,surfaces,mobile,studio){
   const chunks=pack(bundle);
   const boot=renderTemplate('cloudflare/boot.js');
   const rooms=require('../../tools/scenes.cjs').catalog(false,process.env.GITHUB_SHA||'main');
-  return '<script>globalThis.__playUBCRooms='+JSON.stringify(rooms).replaceAll('<','\\u003c')+';globalThis.__ubcSurfaces23='+JSON.stringify(surfaces)+';('+boot+')('+JSON.stringify(chunks)+','+JSON.stringify(mobile)+','+JSON.stringify(studio)+')</script>';
+  return '<script>'+audioManifest(save)+'globalThis.__playUBCRooms='+JSON.stringify(rooms).replaceAll('<','\\u003c')+';globalThis.__ubcSurfaces23='+JSON.stringify(surfaces)+';('+boot+')('+JSON.stringify(chunks)+','+JSON.stringify(mobile)+','+JSON.stringify(studio)+')</script>';
 }
 function pack(bundle){
   const payload=zlib.gzipSync(Buffer.from(bundle),{level:6});
