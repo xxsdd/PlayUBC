@@ -74,6 +74,7 @@ The excerpts were trimmed, equalized, pitch stabilized, looped and encoded into 
 - Motorcycle cranck up.aiff, ignition, esperpentium https://freesound.org/people/esperpentium/sounds/370340/
 
 Shift, overrun, tire, wind, impact, walking and sprinting effects generated with Sound and edited for in-game playback.
+Outdoor leaves, birds, distant conversation and bus air brakes were generated with Sound and edited for spatial playback.
 
 ## Original instrumental music
 

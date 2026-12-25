@@ -35,6 +35,8 @@ import {bikeSystem} from './bikes.js';
 import {driveMotor,parkingSpace,powered,resetMotor,rotateMotor} from './motor-motion.js';
 import {gameAudio} from './game-audio.js';
 import {motorGarage} from './motor-models.js';
+import {collectLocalLights} from './solar-depth.js';
+import {campusWildlife} from './campus-wildlife.js';
 import {updateStreetShadow} from './local-street-light.js';
 import {observeLightingFrame,lightingBudget,updateFinishQuality} from './lighting-budget.js';
 import {isPhone,qualityControl} from './quality.mjs';
@@ -69,6 +71,7 @@ const updateWoods=makeWorld(scene);
 stage(60,ui.transit);
 const models=studyView?fleet.map(vehicleModel):[];models.forEach(m=>scene.add(m.root));
 const stationSigns=stopsModel(scene),walkPeople=pedestrians(scene);
+const wildlife=campusWildlife(scene,ground,canWalk);
 const walker=student();walker.group.visible=false;scene.add(walker.group);
 const updateContact=playerContact(scene,walker);
 stage(69,ui.greenery);
@@ -77,6 +80,7 @@ const drawMotor=motorGarage(scene,quality);
 const updateSun=sunlight(scene,sun,ambient,sky,renderer,models,streetFog);
 const updateJunction=addJunction(scene);
 const updateExchange=addExchangeRoute(scene);
+const localLights=collectLocalLights(scene);
 const updateLadner=ladnerClock(scene);
 const player=initPlayer(),held=new Set(),pointers=new Map();
 const community=installCommunity(scene,player);
@@ -246,7 +250,7 @@ places.add(new Option(junction.title,junction.title));landmarks.set(junction.tit
 for(const courtyard of [artsSite.place,eastSite.place,towerSite.place,...commonsPlaces]){
   places.add(new Option(courtyard.name,courtyard.name));landmarks.set(courtyard.name,courtyard);
 }
-function travelTo(p,lookAt,name){
+function travelTo(p,lookAt,name,selection=name){
   interiors.leave();
   if(!relocate(player,p,lookAt))return false;
   if(powered(player.mode)){
@@ -255,6 +259,8 @@ function travelTo(p,lookAt,name){
     resetMotor(player);
   }
   land();wake();stopInput();bob=0;
+  selectedArrival=selection?{point:player.p.slice(),title:selection}:null;
+  currentName='';where=null;
   if(mapMode)overview();if(name)message(name);return true;
 }
 function teleportPlace(id){
@@ -262,7 +268,7 @@ function teleportPlace(id){
   const target=landmarks.get(id);return !!target&&travelTo(target.pos,target.center,target.name??id);
 }
 function teleportPoint(x,z){
-  const pos=landingPoint(x,z);return !!pos&&travelTo(pos,null,nearestStreet(pos));
+  const pos=landingPoint(x,z);return !!pos&&travelTo(pos,null,nearestStreet(pos),null);
 }
 actions.append(places);places.onchange=()=>{teleportPlace(places.value);places.selectedIndex=0;places.blur();};
 const featuredPlaces=new Set(landmarks.keys());
@@ -554,8 +560,8 @@ const arrival=document.querySelector('#arrival');
 new ResizeObserver(([entry])=>{
   arrival.style.setProperty('--controls-height',entry.contentRect.height+'px');
 }).observe(actions.parentElement);
-let where;
-const interiors=sceneDoors(player,()=>{stopInput();land();walkChase=false;where=null},message);
+let where,selectedArrival=null;
+const interiors=sceneDoors(player,()=>{stopInput();land();walkChase=false;where=null;selectedArrival=null},message);
 for(const {from,yaw,room:r} of interiors.doors){
   landmarks.set('scene-'+r.id,{name:r.title,pos:from,center:[from[0]+Math.sin(yaw),from[1]+Math.cos(yaw)],kind:'interior'});
 }
@@ -575,6 +581,10 @@ function showLocation(now){
   if(hawthorn){caption='Hawthorn Place';if(!/^(Cascara|Sumac|Gardenia) House$/.test(title))title='Hawthorn Lane'}
   if(title.startsWith('Ponderosa Commons')){caption='West Mall';title='Ponderosa Commons'}
   if(cafeLanding&&dist(where,cafeLanding)<16){title='Starbucks';caption='UBC Bookstore'}
+  // A viewpoint can be on the opposite sidewalk from its destination.
+  // Prefer the chosen label until the player leaves the landing area.
+  if(selectedArrival&&dist(where,selectedArrival.point)>=12)selectedArrival=null;
+  if(selectedArrival){title=selectedArrival.title;caption=street}
   title=title||street||'UBC Vancouver';
   if(interiors.room){title=interiors.room.info.title;caption='@'+interiors.room.info.author}
   if(currentName===title)return;
@@ -632,6 +642,7 @@ function frame(now){
   }else if(player.mode!=='walk'){
     const x=player.p[0]-.38*Math.sin(player.yaw),z=player.p[1]-.38*Math.cos(player.yaw);camera.position.set(x,ground(...player.p)+1.59,z);
   }else camera.position.set(player.p[0],ground(...player.p)+(overviewPosition?viewHeight:studyView?.opticalHeight&&Math.hypot(player.p[0]-studyView.x,player.p[1]-studyView.z)<.02?studyView.opticalHeight:1.65)+(walking?Math.sin(bob)*.045:0),player.p[1]);
+  let localSky=skyReadout;
   if(!mapMode){
   const viewYaw=viewHeading(),sin=Math.sin(viewYaw),cos=Math.cos(viewYaw);
   camera.lookAt(camera.position.x+sin*Math.cos(player.pitch),camera.position.y+Math.sin(player.pitch),camera.position.z+cos*Math.cos(player.pitch));
@@ -654,13 +665,20 @@ function frame(now){
     trackCanopyView(camera,px,ground(px,pz)+1.1,pz);
   }else trackCanopyView(null);
   camera.position.y+=player.jumpHeight*(thirdPerson()?.5:1);
+  // Publish the new phase before windows, vegetation and vehicles sample it.
+  localSky=updateSun(westTime.date,mapMode,camera.position,now/1000);
   for(const s of stationSigns){s.visible=!mapMode&&s.position.distanceToSquared(camera.position)<150*150;if(s.visible)s.rotation.y=Math.atan2(camera.position.x-s.position.x,camera.position.z-s.position.z);}
-  updateWoods(camera.position,mapMode,nightUniform.value,now/1000);if(!mapMode){westGrove.update(scene,camera.position);if(!studyView)westFleet(currentBuses,camera.position)}
-  walkPeople(time,camera.position);waiting(time,currentBuses,camera.position);bikes.draw(player,mapMode,thirdPerson(),dt,nightUniform.value,walker);
+  updateWoods(camera.position,mapMode,nightUniform.value,now/1000);
+  const nearbyPeople=walkPeople(time,camera.position,nightUniform.value);
+  waiting(time,currentBuses,camera.position,studyView);
+  wildlife(camera.position,now/1000,nightUniform.value);
+  sound.ambience(player,currentBuses,nightUniform.value,nearbyPeople,firstCampusFrame||room.choosing||!!interiors.room||!!studyView);
+  bikes.draw(player,mapMode,thirdPerson(),dt,nightUniform.value,walker);
   drawMotor(player,mapMode,thirdPerson(),dt);
   updateContact(player,!mapMode&&thirdPerson()&&(player.mode!=='walk'||walker.group.visible));
   }
-  const localSky=mapMode?skyReadout:updateSun(studyDay||(nightRide?evening:westClock),mapMode,camera.position,now/1000);
+  westGrove.update(scene,camera.position,mapMode);
+  if(!mapMode&&!studyView)westFleet(currentBuses,camera.position);
   skyReadout=localSky;
   if(!firstCampusFrame&&!room.choosing)sound.music(nightUniform.value===1);
   if(!firstCampusFrame)room.poll(performance.now());
@@ -671,6 +689,7 @@ function frame(now){
   updateExchange(mapMode,camera.position,nightUniform.value,player);
   trafficEpoch??=now;updateJunction(10+(network?time:(now-trafficEpoch)/1000),mapMode,camera.position,nightUniform.value);
   updateStreetShadow(scene,camera.position,!mapMode&&nightUniform.value>.012,now/1000);
+  localLights(nightUniform.value);
   }
   if(now-lastStatusTick>170){
     lastStatusTick=now;
@@ -768,10 +787,9 @@ if(display.stats.mobile)stage(92,ui.rendering);
 }
 )(nav,picker,toggle);document.querySelector('.world').append(nav);
   const stops=[[0, 0, 0, 0, 0], [0, 5.1, 0, -15, -19], [0, -26.9, 0, -3, 6], [-22, -7.5, -10, -17, -6], [14, -3.1, -3, 1, 4], [21.905, -4, 21.905, 12, 12], [5.1, 18, 5, 5, -9], [-1, 65, -5.2, 44, 21], [-5, 29, -2, 10, -4], [-21.905, -48, -21.905, -29, 12], [12, -53, 0, -33, 6], [0, -34.6, 0, -17, 4], [21.905, -26, 21.905, 2, -4], [9, 7, -2, 9, -9], [0, 27, 0, -6, -51], [21.905, 10.8, 21.905, 15, -23], [21.905, -30, 21.905, -43, -23], [-21.905, -36.6, -31, -36.6, -12], [21.905, -1.05, 57.2, 16.1, 1], [0.2, -29.21, 8, -27.49, -19], [-0.2, -29.21, -8, -27.49, -19], [21.905, 14.6, 21.905, -40, -16], [21.905, -40, 21.905, -30, 12], [-21.905, 13.4, -21.905, -40, -12], [23.74, -0.55, 46, 21, 2], [25, 25.6, 34, 21, -3], [32.8, 27, 43, 27, -15], [39.86, 27, 31, 27, 9], [45.36, 13.04, 45.36, 27, -12], [47.5, 16.85, 31.5, 12.1, 1], [41.4, 20.1, 33, 19.21, 6], [21.94, -2.48, 21.94, -14, 0], [25, 0.22, 21.55, 9.4, 9], [41, 16, 57, 16, 9], [56.9, 27, 42, 27, -12], [45.3, 14.03, 45.3, 27, -55], [48.16, 27, 58, 27, 7], [42.65, 15.6, 54, 26, 6], [44.9, 17, 46, 4, 7], [-6.9, 38.4, -41, 30, 1], [-3, -13.9, -29, -3, 5], [-19.5, 34.26, -54, 26, 2], [-36.72, 25.9, -43, 15, 13], [-28.35, 41, -34, 24, 1], [-28.9, -14.3, -35, -6, 9], [-53, 37.1, -65, 29, 6], [48.8, 33.1, 47.5, 24, -16], [57.2, 16.1, 21.905, -1.05, -3], [46, 21.47, 21.905, -1.43, -3], [21.71, -14.51, 40, -14.51, -4], [29.7, -14.51, 43, -14.51, 1], [33.94, -14.51, 19, -14.51, 3], [37, 20, 37, -8, -55], [39.74, 10.53, 21.905, -1.05, 1], [24.02, -0.6, 57.2, 16.1, 2], [94, 191, 81, 187, 3], [79, 189, 61, 201, 7], [17, 179, 23, 194, 4], [-4, 172, 4, 186, 5], [25, 162, 9, 149, 3], [-26, 148, -35, 135, 6], [-70, 133, -98, 115, 5], [-128, 121, -115, 110, 5], [-22, 165, -30, 177, 6], [87, 174, 54, 150, 18], [-242, 104, -205, 101, 4], [-221, 104, -189, 111, 1], [-296, 95, -304, 90.5, 12], [-262, 94.6, -273, 90, -4], [-299, 95, -319, 91, 4], [-324, 95, -285, 90, -5], [-378, 97, -392, 86, -5], [-259, 155, -271, 154, 5], [-448, 111, -448, 90, 5], [-662, 75, -664, 69, 11], [-660, 101, -656, 114, 7], [-464, -353, -475, -351, 11], [-459, -224, -486, -230, 5], [-380, 77, -383, 55, 10], [-468, 296, -479, 283, 8], [-450, 502, -473, 512, 6], [-441, 587, -416, 598, 8], [-444, 711, -447, 692, 15], [-15, 222, -32, 126, -32], [-250, 120, -346, 90, -24], [-757, 90, -701, 91, 6], [-442, 778, -447, 703, 0], [-207, 98, -208, 87, 6], [-414, 105, -408, 90, 3], [-392, 78, -391, 55, 11], [-265, 87, -309, 54, 8], [-312, 95, -298, 90, -9], [-99, 143, -123, 142, 3], [-139, 131, -160, 131, 5], [89, 196, 70, 205, 20], [-139, 117, -108, 112, 14], [-194, 128, -156, 120, -35], [-407.25, 94, -407.25, 89, 0], [92, 192, 81, 186, 5], [28, 156, 18, 150, 13], [-264, 97, -312, 80, 3], [-22, 154, -48, 173, 15], [-406, 102, -406, 90, 3], [-379, 95, -430, 90, -3], [-110, 147, -147, 135, 2], [56, 190, 74, 204, 11], [-289, 96, -305, 90, 7], [-243, 112, -208, 96, 6], [-237, 116, -205, 147, 9], [61, 183, 57, 149, 20], [-437, -28, -410, -28, 13], [-472, -80, -483, -64, 11], [-318, -88, -324, -73, 12], [-546, -97, -562, -76, 10], [-463, -89, -492, -108, 8], [-563, -88, -596, -110, 5], [-442, 142, -474, 163, 7], [-472, 93, -510, 113, 10], [-548, -88, -599, -92, 2], [-429, -42, -410, -30, 15], [-261, 95, -217, 93, 7], [-478, -92, -498, -80, 5], [-216.1, 138.3, -211.4, 145.6, 14], [-477, 147, -488, 150, 9], [-595, -91, -594.9, -100, 13], [-426, 22, -402, 26, 7], [-415, -97, -395, -84, 16], [-484, -60, -484, -37, 4], [-324, -84, -323, -71, 12], [-556, -94, -556, -75, 13], [-299, 94.9, -304, 90.6, 18], [-421, -28.4, -411, -28.4, 13], [-424, -94, -406, -79, 18], [-444, -96, -407, -74, 11], [-466, 144, -488, 146, 9], [-448, 171, -472, 172, 5], [-478, 96, -516, 114, 13], [-467, 99, -565, 97, 5], [-484, 101, -519, 60, 13], [-558, 95, -583, 65, 7], [-605, 88, -600, 114, 15], [-628, 99, -614, 114, 14], [-630, 99, -659, 114, 18], [-680, 91, -693, 115, 22], [-757, 89, -732, 121, 22], [-659, 100, -687, 68, 15], [-743, 93, -731, 76, 10], [-700, 98, -690, 81, 8], [-756, 101, -652, 95, 9], [-748, 118, -770, 139, 8], [-757, 138, -764, 138, 9], [-625, 251, -644, 229, 14], [-630, 223, -642, 229, 29], [-756, 251, -740, 222, 11], [-747, 282, -735, 269, 13], [-635, 232, -614, 204, 10], [-631, 262, -608, 232, 9], [-629, 182, -642, 158, 9], [-636, 188, -619, 141, 25], [-637, 88, -654, 65, 13], [-631, 62, -642, 62, 5], [-632, -4, -643, -26, 9], [-631, -33, -616, -41, 8], [-632, -51, -616, -62, 16], [-634, -95, -652, -103, 3], [-632, -99, -617, -121, 10], [-631, -129, -615, -124, 8], [-631, -173, -645, -202, 7], [-634, -214, -620, -205, 11], [-637.48, -277.85, -648, -277.85, -2], [-634.52, -321.29, -646, -321.29, 7], [-625, -285, -650, -326, 12], [-658, -404, -674, -415, 9], [-671, -443, -685, -426, 9], [-686, -382, -706, -402, 10], [-718, -373, -729, -388, 9], [-600, -310, -648, -326, -16], [-638.3, -324.3, -641.19, -323.69, -12], [-632.5, 105, -665, 62, -32], [-748, 286, -735, 285, 6]];
-  const westClock=new Date();
   const westEngine=serviceEngine(westSchedule);
-  const westFleet=transitMeshes(T,scene,terrain,westEngine,westSchedule,lettering);
-  const westTime=campusBoard(nav,toggle,westSchedule,westEngine,westClock,f=>{
+  const westFleet=transitMeshes(T,scene,terrain,westEngine,westSchedule,lettering,nightUniform,support);
+  const westTime=campusBoard(nav,toggle,westSchedule,westEngine,studyDay||(nightRide?evening:null),f=>{
     const pt=f.p,at=(d,k)=>pt.map((q,j)=>q+f.forward[j]*d+f.right[j]*k);
     const choices=[[11,6.4],[8,4.1],[10,-7],[9,-4],[6,3],[4,5],[0,5],[-9,5]];
     const from=choices.map(t=>at(...t)).find(q=>canWalk(q))||safePoint(at(8,4));
@@ -782,12 +800,13 @@ if(display.stats.mobile)stage(92,ui.rendering);
     if(i===0)return westTime.switchDay();
     if(!stops[i])return false;
     const [x,z,u,v,pitch]=stops[i];
-    const f=i<55?scenePoint:(x,z)=>[x*.882947593+z*.469471563,-x*.469471563+z*.882947593];if(!travelTo(f(x,z),f(u,v)))return false;
+    const label=picker.options[i]?.text.replace(/^\d+\s+/,'');
+    const f=i<55?scenePoint:(x,z)=>[x*.882947593+z*.469471563,-x*.469471563+z*.882947593];if(!travelTo(f(x,z),f(u,v),null,label))return false;
     viewHeight=i===176?29:i===178?48:i===96?32:i===83?52:i===84?34:i>=55?1.74:i===1?2.64:i===14?48:i===52?39:i===35?18:i===28?5.2:2.35;overviewPosition=[1,14,19,20,28,35,52,83,84].includes(i)||i>=55?player.p.slice():null;picker.value=String(i);player.mode='walk';walkChase=false;player.pitch=pitch*Math.PI/180;return true;
   };
   window.addEventListener('keydown',e=>{if(!room.choosing&&!chat.editing&&!settingsOpen&&!mapMode&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.target.closest?.('input,textarea,select')&&/^Digit[0-9]$/.test(e.code))window.marineView(+e.key)});
-  if(!studyView&&!nightRide&&!new URLSearchParams(location.search).has('door'))window.marineView(151);
-  else picker.selectedIndex=0;
+  // Only a deliberate viewpoint selection may override the Exchange / deep-link spawn.
+  picker.selectedIndex=0;
   style.textContent+='body:has(.console.joining,canvas[aria-busy],.map-panel:not([hidden])) #marine-trial{display:none} @media(max-width:1350px){#marine-trial{top:76px}}';
 requestAnimationFrame(frame);
 }

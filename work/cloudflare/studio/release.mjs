@@ -3,6 +3,7 @@ import {gunzipSync} from 'node:zlib';
 import {execFileSync} from 'node:child_process';
 import {build,combine} from './bundle.mjs';
 import {prepare} from './catalog.cjs';
+import {partBytes} from './limits.mjs';
 const host='https://playubc-studio.packaging-team.workers.dev';
 const prod=process.argv[2]==='production';
 const out=process.env.RUNNER_TEMP+'/studio-bundle';
@@ -52,7 +53,7 @@ data.set('version',head.version);
 for(const name of ['src','desktop','mobile']){
   const file=out+'/'+name+'.gz';
   const stat=fs.lstatSync(file);
-  if(!stat.isFile()||stat.size>700000)throw Error('Invalid build payload');
+  if(!stat.isFile()||stat.size>partBytes)throw Error('Invalid build payload');
   data.set(name,new Blob([fs.readFileSync(file)]));
 }
 const {id}=await api('preview',data);

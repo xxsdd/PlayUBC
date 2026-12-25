@@ -1,6 +1,6 @@
 import {exterior} from './ambient-light.js';
 import {temporalResolve} from './temporal-resolve.js';
-import {warmScene} from './shader-warmup.js';
+import {viewScope} from './shader-warmup.js';
 import * as T from 'three';
 import {piperReflection} from './south-pool.js';
 import {courtProbe} from './atlas-reflection.js';
@@ -331,14 +331,22 @@ function environment(renderer,scene){
   source.mapping=T.EquirectangularReflectionMapping;
   source.colorSpace=T.LinearSRGBColorSpace;
   const pm=new T.PMREMGenerator(renderer);
-  let old='',filtered;
+  const cache=[null,null];
+  let current;
   const radiance=new T.Color(),nadir=new T.Color();
   return (s,night)=>{
     const {sunDir,top,horizon,cloudCover,twilight,sunOn}=s;
     const dir=sunDir.value,day=1-night,cloud=cloudCover.value;
-    const stamp=[...dir.toArray(),cloud,day,twilight.value].map(x=>Math.round(x*12)).join('/');
-    if(stamp===old&&scene.environment)return;
-    old=stamp;
+    const phase=night>.5?1:0;
+    const saved=cache[phase];
+    if(saved&&saved.x===dir.x&&saved.y===dir.y&&saved.z===dir.z&&saved.cloud===cloud&&
+       saved.day===day&&saved.rim===twilight.value&&saved.on===sunOn.value&&
+       saved.top.equals(top.value)&&saved.horizon.equals(horizon.value)){
+      if(saved!==current||!scene.environment){
+        scene.environment=saved.target.texture;scene.environmentIntensity=saved.gain;current=saved;
+      }
+      return;
+    }
     nadir.setRGB(.14,.16,.105).multiplyScalar(.07+.93*day);
     for(let row=0,k=0;row<height;row++){
       const theta=((row+.5)/height-.5)*Math.PI,y=Math.sin(theta),r=Math.cos(theta);
@@ -359,10 +367,12 @@ function environment(renderer,scene){
       }
     }
     source.needsUpdate=true;
-    const next=pm.fromEquirectangular(source,filtered);
-    if(filtered&&filtered!==next)filtered.dispose();
-    filtered=next;scene.environment=next.texture;
+    const next=pm.fromEquirectangular(source,saved?.target);
+    if(saved&&saved.target!==next)saved.target.dispose();
+    scene.environment=next.texture;
     scene.environmentIntensity=.108+.322*day+.08*twilight.value;
+    current=cache[phase]={x:dir.x,y:dir.y,z:dir.z,day,cloud,rim:twilight.value,on:sunOn.value,
+      top:top.value.clone(),horizon:horizon.value.clone(),target:next,gain:scene.environmentIntensity};
   };
 }
 
@@ -400,11 +410,11 @@ export function campusRenderer(renderer,scene,camera,display,quality,progress){
   hdr.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType);
   const water=new Set();
   scene.traverse(o=>{if(o.material?.userData?.finishWater)water.add(o.material)});
+  const scope=viewScope(renderer,scene,camera);
   let started=false,prior=-1,priorHigh=false,usingHDR=false;
   return (active,night,seconds,sky,prepare=false,speed=0)=>{
     const map=active!==camera;
     streamTrim(camera.position,map);
-    if(display)display.stats.frames++;
     const rank=levels[quality.active];
     if(rank&&!map)local.update(camera.position);
     u.encodeEye.value=display?.stats.backend==='webgpu'?1:0;
@@ -424,72 +434,74 @@ export function campusRenderer(renderer,scene,camera,display,quality,progress){
     }
     if(!map&&!rank)prior=0;
     if(!map&&rank){env??=environment(renderer,scene);env(sky,night);}
-    // A direct canvas and an HDR target need different shader programs.
-    if(!map&&(!started||(prepare&&swapTarget))){
-      started=true;
-      return warmScene(renderer,scene,camera,rank?hdr:null,prepare?null:progress);
-    }
-    if(map||rank===0){renderer.render(scene,active);display?.present?.(sky,night,u.solar.value,0,0);return;}
-    renderer.getDrawingBufferSize(screen);
-    const w=screen.x,h=screen.y,s=rank===1?3:2;
-    if(w!==hdr.width||h!==hdr.height||rank!==prior||quality.explicitHigh!==priorHigh){
-      priorHigh=quality.explicitHigh;
-      const enhanced=rank===2&&quality.explicitHigh&&w*h<=1920*1080;
-      const msaa=Math.min(rank===3||enhanced?4:rank===2?2:0,renderer.capabilities.maxSamples);
-      if(msaa!==hdr.samples){hdr.dispose();hdr.samples=msaa;}
-      hdr.setSize(w,h);effects.setSize(Math.ceil(w/s),Math.ceil(h/s));
-      xGlow.setSize(Math.ceil(w/4),Math.ceil(h/4));yGlow.setSize(xGlow.width,xGlow.height);
-      u.px.value.set(1/w,1/h);u.halfStep.value.set(1/effects.width,1/effects.height);
-      prior=rank;
-    }
-    u.outdoorSun.value.copy(sky.sunDir.value);
-    u.skyState.value.set(sky.canopySeason?.value??1,sky.sunOn.value*(1.-.91*sky.cloudCover.value),sky.cloudCover.value,sky.twilight.value);
-    // Manual high adds short-range reflected light. Drop extra taps under sustained load.
-    u.tier.value=quality.enhanced?2.25:rank;u.seconds.value=seconds;u.night.value=night;
-    u.brilliance.value=1.028+.203*night+.105*sky.twilight.value;
-    if(display)mirror(renderer,scene,camera.position,seconds,rank,display.stats);
-    piperReflection(renderer,scene,camera,seconds,rank);
-    const fine=rank===3||quality.enhanced;
-    temporal.begin(camera,w,h,seconds,fine&&w*h<=3686400,speed);
-    renderer.setRenderTarget(hdr);renderer.render(scene,camera);
-    u.upView.value.set(0,1,0).transformDirection(camera.matrixWorldInverse);
-    const projected=u.solar.value.copy(sky.sunDir.value).transformDirection(camera.matrixWorldInverse);
-    if(projected.z<-.15){
-      projected.applyMatrix4(camera.projectionMatrix).multiplyScalar(.5).addScalar(.5);
-      projected.z=sky.sunOn.value*(1.-sky.cloudCover.value*.92);
-    }else projected.set(-1,-1,0);
-    u.colour.value=hdr.texture;u.depth.value=hdr.depthTexture;
-    const directional=fine&&keyLight?.castShadow&&keyLight.shadow.map;
-    u.sunPower.value=directional?sky.sunOn.value*(1.-sky.cloudCover.value):0;
-    if(directional){
-      u.sunDepth.value=keyLight.shadow.map.texture;
-      lightFromView.multiplyMatrices(keyLight.shadow.matrix,camera.matrixWorld);
-      sunAxis.copy(sky.sunDir.value).transformDirection(camera.matrixWorldInverse);
-    }else u.sunDepth.value=null;
-    if(night>.01&&fine){
-      for(let i=0;i<8;i++){
-        const point=nearLights[i];
-        if(point?.visible&&point.intensity>.01){
-          const a=point.position;
-          lampData[i].set(a.x,a.y,a.z,T.MathUtils.clamp((point.userData.lampFlux28??point.intensity)/42,0,1.8));
-        }else lampData[i].w=0;
+    const report=started?null:progress;
+    started=true;
+    if(map)return draw();
+    return scope(rank?hdr:null,draw,report);
+    function draw(){
+      if(display)display.stats.frames++;
+      if(map||rank===0){renderer.render(scene,active);display?.present?.(sky,night,u.solar.value,0,0);return;}
+      renderer.getDrawingBufferSize(screen);
+      const w=screen.x,h=screen.y,s=rank===1?3:2;
+      if(w!==hdr.width||h!==hdr.height||rank!==prior||quality.explicitHigh!==priorHigh){
+        priorHigh=quality.explicitHigh;
+        const enhanced=rank===2&&quality.explicitHigh&&w*h<=1920*1080;
+        const msaa=Math.min(rank===3||enhanced?4:rank===2?2:0,renderer.capabilities.maxSamples);
+        if(msaa!==hdr.samples){hdr.dispose();hdr.samples=msaa;}
+        hdr.setSize(w,h);effects.setSize(Math.ceil(w/s),Math.ceil(h/s));
+        xGlow.setSize(Math.ceil(w/4),Math.ceil(h/4));yGlow.setSize(xGlow.width,xGlow.height);
+        u.px.value.set(1/w,1/h);u.halfStep.value.set(1/effects.width,1/effects.height);
+        prior=rank;
       }
+      u.outdoorSun.value.copy(sky.sunDir.value);
+      u.skyState.value.set(sky.canopySeason?.value??1,sky.sunOn.value*(1.-.91*sky.cloudCover.value),sky.cloudCover.value,sky.twilight.value);
+      // Manual high adds short-range reflected light. Drop extra taps under sustained load.
+      if(u.night.value!==night){temporal.reset();lastTime=-Infinity;}
+      u.tier.value=quality.enhanced?2.25:rank;u.seconds.value=seconds;u.night.value=night;
+      u.brilliance.value=1.028+.203*night+.105*sky.twilight.value;
+      if(display)mirror(renderer,scene,camera.position,seconds,rank,display.stats);
+      piperReflection(renderer,scene,camera,seconds,rank);
+      const fine=rank===3||quality.enhanced;
+      temporal.begin(camera,w,h,seconds,fine&&w*h<=3686400,speed);
+      renderer.setRenderTarget(hdr);renderer.render(scene,camera);
+      u.upView.value.set(0,1,0).transformDirection(camera.matrixWorldInverse);
+      const projected=u.solar.value.copy(sky.sunDir.value).transformDirection(camera.matrixWorldInverse);
+      if(projected.z<-.15){
+        projected.applyMatrix4(camera.projectionMatrix).multiplyScalar(.5).addScalar(.5);
+        projected.z=sky.sunOn.value*(1.-sky.cloudCover.value*.92);
+      }else projected.set(-1,-1,0);
+      u.colour.value=hdr.texture;u.depth.value=hdr.depthTexture;
+      const directional=fine&&keyLight?.castShadow&&keyLight.intensity>0&&keyLight.shadow.map;
+      u.sunPower.value=directional?sky.sunOn.value*(1.-sky.cloudCover.value):0;
+      if(directional){
+        u.sunDepth.value=keyLight.shadow.map.texture;
+        lightFromView.multiplyMatrices(keyLight.shadow.matrix,camera.matrixWorld);
+        sunAxis.copy(sky.sunDir.value).transformDirection(camera.matrixWorldInverse);
+      }else u.sunDepth.value=null;
+      if(night>.01&&fine){
+        for(let i=0;i<8;i++){
+          const point=nearLights[i];
+          if(point?.visible&&point.intensity>.01){
+            const a=point.position;
+            lampData[i].set(a.x,a.y,a.z,T.MathUtils.clamp((point.userData.lampFlux28??point.intensity)/42,0,1.8));
+          }else lampData[i].w=0;
+        }
+      }
+      full(geom,effects);u.detail.value=effects.texture;
+      temporal.accumulate();
+      u.smear.value=u.colour.value;u.axis.value.set(1/xGlow.width,0);u.extract.value=true;
+      full(bloom,xGlow);
+      u.smear.value=xGlow.texture;u.axis.value.set(0,1/yGlow.height);u.extract.value=false;
+      full(bloom,yGlow);u.halo.value=yGlow.texture;
+      const gap=seconds-lastTime;
+      const moved=Math.hypot(eyeX-camera.position.x,eyeZ-camera.position.z);
+      u.settle.value=gap<0||gap>1||moved>6?-1:gap;
+      lastTime=seconds;eyeX=camera.position.x;eyeZ=camera.position.z;
+      u.adaptation.value=meters[meterIndex].texture;meterIndex=1-meterIndex;
+      full(meterMaterial,meters[meterIndex]);u.adaptation.value=meters[meterIndex].texture;
+      full(displayMat,null);
+      temporal.finish(camera);
+      display?.present?.(sky,night,projected,rank,.5+.5*camera.matrixWorldInverse.elements[9]);
     }
-    full(geom,effects);u.detail.value=effects.texture;
-    temporal.accumulate();
-    u.smear.value=u.colour.value;u.axis.value.set(1/xGlow.width,0);u.extract.value=true;
-    full(bloom,xGlow);
-    u.smear.value=xGlow.texture;u.axis.value.set(0,1/yGlow.height);u.extract.value=false;
-    full(bloom,yGlow);u.halo.value=yGlow.texture;
-    const gap=seconds-lastTime;
-    const moved=Math.hypot(eyeX-camera.position.x,eyeZ-camera.position.z);
-    u.settle.value=gap<0||gap>1||moved>6?-1:gap;
-    lastTime=seconds;eyeX=camera.position.x;eyeZ=camera.position.z;
-    u.adaptation.value=meters[meterIndex].texture;meterIndex=1-meterIndex;
-    full(meterMaterial,meters[meterIndex]);u.adaptation.value=meters[meterIndex].texture;
-    full(displayMat,null);
-    temporal.finish(camera);
-    display?.present?.(sky,night,projected,rank,.5+.5*camera.matrixWorldInverse.elements[9]);
   };
 }
-

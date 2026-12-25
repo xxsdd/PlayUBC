@@ -114,11 +114,23 @@ export function mallFronts(g,buildings){
 
 function entranceSteps(g){
   for(const {wall,m,w,d,n,rise,baseRise} of flights){
+    // The terrain slopes both along and across the broad stairs. Follow the
+    // same local grade as landingRise, including at the two outer stringers.
+    const span=Math.ceil(w/2.4)
     for(let i=0;i<n;i++){
-      const t=i===0?0:d+.42*i,end=d+.42*(i+1),mid=(t+end)/2
-      const {block:B}=facade(g,wall,g.ground(...wall.at(m,mid))+baseRise)
-      B(m,(n-i)*rise-.5,mid,w,1,end-t,'#aba79e','concrete')
-      B(m,(n-i)*rise-.024,end-.039,w+.014,.058,.081,ivory)
+      const t=i===0?0:d+.42*i,end=d+.42*(i+1),height=baseRise+(n-i)*rise
+      const p=(j,s,drop=0)=>{
+        const [x,z]=wall.at(m+w*(j/span-.5),s)
+        return [x,g.ground(x,z)+height-drop,z]
+      }
+      for(let j=0;j<span;j++){
+        const strip=(a,b,col)=>g.quad([p(j,a),p(j,b),p(j+1,b),p(j+1,a)],col,'stone')
+        const parts=Math.ceil((end-.072-t)/1.8)
+        for(let k=0;k<parts;k++)strip(t+(end-.072-t)*k/parts,t+(end-.072-t)*(k+1)/parts,(j+k)%2?'#b9b6ae':'#b5b3aa')
+        strip(end-.072,end,ivory)
+        g.quad([p(j,end),p(j,end,rise+.01),p(j+1,end,rise+.01),p(j+1,end)],'#928e84','concrete')
+      }
+      for(const j of [0,span])g.quad([p(j,t),p(j,end),p(j,end,height+.1),p(j,t,height+.1)],'#a5a196','concrete')
     }
   }
 }

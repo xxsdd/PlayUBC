@@ -257,7 +257,7 @@ export function addJunction(scene){
   return (time,map,eye,night)=>{
     junctionNight.value=night;group.visible=!map&&inJunction(eye.x,eye.z,355);surface.visible=group.visible||map;planting.visible=group.visible;
     // As at the Exchange, avoid recompiling all lit materials on entry.
-    for(const light of sceneLights)light.visible=!map&&night>.012&&(group.visible||!globalThis.__ubcMobile);
+    for(const light of sceneLights)light.visible=!map;
     if(!group.visible){for(const light of sceneLights)light.intensity=0;lastEye=null;return;}
     if(!lastEye||Math.hypot(eye.x-lastEye.x,eye.z-lastEye.z)>3){
       lastEye=eye.clone();

@@ -1,12 +1,13 @@
 import * as T from 'three';
 import {tideTime} from './shore-tide.js';
 
-// Small independent orbits over open water. Wing folding, banking and all
+// Small independent orbits over open water and campus. Wing folding, banking and all
 // per-bird motion run on the GPU in one batch, never in the collision mesh.
 export function gullFlight(scene,sky){
-  const xyz=[],tints=[],flight=[],offset=[];
+  const xyz=[],tints=[],flight=[],offset=[],bounds=new T.Box3();
   const white=[.83,.855,.865],gray=[.47,.54,.61],black=[.033,.04,.06],ochre=[.74,.45,.09];
   function add(x,z,rx,rz,h,rate,phase,size){
+    for(const s of [-1,1])bounds.expandByPoint(new T.Vector3(x+s*(rx+2),h+s*4,z+s*(rz+2)));
     const tri=(a,b,c,col)=>{
       for(const p of [a,b,c]){
         xyz.push(...p);tints.push(...col);
@@ -38,11 +39,21 @@ export function gullFlight(scene,sky){
   add(-828,-635,54,23,11,.169,2.21,1.04);
   add(-1267,74,19,47,14,.193,.83,1.05);
   add(-1276,67,27,49,11,.152,.95,.99);
+  // Absolute heights above each orbit's highest roof, including the bank
+  // and the downstroke. Keep pairs on different paths and wing rhythms.
+  add(-23,-9,65,35,139,.131,.4,1.1);
+  add(-21,-10,61,37,143,.124,.63,1.02);
+  add(-412,10,68,40,137,.139,1.52,1.07);
+  add(-417,12,63,37,141,.13,1.2,1.14);
+  add(-512,379,91,42,155,.121,2.89,1.03);
+  add(-524,382,83,37,161,.126,2.52,1.14);
+  add(-440,-246,70,39,151,.136,4.08,1.09);
+  add(-611,190,79,43,154,.119,4.92,1.04);
   const geometry=new T.BufferGeometry();
   for(const [attr,data,n] of [['position',xyz,3],['tint',tints,3],['flight',flight,4],['offset',offset,4]]){
     geometry.setAttribute(attr,new T.Float32BufferAttribute(data,n));
   }
-  geometry.boundingSphere=new T.Sphere(new T.Vector3(-1050,16,-282),490);
+  geometry.boundingSphere=bounds.getBoundingSphere(new T.Sphere());
   const material=new T.ShaderMaterial({
     side:T.DoubleSide,
     uniforms:{seconds:tideTime,day:sky.sunOn,horizon:sky.horizon},
@@ -55,14 +66,15 @@ export function gullFlight(scene,sky){
         vec3 pos=offset.xyz;
         pos.xz+=flight.xy*vec2(sin(phase),cos(phase));
         pos.y+=2.05*sin(phase*1.87)+.5*sin(phase*4.1);
-        vec2 forward=normalize(flight.xy*vec2(cos(phase),-sin(phase)));
-        float bank=-.048-.25*pow(abs(sin(phase)),4.);
-        float beat=seconds*19.8+7.*flight.w;
-        float flap=smoothstep(.1,.68,sin(phase*4.4+flight.w));
+        vec2 tangent=flight.xy*vec2(cos(phase),-sin(phase));
+        vec2 forward=normalize(tangent);
+        float bank=atan(flight.x*flight.y*flight.z*flight.z/(length(tangent)*9.81));
+        float beat=seconds*(19.8+1.15*sin(flight.w*2.3))+7.*flight.w;
+        float flap=smoothstep(.16,.82,sin(phase*4.4+flight.w));
         float hinge=.056+.49*flap*sin(beat);
         vec3 p=position*offset.w;
         float span=max(0.,abs(position.x)-.066);
-        p.y+=span*sin(hinge)*offset.w+.082*flap*max(span-.23,0.)*sin(beat-1.2);
+        p.y+=span*sin(hinge)*offset.w+.32*flap*max(span-.23,0.)*sin(beat-1.2);
         p.x*=cos(hinge);
         p.xy=mat2(cos(bank),sin(bank),-sin(bank),cos(bank))*p.xy;
         pos.xz+=forward*p.z+vec2(-forward.y,forward.x)*p.x;

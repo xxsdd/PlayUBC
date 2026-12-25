@@ -84,13 +84,17 @@ fs.writeFileSync(path.join(dest,'404.html'),'');
 fs.writeFileSync(path.join(dest,'index.html'),game.replace('<html ','<html data-live-room '));
 fs.writeFileSync(path.join(dest,'_headers'),'/game/*\n  Cache-Control: public, max-age=31536000, immutable\n/\n  Cache-Control: no-cache\n');
 fs.appendFileSync(path.join(dest,'_headers'),"/places/*\n  Cache-Control: no-cache\n  Content-Security-Policy: default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'none'\n  X-Content-Type-Options: nosniff\n");
-for(const file of fs.readdirSync(assets)){
-  if(!keep.has(file)&&/^[a-f0-9]{24}\.(bin|webp|jpeg|jpg|png|js)$/.test(file))fs.unlinkSync(path.join(assets,file));
+function pruneGenerated(dir){
+  for(const file of fs.readdirSync(dir)){
+    if(!keep.has(file)&&/^[a-f0-9]{24}\.(bin|webp|jpeg|jpg|png|js)$/.test(file))fs.unlinkSync(path.join(dir,file));
+  }
 }
+pruneGenerated(assets);
 console.log('index',Buffer.byteLength(game),'bytes',keep.size,'assets');
 const trials=path.join(__dirname,'trials/public');
 fs.mkdirSync(trials,{recursive:true});
 fs.cpSync(assets,path.join(trials,'game'),{recursive:true});
+pruneGenerated(path.join(trials,'game'));
 fs.writeFileSync(path.join(trials,'index.html'),game.replace('<html ','<html data-trial '));
 fs.writeFileSync(path.join(trials,'404.html'),'Unavailable');
 fs.writeFileSync(path.join(trials,'_headers'),"/*\n  X-Robots-Tag: noindex\n  Referrer-Policy: no-referrer\n  Content-Security-Policy: default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; worker-src blob:; form-action 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'\n");

@@ -1,9 +1,9 @@
 // Public art and stormwater terraces. Original geometry, no photographic textures.
 import * as T from 'three';
 import {uv,crossing,walkRise,pavilion,outbound,buses,line,gateway,post,xy,inlet,yaw,beds,donorColumns,racks} from './boulevard-plan.js';
-import {facade} from './boulevard-buildings.js';
+import {facade,shrub as hedge} from './boulevard-buildings.js';
 const silver='#a2a8a6',stone='#b2ada1',dark='#393d3e',wood='#95623d';
-export function streetFurniture(g){
+export function streetFurniture(g,addDetail=(_,point,draw)=>draw(g)){
   const h=(x,z)=>g.ground(...xy(x,z));
   const pt=(x,z,Y)=>{const [a,b]=xy(x,z);return [a,Y,b]};
   let seed=2730;
@@ -46,7 +46,7 @@ export function streetFurniture(g){
   frontGardens(g)
   for(const [l,r,n] of beds){
     const w=(r-l)/n
-    for(let j=0;j<n;j++){
+    function terrace(g,j){
       const x=l+j*w,m=x+w/2,z=inlet(m),y=poolY(g.ground,x,w)
       const K=(u,H,v,a,b,c,col,mat='concrete')=>g.box(pt(m+u,z+v,y+H),[a,b,c],col,mat,yaw+.004)
       K(0,-.56,0,w+.012,1.06,7.02,'#4a4635')
@@ -57,13 +57,13 @@ export function streetFurniture(g){
         const cap=(a,b)=>{
           if(b-a<.04)return
           const u=(a+b)/2-m
-          K(u,-.49,v,b-a+.012,1.12,.57,'#aea99e')
-          K(u,.095,v,b-a+.013,.058,.59,'#c7c1b3')
+          K(u,-.49,v,b-a,1.12,.57,'#969489')
+          K(u,.095,v,b-a-.01,.058,.59,'#c7c1b3','stone')
           if(j%4===1&&b-a>2)for(let k=-6;k<=6;k++)
-            K(u+k*.091,.147,v,.085,.047,.573,'#a99a88','wood')
+            K(u+k*.091,.147,v,.085,.047,.573,['#a6805b','#b59169','#997554'][(k+6)%3],'wood')
         }
         cap(x,Math.min(x+w,center-1.62));cap(Math.max(x,center+1.62),x+w)
-        K(0,-.1,2.58*s,w+.019,.25,.97,'#575132','matte')
+        K(0,-.1,2.58*s,w+.019,.23,.97,'#473f2f','matte')
         const gap=j%6===2||Math.abs(m-post[0])<5
         for(let q=0;q<60;q++){
           const u=x+.018+rand()*(w-.036),depth=gap?1.81:.93+.41*Math.sin(u*.68+s)
@@ -72,11 +72,11 @@ export function streetFurniture(g){
           const height=(.62+rand()*.96)*(.89+.29*Math.sin(u*.54+s))
           for(let k=0;k<6;k++){
             const a=rand()*6.28,H=height*(.37+rand()*.66),A=Math.cos(a),D=Math.sin(a)
-            const root=pt(u,v,y+.017),tip=pt(u+A*.27,v+D*.27,y+H)
-            const tint=['#657441','#859139','#899655','#b4a453','#566834','#667936'][q%6]
-            const mid=pt(u+A*.089,v+D*.089,y+H*.62),off=[.017*D,0,-.017*A]
-            const a1=mid.map((v,i)=>v+off[i]),a2=mid.map((v,i)=>v-off[i])
-            g.tri([root,a1,a2],tint,'matte');g.tri([a2,a1,tip],tint,'matte')
+            const root=pt(u,v,y+.006),tip=pt(u+A*.27,v+D*.27,y+H)
+            const mid=t=>pt(u+A*.089+t*D,v+D*.089-t*A,y+H*.62)
+            const a1=mid(.019),a2=mid(-.019)
+            g.tri([root,a1,a2],['#495732','#535d32','#666437'][q%3],'matte')
+            g.tri([a2,a1,tip],['#738245','#859139','#899655','#b4a453','#65763e','#667936'][(q+k)%6],'matte')
             if(k===0&&q%9===0){
               const base=pt(u+.07*A,v+D*.07,y+H)
               g.beam(root,base,.016,.016,'#737137','matte')
@@ -86,14 +86,28 @@ export function streetFurniture(g){
         }
       }
     }
+    // Keep the same seed order and wall shader, but cull the reeds and
+    // seat walls by 32 m stretches rather than by the whole boulevard.
+    for(let start=0;start<n;start+=8){
+      const u=l+start*w
+      addDetail('University Boulevard',xy(u,inlet(u)),batch=>{
+        for(let j=start;j<Math.min(start+8,n);j++)terrace(batch,j)
+      })
+    }
+  }
+  // The ends flare beyond the walk collider. Sample the ramp on its axis
+  // so the last two metres don't drop to ground level at the outer corners.
+  const q=(j,s,t=0)=>{
+    const v=83+j*.5,axis=crossing(v),u=axis+s*(1.63+Math.max(0,5-j,j-23)*.18)
+    return pt(u,v,h(u,v)+walkRise(axis,v)+t)
   }
   for(let i=0;i<28;i++){
-    const q=(j,s,t=0)=>{
-      const v=83+j*.5,u=crossing(v)+s*(1.63+Math.max(0,5-j,j-23)*.18)
-      return pt(u,v,h(u,v)+walkRise(u,v)+t)
+    g.quad([q(i,-1),q(i+1,-1),q(i+1,1),q(i,1)],i%6<3?'#bcb9ae':'#c1bdb1','concrete')
+    for(const s of [-1,1]){
+      g.quad([q(i,s),q(i+1,s),q(i+1,s,-.23),q(i,s,-.23)],'#938e83','stone')
+      g.beam(q(i,s),q(i+1,s),.058,.044,'#aaa79b','steel')
     }
-    g.quad([q(i,-1),q(i+1,-1),q(i+1,1),q(i,1)],'#c7c2b3','concrete')
-    for(const s of [-1,1])g.quad([q(i,s),q(i+1,s),q(i+1,s,-.23),q(i,s,-.23)],stone,'concrete')
+    if(i%3===0)g.beam(q(i,-1),q(i,1),.016,.013,'#726f66','matte')
   }
   const rock=(i,top)=>{
     const a=i*Math.PI/4,z=top?.61:1
@@ -103,13 +117,18 @@ export function streetFurniture(g){
     g.quad([rock(i,0),rock(i,1),rock(i+1,1),rock(i+1,0)],i%2?'#887962':'#907e61','stone')
     g.tri([rock(i,1),rock(i+1,1),pt(-394.09,90.3,96.24)],'#a39275','stone')
   }
-  const deckY=h(-269,90)+.29
-  const {block:F}=facade(g,line([-269,90],[-268,90]),deckY)
-  F(1.37,-.28,0,2.74,.46,7.38,'#75685c','wood')
+  const deck=(x,v,t=0)=>pt(x,v,h(x,v)+walkRise(x,v)+t)
   for(let i=0;i<64;i++){
-    const d=(i-31.5)*.115,c=['#bba593','#b09b85','#bfab94','#ac9786'][Math.floor(rand()*4)]
-    F(1.38,-.028,d,2.76,.056,.107,c,'wood')
-    F(2.756,-.146,d,.046,.277,.108,c,'wood')
+    const v=90+(i-31.5)*.115,a=v-.0535,b=v+.0535
+    const l=-269,r=-266.23,c=['#b59879','#ac9075','#bd9f80','#a8866b'][Math.floor(rand()*4)]
+    g.quad([deck(l,a),deck(l,b),deck(r,b),deck(r,a)],c,'wood')
+    g.quad([deck(l,a),deck(r,a),deck(r,a,-.07),deck(l,a,-.07)],'#574637','wood')
+    g.quad([deck(l,a-.004,-.06),deck(l,b+.004,-.06),deck(r,b+.004,-.06),deck(r,a-.004,-.06)],'#40382e','wood')
+    for(const x of [l,r])g.quad([deck(x,a),deck(x,b),deck(x,b,-.46),deck(x,a,-.46)],c,'wood')
+    if(i===0||i===63){
+      const edge=i?b:a
+      g.quad([deck(l,edge,-.07),deck(r,edge,-.07),deck(r,edge,-.46),deck(l,edge,-.46)],'#75614e','wood')
+    }
   }
   const [X,Z]=post,[l,r,n]=beds[0],w=(r-l)/n
   const Y=poolY(g.ground,l+Math.floor((X-l)/w)*w,w)+.092
@@ -216,10 +235,12 @@ export function installBoulevard(scene,ground){
   const motion={timeSec:{value:0},darkness:{value:0}};
   const water=new T.ShaderMaterial({uniforms:motion,side:T.DoubleSide,
     vertexShader:`
+      uniform float timeSec;
       varying vec3 wp;
       varying vec2 basinUV;
       void main(){
-        wp=(modelMatrix*vec4(position,1.)).xyz;basinUV=uv;
+        wp=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;basinUV=uv;
+        wp.y+=.009*sin(wp.x*4.+timeSec*2.7)+.005*sin(wp.z*5.-timeSec*2.);
         gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
       }`,
     fragmentShader:`
@@ -238,8 +259,9 @@ export function installBoulevard(scene,ground){
           mix(salt(s+vec2(0,1)),salt(s+1.),t.x),t.y);
       }
       void main(){
-        vec2 p=basinUV*vec2(4.75,4.32);
-        vec2 drift=vec2(timeSec*.82,-timeSec*.56);
+        vec2 p=basinUV*vec2(4.06,4.32);
+        float u=dot(wp.xz,vec2(.882948,-.469472));
+        vec2 drift=vec2(timeSec*.82,-timeSec*.56)+u*vec2(.13,.37);
         float a=noise2d(p*vec2(7.,3.6)+drift)-.5;
         float b=noise2d(p*vec2(19.,9.)-drift*1.67+a)-.5;
         float c=noise2d(p*vec2(36.,21.)+drift*3.+b)-.5;
@@ -249,29 +271,39 @@ export function installBoulevard(scene,ground){
         float angle=clamp(abs(normalize(cameraPosition-wp).y)+.47*crest,0.,1.);
         float shine=.09+.52*pow(1.-angle,3.);
         float reflection=smoothstep(.0,.55,margin-.28+.48*b+.31*a);
-        vec3 sky=mix(vec3(.043,.081,.054),vec3(.23,.285,.246),reflection);
-        vec3 bed=vec3(.055,.048,.025)*(.63+edge*.53+a*.43+b*.32);
+        vec3 sky=mix(vec3(.038,.071,.042),vec3(.24,.36,.46),reflection);
+        vec3 bed=vec3(.036,.055,.042)*(.63+edge*.53+a*.43+b*.32);
         vec3 colour=mix(bed,sky,shine);
         colour+=vec3(.49,.61,.65)*smoothstep(.29,.49,crest);
         float churn=exp(-7.8*abs(p.x-.22+.12*a));
         colour=mix(colour,vec3(.35,.39,.31),churn*(.44+b*.34+c*.6));
-        gl_FragColor=vec4(colour*mix(1.,.083,darkness),1.);
+        // Three lamp bays on the south bank. The narrow reflected streak
+        // follows the eye and breaks into warm flecks on the water.
+        vec2 eye=vec2(dot(cameraPosition.xz,vec2(.882948,-.469472)),dot(cameraPosition.xz,vec2(.469472,.882948)));
+        float reach=97.-dot(wp.xz,vec2(.469472,.882948));
+        float lamp=u+(u-eye.x)*reach/max(.5,97.-reach-eye.y)+1.4*crest;
+        float delta=lamp-clamp(round((lamp+355.)/30.),-1.,1.)*30.+355.;
+        float light=smoothstep(0.,2.,97.-reach-eye.y)*max(0.,.52+b)/(1.+4.*delta*delta);
+        gl_FragColor=vec4(mix(colour,colour*.104+light*vec3(.42,.24,.096),darkness),1.);
         #include <colorspace_fragment>
       }`});
   const foam=new T.MeshBasicMaterial({color:0xb6d6d2,transparent:true,opacity:.68});
-  const waves=[];
+  // The stepped terraces share a single surface and a single spillway mesh.
+  const count=beds.reduce((sum,[,,n])=>sum+n,0),object=new T.Object3D();
+  const waves=new T.InstancedMesh(new T.PlaneGeometry(1,1,12,11).rotateX(-Math.PI/2),water,count);
+  const lips=new T.InstancedMesh(new T.BoxGeometry(1,1,1),foam,count-beds.length);
+  scene.add(waves,lips);waves.count=lips.count=0;
   for(const [a,b,n] of beds){
     const w=(b-a)/n;
     for(let j=0;j<n;j++){
       const x=a+j*w,y=poolY(ground,x,w),[u,v]=xy(x+w/2,inlet(x+w/2));
-      const surf=new T.PlaneGeometry(w+.012,4.39,18,17);
-      surf.rotateX(-Math.PI/2);surf.rotateY(yaw+.004);
-      const m=new T.Mesh(surf,water);m.position.set(u,y+.026,v);
-      scene.add(m);waves.push(m);
+      object.rotation.y=yaw+.004;object.scale.set(w+.012,1,4.39);
+      object.position.set(u,y+.026,v);object.updateMatrix();waves.setMatrixAt(waves.count++,object.matrix);
       if(j+1<n){
         const drop=Math.max(.035,y-poolY(ground,x+w,w));
-        const lip=new T.Mesh(new T.BoxGeometry(.076,drop+.042,4.37),foam);
-        const [a,b]=xy(x+w+.018,inlet(x+w));lip.rotation.y=yaw;lip.position.set(a,y+.02-drop/2,b);scene.add(lip);
+        const [a,b]=xy(x+w+.018,inlet(x+w));
+        object.scale.set(.076,drop+.042,4.37);object.position.set(a,y+.02-drop/2,b);
+        object.updateMatrix();lips.setMatrixAt(lips.count++,object.matrix);
       }
     }
   }
@@ -282,35 +314,41 @@ export function installBoulevard(scene,ground){
   for(let i=0;i<108;i++)for(let j=0;j<5;j++)ctx.fillRect(11+21*j,62+i*8,11+(i*53+j*37)%9,1.85);
   const etch=new T.CanvasTexture(canvas);etch.colorSpace=T.SRGBColorSpace;
   const prism=new T.CylinderGeometry(.316,.316,3.32,3);
+  const mat=new T.MeshStandardMaterial({color:0xf4faf8,transparent:true,opacity:.91,map:etch,roughness:.29,side:T.DoubleSide});
+  mat.forceSinglePass=true;
+  // Keep the acrylic neutral. Only the light inside the shell pulses.
+  mat.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','totalEmissiveRadiance=vColor.rgb;');
+  };
+  const columns=new T.InstancedMesh(prism,mat,donorColumns.length);
+  const strips=new T.InstancedMesh(new T.BoxGeometry(.043,3.31,.043),new T.MeshBasicMaterial(),donorColumns.length);
+  scene.add(columns,strips);
   const lamps=donorColumns.map(([a,b],i)=>{
     const [x,z]=xy(a,b),y=ground(x,z);
-    const mat=new T.MeshStandardMaterial({color:0xf4faf8,transparent:true,opacity:.91,map:etch,roughness:.29,side:T.DoubleSide});
-    mat.forceSinglePass=true;
-    const lamp=new T.Mesh(prism,mat);lamp.rotation.y=i*1.31;lamp.position.set(x,y+2.015,z);scene.add(lamp);
-    const strip=new T.Mesh(new T.BoxGeometry(.043,3.31,.043),new T.MeshBasicMaterial({color:0xffffff}));
-    strip.position.copy(lamp.position);scene.add(strip);
-    return {mat,x,z,strip};
+    object.position.set(x,y+2.015,z);object.scale.setScalar(1);object.rotation.y=i*1.31;object.updateMatrix();
+    columns.setMatrixAt(i,object.matrix);
+    object.rotation.y=0;object.updateMatrix();strips.setMatrixAt(i,object.matrix);
+    return {x,z,i};
   });
   const teal=new T.Color('#3ccce6'),pink=new T.Color('#fa388d'),ivory=new T.Color('#f5fafb');
-  let pulse=null;
+  const glow=new T.Color(),core=new T.Color();
+  let pulse=null,lastPhase=-1;
   return (eye,map,night,time)=>{
     if(map)return;
     motion.timeSec.value=time;motion.darkness.value=night;
     const near=Math.hypot(eye.x-lamps[10].x,eye.z-lamps[10].z)<125;
     if(near&&(!pulse||time-pulse.t>2.6)&&lamps.some(l=>Math.hypot(l.x-eye.x,l.z-eye.z)<3.1))
       pulse={x:eye.x,z:eye.z,t:time};
-    if(near)for(const {mat,x,z,strip} of lamps){
-      const d=pulse?Math.hypot(x-pulse.x,z-pulse.z)-6.2*(time-pulse.t):1e3;
-      const magenta=Math.exp(-d*d*.135);
-      mat.emissive.copy(teal).lerp(pink,magenta);
-      mat.emissiveIntensity=.058+night*1.29;
-      strip.material.color.copy(ivory).lerp(mat.emissive,night);
-    }
-    for(const m of waves){
-      if(Math.hypot(m.position.x-eye.x,m.position.z-eye.z)>55)continue;
-      const p=m.geometry.attributes.position;
-      for(let i=0;i<p.count;i++)p.setY(i,.013*Math.sin(p.getX(i)*6+time*2.7)+.008*Math.sin(p.getZ(i)*8-time*2));
-      p.needsUpdate=true;
+    if(pulse||lastPhase!==night){
+      if(pulse&&(!near||time-pulse.t>8))pulse=null;
+      for(const {x,z,i} of lamps){
+        const d=pulse?Math.hypot(x-pulse.x,z-pulse.z)-6.2*(time-pulse.t):1e3;
+        glow.copy(teal).lerp(pink,Math.exp(-d*d*.135));
+        strips.setColorAt(i,core.copy(ivory).lerp(glow,night));
+        columns.setColorAt(i,glow.multiplyScalar(.058+night*1.29));
+      }
+      columns.instanceColor.needsUpdate=strips.instanceColor.needsUpdate=true;
+      lastPhase=night;
     }
     foam.opacity=(.47+.095*Math.sin(time*5))*(1-.9*night);
   };
@@ -579,18 +617,7 @@ function frontGardens(g){
   let seed=6624
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
   function shrub(x,z,r,H,h=0){
-    const y=g.ground(...xy(x,z))+h
-    const color=['#698744','#84984b','#567034','#6c8138','#586e37'][Math.floor(rand()*5)]
-    const p=(i,j)=>{
-      const a=i*Math.PI/4+j*.29,t=[1,.93,.66,.28][j]*r*(1+.043*Math.sin(i*3.21))
-      const [u,v]=xy(x+t*Math.cos(a),z+t*.84*Math.sin(a))
-      return [u,y+[-.27,.42,.79,.987][j]*H+.057*Math.cos(i*3),v]
-    }
-    const [u,v]=xy(x,z)
-    for(let i=0;i<8;i++){
-      for(let j=0;j<3;j++)g.quad([p(i,j),p(i,j+1),p(i+1,j+1),p(i+1,j)],color,'boxwood')
-      g.tri([p(i,3),[u,y+H,v],p(i+1,3)],color,'boxwood')
-    }
+    hedge(g,x,z,r,H,Math.floor(rand()*5),g.ground(...xy(x,z))+h)
   }
   for(const [start,end] of [[-55,-32],[-24,-1]]){
     for(let v=start;v<end;v+=1.24){

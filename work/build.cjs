@@ -3,7 +3,7 @@ const root=__dirname,dest=path.join(root,'..','outputs','UBC Simulator');
 const ui=require('./en-CA.cjs');
 function audioManifest(save=data=>'data:audio/mpeg;base64,'+data.toString('base64')){
  const audio={marks:require('./vehicle-samples.json')};
- for(const [key,file] of Object.entries({bank:'vehicle-samples',day:'campus-day',night:'campus-night'})){
+ for(const [key,file] of Object.entries({bank:'vehicle-samples',day:'campus-day',night:'campus-night',life:'campus-life'})){
   audio[key]=save(fs.readFileSync(path.join(root,file+'.bin')),'bin');
  }
  return 'globalThis.__playUBCAudio='+JSON.stringify(audio).replaceAll('<','\\u003c')+';';

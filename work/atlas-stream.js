@@ -63,7 +63,9 @@ export function probeGrid(){
 // Park immutable survey buffers in CPU memory. Only nearby trims, railings,
 // lintels etc. are resident on GPU. A 52 m band prevents churn near tile edges.
 const tiles=new Map();
+let trimX=Infinity,trimZ=Infinity,trimMap;
 export function stageTrim(mesh){
+  trimX=Infinity;
   const geo=mesh.geometry;geo.computeBoundingBox();
   const b=geo.boundingBox;
   const id=Math.floor((b.min.x+b.max.x)/256)+','+Math.floor((b.min.z+b.max.z)/256);
@@ -74,6 +76,10 @@ export function stageTrim(mesh){
   return record;
 }
 export function streamTrim(eye,map){
+  // The shortest hysteresis band is 24 m. A metre of movement cannot
+  // expose a new foreground detail, and turning in place needs no scan.
+  if(map===trimMap&&(eye.x-trimX)**2+(eye.z-trimZ)**2<1)return;
+  trimX=eye.x;trimZ=eye.z;trimMap=map;
   let loaded=0,count=0;
   for(const cells of tiles.values()){
     let any=false;

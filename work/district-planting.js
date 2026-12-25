@@ -34,6 +34,10 @@ export function districtPlanting(scene){
   mesh.receiveShadow=true;mesh.count=0;
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(mesh);
   const mat=new T.Object3D(),shade=new T.Color();
+  // There may be no beds at spawn. Reserve the per-plant colour attribute
+  // before warm-up so the first occupied block doesn't require a new shader.
+  mesh.setColorAt(0,shade);
+  mesh.instanceColor.setUsage(T.DynamicDrawUsage);
   let lastX=Infinity,lastZ=Infinity,economy;
   return (eye,map)=>{
     mesh.visible=!map;

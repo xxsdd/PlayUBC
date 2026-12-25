@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {lightingBudget} from './lighting-budget.js';
+import {westGrove} from './west-trees.js';
 
 // The contact atlas is already sampled by the ground material. Keep wall
 // occlusion in R, add fixture irradiance in G and soft tree-foot contact in
@@ -40,10 +41,12 @@ export function fillGroundLights(texture,terrain,trees){
   // along the pavement. Half-power radius is close to emitter height.
   const pool=profile('0,255,0',[[0,1],[.12,.94],[.24,.73],[.41,.43],[.6,.18],[.83,.042],[1,0]]);
   const root=profile('0,0,255',[[0,1],[.17,.93],[.35,.61],[.66,.16],[1,0]]);
-  for(const [x,z] of trees){
-    const r=1.87;
+  function shade(x,z,r=1.87){
     ctx.drawImage(root,(x-r-terrain.x)*dx,(z-r-terrain.z)*dz,2*r*dx,2*r*dz);
   }
+  for(const [x,z] of trees)shade(x,z);
+  for(const [x,,z] of westGrove.roots.values())shade(x,z);
+  for(const [x,,z,r] of westGrove.hedges.values())shade(x,z,r*1.68);
   for(const f of registry.fixtures){
     const {x,z,u,v,across,along,flux}=lampFootprint(f);
     ctx.globalAlpha=flux;
@@ -96,17 +99,17 @@ export function updateStreetShadow(scene,eye,enabled,time){
     if(d<best){best=d;chosen=light;}
   }
   // Changing NUM_SPOT_LIGHT_SHADOWS at a lamp boundary recompiles all lit
-  // materials. Keep one slot bound after dark, even during a cross-fade.
+  // materials. Keep one slot bound all day, even during a cross-fade.
   // A dark slot reuses its frozen texture and performs no extra shadow pass.
-  if(!chosen&&enabled&&state.standby?.visible)chosen=state.standby;
+  if(!chosen&&state.standby?.visible)chosen=state.standby;
   if(state.current!==chosen){
     if(state.current)state.current.castShadow=false;
     state.current=chosen;state.time=-Infinity;
   }
   if(!chosen)return;
   chosen.castShadow=true;
-  if(chosen.intensity===0){
-    if(!chosen.shadow.map)chosen.shadow.needsUpdate=true;
+  if(!enabled||chosen.intensity===0){
+    chosen.shadow.needsUpdate=false;
     state.time=-Infinity;
     return;
   }
@@ -141,8 +144,8 @@ export function localStreetLighting(scene,fixtures){
     const active=!map&&night>.012;
     groundLights.strength.value=active?night:0;
     if(!active){
-      key.visible=false;keyGain=0;primary=null;cachedX=Infinity;
-      for(const slot of slots){slot.light.visible=false;slot.fixture=null;slot.gain=0;}
+      key.visible=!map;key.intensity=0;keyGain=0;primary=null;cachedX=Infinity;
+      for(const slot of slots){slot.light.visible=!map;slot.light.intensity=slot.light.userData.lampFlux28=0;slot.fixture=null;slot.gain=0;}
       return;
     }
     if(Math.hypot(eye.x-cachedX,eye.z-cachedZ)>.55){

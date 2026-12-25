@@ -57,26 +57,38 @@ function textures(){
     const d=c.getContext('2d');d.drawImage(tex.image,0,0);
     return {w:c.width,h:c.height,data:d.getImageData(0,0,c.width,c.height).data};
   };
-  const mask=loader.load(maskImage,tex=>{maskPixels=readMask(tex);});
+  // Identical map extents and resolutions. Share a single RG8 texture so
+  // both shadow types fit on WebGL2 devices with 16 fragment texture units.
+  const mask=new T.DataTexture(null,1,1,T.RGFormat);
+  mask.flipY=true;mask.generateMipmaps=true;
+  mask.minFilter=T.LinearMipmapLinearFilter;mask.magFilter=T.LinearFilter;
+  Promise.all([loader.loadAsync(maskImage),loader.loadAsync(pavingMask)]).then(([grassMap,pavingMap])=>{
+    const {w,h,data}=maskPixels=readMask(grassMap),paved=readMask(pavingMap);
+    if(w!==paved.w||h!==paved.h)throw Error('Incompatible pavement mask');
+    const pair=new Uint8Array(w*h*2);
+    for(let j=0;j<w*h;j++){pair[j*2]=data[j*4];pair[j*2+1]=paved.data[j*4]}
+    mask.image={width:w,height:h,data:pair};mask.needsUpdate=true;
+  }).catch(error=>console.warn('Campus surface masks unavailable',error));
   const localMask=loader.load(junctionMaskImage,tex=>{junctionPixels=readMask(tex);});
-  return layers={grass,normal:repeat(reliefImage),blades:repeat(bladePhoto),mask,hardMask:loader.load(pavingMask),localMask,paving:repeat(pavingPhoto),street:repeat(streetPhoto)};
+  return layers={grass,normal:repeat(reliefImage),blades:repeat(bladePhoto),mask,localMask,paving:repeat(pavingPhoto),street:repeat(streetPhoto)};
 }
 export function turfMaterial(mat,intersection=false){
   mat.userData.groundReceiver=true;
-  const {grass,normal,blades,mask,hardMask,localMask,paving,street}=textures(),previous=mat.onBeforeCompile.bind(mat);
+  const {grass,normal,blades,mask,localMask,paving,street}=textures(),previous=mat.onBeforeCompile.bind(mat);
   const key=mat.customProgramCacheKey();mat.customProgramCacheKey=()=>key+(intersection?'local-thunderbird':'campus-terrain');
   mat.onBeforeCompile=(shader,renderer)=>{
     previous(shader,renderer);
     const scans=groundPhotoLayers(layers);
-    Object.assign(shader.uniforms,{turfPhoto:{value:grass},turfRelief:{value:normal},turfBlades:{value:blades},turfMask:{value:mask},surfaceMask:{value:hardMask},pavingTex:{value:paving},streetTex:{value:street},
+    Object.assign(shader.uniforms,{turfPhoto:{value:grass},turfRelief:{value:normal},turfBlades:{value:blades},turfMask:{value:mask},pavingTex:{value:paving},streetTex:{value:street},
       turfBounds:{value:new T.Vector4(t.x,t.z,sx,sz)}});
     if(scans)Object.assign(shader.uniforms,scans);
     shader.vertexShader='varying vec2 turfXZ;\n'+shader.vertexShader.replace('#include <project_vertex>','turfXZ=(modelMatrix*vec4(transformed,1.)).xz;\n#include <project_vertex>');
     if(intersection)Object.assign(shader.uniforms,{localMask:{value:localMask},roadChips:{value:aggregateTexture()}});
-    shader.fragmentShader=(intersection?'uniform sampler2D localMask,roadChips;\n':'')+'varying vec2 turfXZ;uniform sampler2D turfPhoto,turfRelief,turfBlades,turfMask,surfaceMask,pavingTex,streetTex;uniform vec4 turfBounds;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    shader.fragmentShader=(intersection?'uniform sampler2D localMask,roadChips;\n':'')+'varying vec2 turfXZ;uniform sampler2D turfPhoto,turfRelief,turfBlades,turfMask,pavingTex,streetTex;uniform vec4 turfBounds;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
       vec2 turfUV=(turfXZ-turfBounds.xy)/turfBounds.zw;
       float green=smoothstep(.005,.055,(diffuseColor.g-diffuseColor.r)/max(.025,diffuseColor.g));
-      float turfWeight=texture2D(turfMask,vec2(turfUV.x,1.-turfUV.y)).r*green*(1.-smoothstep(38.,130.,length(turfXZ-cameraPosition.xz)));
+      vec2 surfacePair=texture2D(turfMask,vec2(turfUV.x,1.-turfUV.y)).rg;
+      float turfWeight=surfacePair.r*green*(1.-smoothstep(38.,130.,length(turfXZ-cameraPosition.xz)));
       ${intersection?'vec3 localCover=texture2D(localMask,vMapUv).rgb;turfWeight=localCover.b*(1.-smoothstep(45.,145.,length(turfXZ-cameraPosition.xz)));':''}
       vec2 lawnUV=turfXZ*.48,turned=mat2(.82,.57,-.57,.82)*turfXZ*.29;
       vec3 photo=mix(texture2D(turfPhoto,lawnUV).rgb,texture2D(turfPhoto,turned).rgb,.28);
@@ -89,7 +101,7 @@ export function turfMaterial(mat,intersection=false){
       float leafContrast=clamp(1.+(tufts.g-.36)*3.25,.57,1.58);
       vec3 leafColour=mix(vec3(1.),clamp(tufts/vec3(.268,.359,.158),.66,1.36),.32);
       diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*grain*turfTint*leafContrast*leafColour*vec3(.96,1.055,.88),turfWeight);
-      float paved=texture2D(surfaceMask,vec2(turfUV.x,1.-turfUV.y)).r;
+      float paved=surfacePair.g;
       ${intersection?'paved=localCover.r+.45*localCover.g;':''}
       float road=smoothstep(.65,.89,paved),closeRange=1.-smoothstep(27.,100.,length(turfXZ-cameraPosition.xz));
       vec2 pavedUV=mat2(.88,.475,-.475,.88)*turfXZ;

@@ -1,9 +1,8 @@
-import {pedestrian as figure} from './campus-avatar.js';
-export {figure};
+export {pedestrians} from './campus-walkers.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {world,ground,makePath,pointOn,canWalk,busAt,fleet} from './simulation.js';
-import {box,lettering,material,rng} from './landscape.js';
+import {world,ground} from './simulation.js';
+import {box,lettering,material} from './landscape.js';
 const palette={shell:0xe4e5df,blue:0x254453,teal:0x39a39d,ink:0x243237,tire:0x272b2b,metal:0xaab0a8,yellow:0xe0ad4d,seat:0x335d68,skin:0xb78261};
 const mat=Object.fromEntries(Object.entries(palette).map(([k,v])=>[k,material(v)]));
 const glass=new T.MeshStandardMaterial({color:0x87b5bc,transparent:true,opacity:.24,roughness:.18,metalness:.10,side:T.DoubleSide,depthWrite:false});
@@ -201,19 +200,5 @@ export function stopsModel(scene){
   }
   combine(fixed);scene.add(fixed);
   return labels;
-}
-export function pedestrians(scene){
-  const random=rng(67);
-  const options=world.roads.filter(r=>r[1]<=4.4&&r[2].length>=2).map(r=>makePath(r[2])).filter(p=>p.length>=14&&canWalk(pointOn(p,p.length/2)));
-  const near=options.filter(p=>Math.hypot(...p.points[0])<110);
-  const people=Array.from({length:65},(_,i)=>{
-    const list=i<12?near:options,route=list[Math.floor(random()*list.length)],person=figure([0x9c7654,0x435d70,0xb2714d,0x60795f,0xe1ac68][i%5]);
-    scene.add(person.group);return {route,person,offset:random()*route.length,speed:1+random()*.65};
-  });
-  return (t,eye)=>{for(const {route,person,offset,speed} of people){
-    const d=(t*speed+offset)%(route.length*2),forward=d<route.length,along=forward?d:2*route.length-d,p=pointOn(route,along);
-    const g=person.group;g.visible=Math.hypot(p[0]-eye.x,p[1]-eye.z)<135;if(!g.visible)continue;
-    const q=pointOn(route,along+(forward?.25:-.25));g.position.set(p[0],ground(...p),p[1]);g.rotation.y=Math.atan2(q[0]-p[0],q[1]-p[1]);person.step(t*speed*4+offset);
-  }};
 }
 
