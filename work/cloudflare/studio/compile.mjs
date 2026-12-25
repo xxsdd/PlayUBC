@@ -2,7 +2,9 @@ export async function compile(esbuild,sources,deps,mobile){
   const external=new Set(deps);
   const result=await esbuild.build({entryPoints:['game.js'],write:false,bundle:true,
     platform:'browser',format:'iife',target:'es2021',minify:true,legalComments:'inline',
-    banner:{js:'(()=>{const require=name=>globalThis.__playData[name];'},
+    // Older desktop catalogs expose raw binary views. Mark those as default
+    // exports before esbuild's CJS interop enumerates every byte as a property.
+    banner:{js:'(()=>{const require=name=>{const v=globalThis.__playData[name];return ArrayBuffer.isView(v)?{__esModule:true,default:v}:v};'},
     footer:{js:'})();'},
     plugins:[{name:'virtual-campus',setup(build){
       build.onResolve({filter:/.*/},args=>{

@@ -4,9 +4,19 @@ import outdoor from './ambient24-cells.json';
 const state={probeTiles:0,probeReady:false,detailTiles:0,detailMeshes:0,evictions:0};
 export const streamStats=()=>({...state});
 const size=64,dim=3*size;
+/*! playubc-probe-urls-v1 */
 async function unpack(payload,layers=1){
-  const compressed=Uint8Array.from(atob(payload),x=>x.charCodeAt(0));
-  const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate'));
+  // The self-contained build and older Studio catalogs carry base64 tiles.
+  // Online catalogs can point to the very same deflate bytes on the CDN.
+  let source;
+  if(/^\/game\/[0-9a-f]{24}\.bin$/.test(payload)){
+    const response=await fetch(payload,{signal:AbortSignal.timeout?.(8000)});
+    if(!response.ok||!response.body)throw Error('Invalid sky probe response');
+    source=response.body;
+  }else{
+    source=new Blob([Uint8Array.from(atob(payload),x=>x.charCodeAt(0))]).stream();
+  }
+  const stream=source.pipeThrough(new DecompressionStream('deflate'));
   const result=new Uint8Array(await new Response(stream).arrayBuffer());
   if(result.length!==size*size*4*layers)throw Error('Invalid sky probe dimensions');
   return result;
@@ -24,12 +34,13 @@ export function probeGrid(){
   const neutral=new Uint8Array(size*size*8);
   for(let i=0;i<size*size*4;i+=4){neutral[i]=neutral[i+1]=128;}
   const origin=new T.Vector3(0,0,0);
-  let last='',ticket=0,cache=new Map();
+  let last='',ticket=0,cache=new Map(),retryAt=Infinity;
   const empty=new Uint8Array(size*size*4);
   for(let i=0;i<empty.length;i+=4){empty[i]=empty[i+1]=255;empty[i+3]=160;}
   function update(p){
     const x=Math.floor(p.x/128)-1,z=Math.floor(p.z/128)-1,id=x+','+z;
-    if(id===last)return;
+    if(id===last&&performance.now()<retryAt)return;
+    retryAt=Infinity;
     const version=++ticket;last=id;
     const next=new Map(),grid=[];
     for(let j=0;j<3;j++)for(let i=0;i<3;i++){
@@ -38,7 +49,15 @@ export function probeGrid(){
       const packet=cache.get(key)||Promise.all([
         baked[key]?unpack(baked[key]):empty,outdoor[key]?unpack(outdoor[key],2):neutral
       ]);
-      next.set(key,packet);grid.push(packet);
+      next.set(key,packet);
+      grid.push(packet.catch(error=>{
+        if(cache.get(key)===packet){
+          cache.delete(key);
+          retryAt=performance.now()+15000;
+          console.warn('Outdoor probe unavailable',key,error);
+        }
+        return [empty,neutral];
+      }));
     }
     cache=next;state.probeReady=false;
     if(Math.abs(x*128-origin.x)>128||Math.abs(z*128-origin.y)>128)origin.z=0;
