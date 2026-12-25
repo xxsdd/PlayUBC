@@ -67,6 +67,14 @@ async function boot(desktop,mobile){
       scripts(),
       ...bundle.models.map(async path=>{models[path]=await get(path,'binary')})
     ]);
+    // The image loader otherwise reaches the network only after synchronous
+    // world generation. Match Three's CORS mode so the same request is reused.
+    for(const path of bundle.ground){
+      const link=document.createElement('link');
+      link.rel='preload';link.as='image';link.crossOrigin='anonymous';link.href=path;
+      document.head.appendChild(link);
+    }
+    await new Promise(ok=>setTimeout(ok,0));
     if(light)globalThis.__ubcMobile=true;
     globalThis.__ubcModels=models;
     try{run(entry)}finally{delete globalThis.__ubcModels}

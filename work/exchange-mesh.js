@@ -523,6 +523,42 @@ function reserveVertices(batch,required){
   }
 }
 
+// Exchange batches have indexed, non-morphing Float32 positions. Accumulate
+// each triangle in index order, rounding after each add just like Three.js.
+// Combine the bounds scan with normalization to avoid extra vertex walks.
+function finishShape(geometry){
+  const p=geometry.attributes.position.array,idx=geometry.index.array;
+  const n=new Float32Array(p.length);
+  for(let k=0;k<idx.length;k+=3){
+    const a=3*idx[k],b=3*idx[k+1],c=3*idx[k+2];
+    const cx=p[c]-p[b],cy=p[c+1]-p[b+1],cz=p[c+2]-p[b+2];
+    const ax=p[a]-p[b],ay=p[a+1]-p[b+1],az=p[a+2]-p[b+2];
+    const x=cy*az-cz*ay,y=cz*ax-cx*az,z=cx*ay-cy*ax;
+    n[a]+=x;n[a+1]+=y;n[a+2]+=z;
+    n[b]+=x;n[b+1]+=y;n[b+2]+=z;
+    n[c]+=x;n[c+1]+=y;n[c+2]+=z;
+  }
+  let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
+  for(let i=0;i<p.length;i+=3){
+    const x=n[i],y=n[i+1],z=n[i+2];
+    const inv=1/(Math.sqrt(x*x+y*y+z*z)||1);
+    n[i]=x*inv;n[i+1]=y*inv;n[i+2]=z*inv;
+    x0=Math.min(x0,p[i]);y0=Math.min(y0,p[i+1]);z0=Math.min(z0,p[i+2]);
+    x1=Math.max(x1,p[i]);y1=Math.max(y1,p[i+1]);z1=Math.max(z1,p[i+2]);
+  }
+  const normals=new T.BufferAttribute(n,3);
+  normals.needsUpdate=true;
+  geometry.setAttribute('normal',normals);
+  const center=new T.Vector3();
+  if(p.length)center.set((x0+x1)*.5,(y0+y1)*.5,(z0+z1)*.5);
+  let maxSq=0;
+  for(let i=0;i<p.length;i+=3){
+    const x=center.x-p[i],y=center.y-p[i+1],z=center.z-p[i+2];
+    maxSq=Math.max(maxSq,x*x+y*y+z*z);
+  }
+  geometry.boundingSphere=new T.Sphere(center,Math.sqrt(maxSq));
+}
+
 export function exchangeBuilder(scene,building){
   const batches=new Map(),colors=new Map(),signs=[],skins=new Set();
   const street=streetSite(building[6]),fixtures=[];
@@ -627,7 +663,7 @@ export function exchangeBuilder(scene,building){
       const attr=(k,a,sz)=>geometry.setAttribute(k,new T.Float32BufferAttribute(a.subarray(0,b.count*sz),sz));
       attr('position',b.p,3);attr('color',b.c,3);attr('uv',b.uv,2);attr('finishType',b.type,1);
       if(b.rooms.length)geometry.setAttribute('roomData',new T.Float32BufferAttribute(b.rooms,2));
-      geometry.setIndex(b.index);geometry.computeVertexNormals();geometry.computeBoundingSphere();
+      geometry.setIndex(b.index);finishShape(geometry);
       if(b.key==='wall'||b.key==='window')measureEdges(geometry);
       if(!shared.has(b.key))shared.set(b.key,finish(b.key,labels,building[6],skins,fixtures));
       const mesh=new T.Mesh(geometry,shared.get(b.key));

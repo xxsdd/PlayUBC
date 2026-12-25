@@ -79,12 +79,16 @@ test('Studio assets preserve module shape and exact model, image and probe bytes
   };
   const source=`globalThis.__playData={
     "./inlet.bin":require("./inlet.bin"),
+    "./east-model.bin":require("./east-model.bin"),
+    "./mainmall-model.bin":require("./mainmall-model.bin"),
+    "./buchanan-model.bin":require("./buchanan-model.bin"),
+    "./library-model.bin":require("./library-model.bin"),
     "./scan-road.jpg":require("./scan-road.jpg"),
     "./daylight-cells.json":require("./daylight-cells.json")
   };`;
   for(const mobile of [false,true]){
     const {entry,models}=await gameBundle(source,mobile,write);
-    assert.equal(models.size,1);
+    assert.equal(models.size,5);
     const context={__ubcModels:{}};
     for(const path of models)context.__ubcModels[path]=new Uint8Array(gunzipSync(files.get(path)));
     runInContext(gunzipSync(files.get(entry)).toString(),createContext(context));
@@ -92,6 +96,10 @@ test('Studio assets preserve module shape and exact model, image and probe bytes
     assert.equal(model.__esModule,true);
     assert.ok(model.default instanceof Uint8Array);
     assert.ok(read('../inlet.bin').equals(model.default));
+    for(const id of ['east','mainmall','buchanan','library']){
+      const name=id+'-model.bin';
+      assert.ok(read('../'+name).equals(data['./'+name].default),name);
+    }
     assert.ok(read('../scan-road.jpg').equals(files.get(data['./scan-road.jpg'])));
     if(mobile){
       assert.equal(Object.keys(cells).length,0);
@@ -109,12 +117,12 @@ test('Studio assets preserve module shape and exact model, image and probe bytes
 async function boot({mobile=false,trial=false,legacy=false,outage=false}={}){
   const calls=[],progress=[],id='00000000-0000-0000-0000-000000000012';
   const bundle=name=>({
-    models:[name+'.mesh'],studio:name+'.studio',entry:name+'.entry',
+    models:[name+'.mesh'],studio:name+'.studio',entry:name+'.entry',ground:[],
     legacyCells:{'./daylight-cells.json':'legacy.cells'}
   });
   const dataset={};
   const context=createContext({
-    URLSearchParams,Response,DecompressionStream,AbortSignal,Uint8Array,CustomEvent,
+    URLSearchParams,Response,DecompressionStream,AbortSignal,Uint8Array,CustomEvent,setTimeout,
     location:{search:trial?'?v='+id:''},navigator:{userAgent:mobile?'iPhone':'Desktop'},
     matchMedia:()=>({matches:false}),
     document:{

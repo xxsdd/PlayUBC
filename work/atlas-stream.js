@@ -10,7 +10,7 @@ async function unpack(payload,layers=1){
   // Online catalogs can point to the very same deflate bytes on the CDN.
   let source;
   if(/^\/game\/[0-9a-f]{24}\.bin$/.test(payload)){
-    const response=await fetch(payload,{signal:AbortSignal.timeout?.(8000)});
+    const response=await fetch(payload,{priority:'high',signal:AbortSignal.timeout?.(8000)});
     if(!response.ok||!response.body)throw Error('Invalid sky probe response');
     source=response.body;
   }else{

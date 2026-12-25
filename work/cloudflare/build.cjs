@@ -18,7 +18,8 @@ function compressed(data,write=save){
   return write(zlib.gzipSync(data,{level:9}),'bin');
 }
 async function gameBundle(entry,light,write=save){
-  const models=new Set();
+  const {packModel}=await import('./model-planes.mjs');
+  const models=new Set(),ground=new Set();
   const result=await require('esbuild').build({
     ...(entry?{stdin:{contents:entry,resolveDir:path.join(__dirname,'..')}}:{entryPoints:[path.join(__dirname,'../game.js')]}),bundle:true,write:false,
     platform:'browser',format:'iife',minify:true,target:'es2021',legalComments:'inline',
@@ -38,11 +39,15 @@ async function gameBundle(entry,light,write=save){
         const ext=path.extname(file).slice(1);
         let data=fs.readFileSync(file);
         if(ext==='bin'){
-          const key=compressed(data,write);
+          const planes=file.endsWith('-model.bin')&&data.length%4===0;
+          const key=compressed(planes?packModel(data):data,write);
           models.add(key);
           // Preserve the ESM wrapper. A raw CommonJS Uint8Array makes Studio's
           // interop helper enumerate millions of individual byte offsets.
-          return {contents:'export default globalThis.__ubcModels['+JSON.stringify(key)+']'};
+          const view='globalThis.__ubcModels['+JSON.stringify(key)+']';
+          if(planes)return {resolveDir:__dirname,contents:
+            'import {unpackModel} from "./model-planes.mjs"; export default unpackModel('+view+')'};
+          return {contents:'export default '+view};
         }
         // Four-channel scan atlases are unpacked at their manifest dimensions.
         if(light&&data.length>200000&&!path.basename(file).startsWith('scan-')){
@@ -53,13 +58,15 @@ async function gameBundle(entry,light,write=save){
             '-frames:v','1','-f','image2pipe','-vcodec',ext==='jpg'?'mjpeg':'png','-'],
             {windowsHide:true,maxBuffer:16*1024*1024});
         }
-        return {contents:write(data,ext),loader:'text'};
+        const url=write(data,ext);
+        if(['ground.jpg','turf-mask.png','paving-mask.png'].includes(path.basename(file)))ground.add(url);
+        return {contents:url,loader:'text'};
       });
     }}]
   });
   const source=result.outputFiles[0].contents;
   console.log(light?'mobile':'desktop',entry?'Studio':'fallback','JS',source.length,'bytes,',models.size,'models');
-  return {entry:compressed(source,write),models};
+  return {entry:compressed(source,write),models,ground};
 }
 async function manifest(catalog,light){
   const base=await gameBundle(null,light),studio=await gameBundle(catalog(light),light);
@@ -68,7 +75,7 @@ async function manifest(catalog,light){
   if(!light)for(const file of ['ambient24-cells.json','daylight-cells.json']){
     legacyCells['./'+file]=compressed(fs.readFileSync(path.join(__dirname,'..',file)));
   }
-  return {entry:base.entry,studio:studio.entry,models,legacyCells};
+  return {entry:base.entry,studio:studio.entry,models,legacyCells,ground:[...base.ground].sort()};
 }
 function online(surfaces,desktop,mobile){
   for(const info of Object.values(surfaces)){
