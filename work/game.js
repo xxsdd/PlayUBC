@@ -1,3 +1,8 @@
+import {westGrove} from './west-grove.js';
+import {westSchedule} from './west-schedule.js';
+import {serviceEngine} from './west-service.js';
+import {transitMeshes} from './west-fleet.js';
+import {campusBoard} from './west-board.js';
 import {sceneDoors} from './scene-doors.js';
 import {installCommunity} from './community.js';
 import ui from './en-CA.cjs';
@@ -16,9 +21,9 @@ import {commonsPlaces,arrivals} from './commons-ground.js';
 import artsSite from './buchanan-site.json';
 import towerSite from './tower-site.json';
 import eastSite from './east-site.json';
-import {world,footHeight as ground,clamp,canWalk,safePoint,busAt,fleet,initPlayer,bounds,dist} from './simulation.js';
+import {world,ground as terrain,footHeight as ground,clamp,canWalk,safePoint,busAt,fleet,initPlayer,bounds,dist} from './simulation.js';
 import {studyView} from './street-views.js';
-import {makeWorld} from './landscape.js';
+import {makeWorld,lettering} from './landscape.js';
 import {trackCanopyView} from './campus-canopy.js';
 import {vehicleModel,stopsModel,pedestrians} from './transit.js';
 import {campusRoom} from './campus-room.js';
@@ -64,7 +69,7 @@ const camera=new T.PerspectiveCamera(67,1,.13,7500),atlas=new T.OrthographicCame
 stage(24,ui.building);
 const updateWoods=makeWorld(scene);
 stage(60,ui.transit);
-const models=fleet.map(vehicleModel);models.forEach(m=>scene.add(m.root));
+const models=studyView?fleet.map(vehicleModel):[];models.forEach(m=>scene.add(m.root));
 const stationSigns=stopsModel(scene),walkPeople=pedestrians(scene);
 const walker=student();walker.group.visible=false;scene.add(walker.group);
 const updateContact=playerContact(scene,walker);
@@ -97,7 +102,7 @@ if(studyView){
   player.p=[studyView.x,studyView.z];player.yaw=Math.PI-studyView.bearing*Math.PI/180;player.pitch=studyView.pitch*Math.PI/180;
 }
 let active=false,time=studyView?.transitTime??0,mapMode=false,clockOffset=0,network=false,elapsed=0,notice='',noticeUntil=0,sessionStarted=false;
-let currentBuses=fleet.map(v=>busAt(v,time)),lastFrame=performance.now(),bob=0,walkWeight=0;
+let currentBuses=[],lastFrame=performance.now(),bob=0,walkWeight=0;
 let chase=true,walkChase=false,atlasZoom=1,atlasFocus=null;
 const thirdPerson=()=>!player.ride&&(player.mode==='walk'?walkChase:chase);
 const sound=gameAudio(preferences);
@@ -616,8 +621,10 @@ function frame(now){
   updateFinishQuality();
   const dt=clamp(seconds,0,.075);lastFrame=now;
   if(network)time=Math.max(0,now/1000+clockOffset);else if(active)time+=dt;
-  currentBuses=fleet.map(v=>busAt(v,time));currentBuses.forEach((b,i)=>models[i].update(b));
+  if(studyView){currentBuses=fleet.map(v=>busAt(v,time));currentBuses.forEach((b,i)=>models[i].update(b));}
+  else currentBuses=westTime.tick(now);
   const distance=stepWalk(dt)||0,walking=distance>0;
+  if(overviewPosition&&(dist(overviewPosition,player.p)>.01||player.mode!=='walk'))overviewPosition=null;
   community.step(now/1000,!room.choosing&&!firstCampusFrame&&!loadingQuality&&!settingsOpen&&!chat.editing,mapMode,message);
   player.jumpHeight=jump.step(dt);
   sound.update(player,mapMode||settingsOpen||loadingQuality,distance,boosting(),motorThrottle,motorImpact,chase,dt);
@@ -626,7 +633,7 @@ function frame(now){
     camera.position.set(x,support(x,z)+1.13,z);
   }else if(player.mode!=='walk'){
     const x=player.p[0]-.38*Math.sin(player.yaw),z=player.p[1]-.38*Math.cos(player.yaw);camera.position.set(x,ground(...player.p)+1.59,z);
-  }else camera.position.set(player.p[0],ground(...player.p)+(studyView?.opticalHeight&&Math.hypot(player.p[0]-studyView.x,player.p[1]-studyView.z)<.02?studyView.opticalHeight:1.65)+(walking?Math.sin(bob)*.045:0),player.p[1]);
+  }else camera.position.set(player.p[0],ground(...player.p)+(overviewPosition?viewHeight:studyView?.opticalHeight&&Math.hypot(player.p[0]-studyView.x,player.p[1]-studyView.z)<.02?studyView.opticalHeight:1.65)+(walking?Math.sin(bob)*.045:0),player.p[1]);
   if(!mapMode){
   const viewYaw=viewHeading(),sin=Math.sin(viewYaw),cos=Math.cos(viewYaw);
   camera.lookAt(camera.position.x+sin*Math.cos(player.pitch),camera.position.y+Math.sin(player.pitch),camera.position.z+cos*Math.cos(player.pitch));
@@ -650,11 +657,12 @@ function frame(now){
   }else trackCanopyView(null);
   camera.position.y+=player.jumpHeight*(thirdPerson()?.5:1);
   for(const s of stationSigns){s.visible=!mapMode&&s.position.distanceToSquared(camera.position)<150*150;if(s.visible)s.rotation.y=Math.atan2(camera.position.x-s.position.x,camera.position.z-s.position.z);}
-  updateWoods(camera.position,mapMode,nightUniform.value,now/1000);walkPeople(time,camera.position);waiting(time,currentBuses,camera.position);bikes.draw(player,mapMode,thirdPerson(),dt,nightUniform.value,walker);
+  updateWoods(camera.position,mapMode,nightUniform.value,now/1000);if(!mapMode){westGrove.update(scene,camera.position);if(!studyView)westFleet(currentBuses,camera.position)}
+  walkPeople(time,camera.position);waiting(time,currentBuses,camera.position);bikes.draw(player,mapMode,thirdPerson(),dt,nightUniform.value,walker);
   drawMotor(player,mapMode,thirdPerson(),dt);
   updateContact(player,!mapMode&&thirdPerson()&&(player.mode!=='walk'||walker.group.visible));
   }
-  const localSky=mapMode?skyReadout:updateSun(studyDay||(nightRide?evening:new Date()),mapMode,camera.position,now/1000);
+  const localSky=mapMode?skyReadout:updateSun(studyDay||(nightRide?evening:westClock),mapMode,camera.position,now/1000);
   skyReadout=localSky;
   if(!firstCampusFrame&&!room.choosing)sound.music(nightUniform.value===1);
   if(!firstCampusFrame)room.poll(performance.now());
@@ -721,5 +729,67 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 if(display.stats.mobile)stage(92,ui.rendering);
+
+  const scenePoint=(x,z)=>[-612.739936+.883154566*x+.469082097*z,-208.055557-.469082097*x+.883154566*z];
+  let overviewPosition=null,viewHeight=0;
+  const nav=document.createElement('div');
+  nav.id='marine-trial';
+  const style=document.createElement('style');
+  style.textContent='#marine-trial{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;z-index:3;align-items:center;background:#0b2231ed;color:white;box-shadow:0 2px 10px #041b2233;border:1px solid #ffffff3b;border-radius:13px;padding:3px;gap:2px}#marine-trial button,#marine-trial select{background:none;color:inherit;min-height:34px;cursor:pointer;font:600 13px system-ui;border:none;padding:5px 10px;outline-offset:-1px}#marine-trial button{border-left:1px solid #ffffff38;color:#b9f4d8}#marine-trial option{color:#102733;background:white}body:has(canvas[aria-busy],.map-panel:not([hidden])) #marine-trial{display:none}@media(max-width:830px){#marine-trial{top:72px;left:8px;transform:none}#marine-trial button,#marine-trial select{font-size:12px;padding:3px 6px}}';
+  document.head.append(style);
+  const picker=document.createElement('select'),toggle=document.createElement('button');
+  picker.setAttribute('aria-label','Campus viewpoints');
+  ["Rose Garden · Overlook", "Arbour · Flag view", "West pergola", "Curved seating", "Garden stairs", "Plaza · Lookout", "Flag Pole · Main Mall", "Crescent Rd", "West stairs", "Rose Garden Parkade", "North landing", "East pergola", "Terrace", "Site overview", "Plaza threshold", "East · Forest steps", "West · Lawn exit", "Chan Centre walk", "North deck · East", "North deck · West", "East · Full axis", "East · Cedar bank", "West · Full axis", "East · Side walk", "Plaza · Glass lift", "Down to Chan Centre", "Landing · Flag view", "Chan · Twin stairs", "Parkade · Return", "Parkade · Flat facade", "Woodland pergola", "East stair fork", "Chan · Entrance", "East · Toward plaza", "Chan · Stair plan", "East · Toward Crescent", "Chan · East steps", "Chan · Forest edge", "Flag Pole · West", "Garden · Koerner wing", "University Centre", "University Centre · East", "West · Shelters", "Garden · Balcony", "University Centre · Entry", "Crescent · Rail", "Chan doors · Garden walk", "Forecourt · Garden walk", "Rose Garden · Forest gate", "Woodland trail", "Woodland · Garden view", "East · Site overview", "Parkade · Garden walk", "Garden · Forecourt", "UBC · Wesbrook Mall", "Shoppers · Campus corner", "University Blvd · Strangway", "University Blvd · Chatime", "Central · JJ Bean", "Central · Restaurants", "Focal · Shops", "Focal · Browns", "SBME · Chachi’s", "MacIsaac · Gateway", "Alumni · South plaza", "Alumni · Walk through", "Musqueam Post", "Bookstore · Short deck", "University Blvd · Reeds", "Water terraces · East Mall", "Wetland · Diagonal walk", "Bookstore · Corner Store", "Martha Piper Plaza", "Ponderosa · Harvest", "Ponderosa · Mercante", "Belkin Art Gallery", "Old Administration", "Chemistry · University Blvd", "Earth Sciences", "MacMillan", "ICICS · Main Mall", "Reconciliation Pole", "University Blvd · Overview", "Water terraces · Overview", "Lower Mall · Ponderosa", "Thunderbird · Main Mall", "Alumni · Loafe", "C-Shore · Chemistry", "Chemistry · Screens", "Chemistry Physics · East Mall", "Wetland · Cascades", "Trolley Loop · Hastings", "Wesbrook · Route 4", "Strangway · Shoppers", "Focal · University Blvd", "Trolley Loop · Plan", "C-Shore · Inside", "Gateway · Letters", "Central · JJ Bean", "Wetlands · Bookstore", "SBME · Fins", "Chemistry · Pavilion", "Cascades · Fountain", "Wesbrook · Arrival", "University Blvd · Canopies", "Musqueam · Water terraces", "Alumni Centre · South", "Wesbrook · Entrance", "MacIsaac Health · Atrium", "Chemistry · Main Mall", "Triple O’s · David Lam", "Hennings · Agricultural Rd", "Leonard S. Klinck · 6356", "Mathematics Annex", "Geography · Courtyard", "Neville Scarfe · Education", "Scarfe · University Blvd", "Agricultural Rd · West", "Chemistry · Stonework", "Alumni · From East Mall", "Triple O’s · Patio", "Wesbrook · Front steps", "Scarfe · Entry canopy", "Geography · South entry", "Chemistry · Link", "Chemistry · Agricultural Rd", "David Lam · Arcade", "Hennings · Portico", "LSK · Entrance", "Musqueam · Carving", "Chemistry · Oak doors", "Chemistry · North Wing", "Chemistry · View from Main Mall", "Scarfe · Entry court", "Scarfe · Library frontage", "Scarfe · Steel braces", "University Blvd · From the fountain", "Henry Angus · South wing", "Somerset & Binning", "Ponderosa East · Audain", "Audain · Entry", "West Mall · Maple House", "Arbutus & Maple", "Arbutus · Lower Mall", "Ponderosa · Oak & Cedar", "Oak · Garden", "Oak · Seating court", "Lower Mall · Looking uphill", "St. John’s · Lower Mall", "St. John’s · Approach", "West Mall · SWING", "SWING · Stair tower", "West Parkade · Lower Mall", "West Parkade · Blue canopy", "Kenny · West lawn", "Kenny · South walk", "Continuing Studies", "Spruce House · West Mall", "PCN · Oak and Cedar", "PCN · Alcove Lounge", "Ponderosa Office Annex", "Old Fire Hall · 2038 West Mall", "Klinck · Service court", "X̱wi7x̱wa Library", "Geography · South bay", "Geography · Entrance stair", "West Mall Annex", "University Transition Program", "C.K. Choi · Stone Garden", "C.K. Choi · Stone lions", "C.K. Choi · West Mall", "International House · Entry", "International House · Balcony", "Liu Institute · Courtyard", "Liu Institute · Round room", "C.K. Choi · Roof overview", "C.K. Choi · Guardian detail", "Ponderosa · Aerial view", "Lower Mall · Service yard"].forEach((s,i)=>picker.add(new Option((i+1)+'   '+s,i+1)));
+  picker.insertBefore(new Option('Campus walks',''),picker.firstChild);
+  picker.options[0].disabled=true;
+  picker.onchange=()=>{window.marineView(+picker.value);picker.blur()};
+  toggle.textContent='0 · Night';
+  toggle.onclick=()=>{window.marineView(0);toggle.blur()};
+  nav.append(picker,toggle);(function walkControls(nav,picker,toggle){
+  const css=document.createElement('style')
+  css.textContent='#marine-trial{max-width:calc(100vw - 24px);box-sizing:border-box}#marine-trial select{min-width:0;max-width:320px;text-overflow:ellipsis}#marine-trial button{white-space:nowrap;flex:none}#marine-trial .walkStep{font:500 23px/1 system-ui;width:34px;padding:0 0 3px;border:0;border-radius:9px}#marine-trial button:hover,#marine-trial button:focus-visible{background:#31515c}#marine-trial .walkStep:active{background:#51707a}@media(max-width:520px){#marine-trial{left:10px;right:10px}#marine-trial select{flex:1}}'
+  document.head.append(css)
+  const step=delta=>{
+    const last=picker.options.length-1
+    const next=1+(picker.selectedIndex-1+delta+last)%last
+    window.marineView(Number(picker.options[next].value))
+  }
+  for(const [delta,text,label] of [[-1,'‹','Previous view  ['],[1,'›','Next view  ]']]){
+    const b=document.createElement('button')
+    b.className='walkStep'
+    b.title=label
+    b.setAttribute('aria-label',label)
+    b.textContent=text
+    b.onclick=()=>{step(delta);b.blur()}
+    nav.insertBefore(b,delta<0?picker:toggle)
+  }
+  window.addEventListener('keydown',event=>{
+    if(room.choosing||chat.editing||settingsOpen||mapMode||event.repeat||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.target.closest?.('input,textarea,select,[contenteditable]'))return
+    if(event.key==='['||event.key===']')step(event.key==='['?-1:1)
+  })
+}
+)(nav,picker,toggle);document.querySelector('.world').append(nav);
+  const stops=[[0, 0, 0, 0, 0], [0, 5.1, 0, -15, -19], [0, -26.9, 0, -3, 6], [-22, -7.5, -10, -17, -6], [14, -3.1, -3, 1, 4], [21.905, -4, 21.905, 12, 12], [5.1, 18, 5, 5, -9], [-1, 65, -5.2, 44, 21], [-5, 29, -2, 10, -4], [-21.905, -48, -21.905, -29, 12], [12, -53, 0, -33, 6], [0, -34.6, 0, -17, 4], [21.905, -26, 21.905, 2, -4], [9, 7, -2, 9, -9], [0, 27, 0, -6, -51], [21.905, 10.8, 21.905, 15, -23], [21.905, -30, 21.905, -43, -23], [-21.905, -36.6, -31, -36.6, -12], [21.905, -1.05, 57.2, 16.1, 1], [0.2, -29.21, 8, -27.49, -19], [-0.2, -29.21, -8, -27.49, -19], [21.905, 14.6, 21.905, -40, -16], [21.905, -40, 21.905, -30, 12], [-21.905, 13.4, -21.905, -40, -12], [23.74, -0.55, 46, 21, 2], [25, 25.6, 34, 21, -3], [32.8, 27, 43, 27, -15], [39.86, 27, 31, 27, 9], [45.36, 13.04, 45.36, 27, -12], [47.5, 16.85, 31.5, 12.1, 1], [41.4, 20.1, 33, 19.21, 6], [21.94, -2.48, 21.94, -14, 0], [25, 0.22, 21.55, 9.4, 9], [41, 16, 57, 16, 9], [56.9, 27, 42, 27, -12], [45.3, 14.03, 45.3, 27, -55], [48.16, 27, 58, 27, 7], [42.65, 15.6, 54, 26, 6], [44.9, 17, 46, 4, 7], [-6.9, 38.4, -41, 30, 1], [-3, -13.9, -29, -3, 5], [-19.5, 34.26, -54, 26, 2], [-36.72, 25.9, -43, 15, 13], [-28.35, 41, -34, 24, 1], [-28.9, -14.3, -35, -6, 9], [-53, 37.1, -65, 29, 6], [48.8, 33.1, 47.5, 24, -16], [57.2, 16.1, 21.905, -1.05, -3], [46, 21.47, 21.905, -1.43, -3], [21.71, -14.51, 40, -14.51, -4], [29.7, -14.51, 43, -14.51, 1], [33.94, -14.51, 19, -14.51, 3], [37, 20, 37, -8, -55], [39.74, 10.53, 21.905, -1.05, 1], [24.02, -0.6, 57.2, 16.1, 2], [94, 191, 81, 187, 3], [79, 189, 61, 201, 7], [17, 179, 23, 194, 4], [-4, 172, 4, 186, 5], [25, 162, 9, 149, 3], [-26, 148, -35, 135, 6], [-70, 133, -98, 115, 5], [-128, 121, -115, 110, 5], [-22, 165, -30, 177, 6], [87, 174, 54, 150, 18], [-242, 104, -205, 101, 4], [-221, 104, -189, 111, 1], [-296, 95, -304, 90.5, 12], [-262, 94.6, -273, 90, -4], [-299, 95, -319, 91, 4], [-324, 95, -285, 90, -5], [-378, 97, -392, 86, -5], [-259, 155, -271, 154, 5], [-448, 111, -448, 90, 5], [-662, 75, -664, 69, 11], [-660, 101, -656, 114, 7], [-464, -353, -475, -351, 11], [-459, -224, -486, -230, 5], [-380, 77, -383, 55, 10], [-468, 296, -479, 283, 8], [-450, 502, -473, 512, 6], [-441, 587, -416, 598, 8], [-444, 711, -447, 692, 15], [-15, 222, -32, 126, -32], [-250, 120, -346, 90, -24], [-757, 90, -701, 91, 6], [-442, 778, -447, 703, 0], [-207, 98, -208, 87, 6], [-414, 105, -408, 90, 3], [-392, 78, -391, 55, 11], [-265, 87, -309, 54, 8], [-312, 95, -298, 90, -9], [-99, 143, -123, 142, 3], [-139, 131, -160, 131, 5], [89, 196, 70, 205, 20], [-139, 117, -108, 112, 14], [-194, 128, -156, 120, -35], [-407.25, 94, -407.25, 89, 0], [92, 192, 81, 186, 5], [28, 156, 18, 150, 13], [-264, 97, -312, 80, 3], [-22, 154, -48, 173, 15], [-406, 102, -406, 90, 3], [-379, 95, -430, 90, -3], [-110, 147, -147, 135, 2], [56, 190, 74, 204, 11], [-289, 96, -305, 90, 7], [-243, 112, -208, 96, 6], [-237, 116, -205, 147, 9], [61, 183, 57, 149, 20], [-437, -28, -410, -28, 13], [-472, -80, -483, -64, 11], [-318, -88, -324, -73, 12], [-546, -97, -562, -76, 10], [-463, -89, -492, -108, 8], [-563, -88, -596, -110, 5], [-442, 142, -474, 163, 7], [-472, 93, -510, 113, 10], [-548, -88, -599, -92, 2], [-429, -42, -410, -30, 15], [-261, 95, -217, 93, 7], [-478, -92, -498, -80, 5], [-216.1, 138.3, -211.4, 145.6, 14], [-477, 147, -488, 150, 9], [-595, -91, -594.9, -100, 13], [-426, 22, -402, 26, 7], [-415, -97, -395, -84, 16], [-484, -60, -484, -37, 4], [-324, -84, -323, -71, 12], [-556, -94, -556, -75, 13], [-299, 94.9, -304, 90.6, 18], [-421, -28.4, -411, -28.4, 13], [-424, -94, -406, -79, 18], [-444, -96, -407, -74, 11], [-466, 144, -488, 146, 9], [-448, 171, -472, 172, 5], [-478, 96, -516, 114, 13], [-467, 99, -565, 97, 5], [-484, 101, -519, 60, 13], [-558, 95, -583, 65, 7], [-605, 88, -600, 114, 15], [-628, 99, -614, 114, 14], [-630, 99, -659, 114, 18], [-680, 91, -693, 115, 22], [-757, 89, -732, 121, 22], [-659, 100, -687, 68, 15], [-743, 93, -731, 76, 10], [-700, 98, -690, 81, 8], [-756, 101, -652, 95, 9], [-748, 118, -770, 139, 8], [-757, 138, -764, 138, 9], [-625, 251, -644, 229, 14], [-630, 223, -642, 229, 29], [-756, 251, -740, 222, 11], [-747, 282, -735, 269, 13], [-635, 232, -614, 204, 10], [-631, 262, -608, 232, 9], [-629, 182, -642, 158, 9], [-636, 188, -619, 141, 25], [-637, 88, -654, 65, 13], [-631, 62, -642, 62, 5], [-632, -4, -643, -26, 9], [-631, -33, -616, -41, 8], [-632, -51, -616, -62, 16], [-634, -95, -652, -103, 3], [-632, -99, -617, -121, 10], [-631, -129, -615, -124, 8], [-631, -173, -645, -202, 7], [-634, -214, -620, -205, 11], [-637.48, -277.85, -648, -277.85, -2], [-634.52, -321.29, -646, -321.29, 7], [-625, -285, -650, -326, 12], [-658, -404, -674, -415, 9], [-671, -443, -685, -426, 9], [-686, -382, -706, -402, 10], [-718, -373, -729, -388, 9], [-600, -310, -648, -326, -16], [-638.3, -324.3, -641.19, -323.69, -12], [-632.5, 105, -665, 62, -32], [-748, 286, -735, 285, 6]];
+  const westClock=new Date();
+  const westEngine=serviceEngine(westSchedule);
+  const westFleet=transitMeshes(T,scene,terrain,westEngine,westSchedule,lettering);
+  const westTime=campusBoard(nav,toggle,westSchedule,westEngine,westClock,f=>{
+    const pt=f.p,at=(d,k)=>pt.map((q,j)=>q+f.forward[j]*d+f.right[j]*k);
+    const choices=[[11,6.4],[8,4.1],[10,-7],[9,-4],[6,3],[4,5],[0,5],[-9,5]];
+    const from=choices.map(t=>at(...t)).find(q=>canWalk(q))||safePoint(at(8,4));
+    if(!from||!travelTo(from,pt))return false;
+    viewHeight=1.72;overviewPosition=player.p.slice();player.mode='walk';walkChase=false;player.pitch=.035;picker.selectedIndex=0;return true;
+  });
+  window.marineView=i=>{
+    if(i===0)return westTime.switchDay();
+    if(!stops[i])return false;
+    const [x,z,u,v,pitch]=stops[i];
+    const f=i<55?scenePoint:(x,z)=>[x*.882947593+z*.469471563,-x*.469471563+z*.882947593];if(!travelTo(f(x,z),f(u,v)))return false;
+    viewHeight=i===176?29:i===178?48:i===96?32:i===83?52:i===84?34:i>=55?1.74:i===1?2.64:i===14?48:i===52?39:i===35?18:i===28?5.2:2.35;overviewPosition=[1,14,19,20,28,35,52,83,84].includes(i)||i>=55?player.p.slice():null;picker.value=String(i);player.mode='walk';walkChase=false;player.pitch=pitch*Math.PI/180;return true;
+  };
+  window.addEventListener('keydown',e=>{if(!room.choosing&&!chat.editing&&!settingsOpen&&!mapMode&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.target.closest?.('input,textarea,select')&&/^Digit[0-9]$/.test(e.code))window.marineView(+e.key)});
+  if(!studyView&&!nightRide&&!new URLSearchParams(location.search).has('door'))window.marineView(151);
+  else picker.selectedIndex=0;
+  style.textContent+='body:has(.console.joining,canvas[aria-busy],.map-panel:not([hidden])) #marine-trial{display:none} @media(max-width:1350px){#marine-trial{top:76px}}';
 requestAnimationFrame(frame);
 }
