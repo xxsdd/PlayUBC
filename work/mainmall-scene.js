@@ -77,6 +77,7 @@ function finishSite(mat,name,kind){
 }
 // Keep other surveyed wings and all their original buffer offsets.
 const replacedShells=new Set([
+  'Scarfe - 0','Scarfe - 1','Scarfe - 2','Scarfe - 3','Scarfe - 4','Scarfe - 5','Scarfe - east entry',
   'Henry Angus Building -115',
   'Chemistry Building - B, C, D, E -160',
   'Chemistry Building - B, C, D, E -35',
@@ -172,9 +173,6 @@ export function mainMallScene(scene){
   root.position.set(ox,0,oz);root.rotation.y=Math.atan2(s,c);root.name='Main Mall reconstructed exteriors';scene.add(root);
   const at=(u,v)=>ground(ox+c*u+s*v,oz-s*u+c*v);
   const lit=[];loadSiteModel(root,model,lit,null,true);
-  const scarfeBase=Math.max(...site.scarfe.map(p=>at(...p)))+.16;
-  plaque(root,[['Neville Scarfe Building',108,107],['Faculty of Education',194,64]],[-22.645,scarfeBase+5.55,73.5],11.8,1.32,{ink:'#603d35',font:'Arial'});
-  plaque(root,[['Neville Scarfe',70,75],['Building',136,62],['Faculty of Education   ·   2125 Main Mall',212,39]],[-20.265,at(-20.9,78.1)+1.14,78.1],3.94,1.37,{ink:'#f4eddb',aligned:'left'});
   const y=at(0,0),uniforms=basin(root,y);
   // Cast metal lettering follows the inside of the pool, with a separate engraved plaza name on the south rim.
   const inscription='THE UNIVERSITY OF BRITISH COLUMBIA';

@@ -1,6 +1,6 @@
 // Public art and stormwater terraces. Original geometry, no photographic textures.
 import * as T from 'three';
-import {uv,pavilion,outbound,buses,line,gateway,post,xy,inlet,yaw,beds,donorColumns,racks} from './boulevard-plan.js';
+import {uv,crossing,walkRise,pavilion,outbound,buses,line,gateway,post,xy,inlet,yaw,beds,donorColumns,racks} from './boulevard-plan.js';
 import {facade} from './boulevard-buildings.js';
 const silver='#a2a8a6',stone='#b2ada1',dark='#393d3e',wood='#95623d';
 export function streetFurniture(g){
@@ -43,126 +43,151 @@ export function streetFurniture(g){
   trolleyLoop(g)
   plazaBeds(g)
   agriculturalCourt(g)
-  // Low concrete check dams, submerged sill, seat walls and two planted shelves.
-  // Maintain crossings between groups of terraces.
+  frontGardens(g)
+  // A single channel, each sill discharges directly into the next reach.
   for(const [l,r,n] of beds){
-    const w=(r-l)/n;
+    const w=(r-l)/n
     for(let j=0;j<n;j++){
-      const x=l+j*w,m=x+w/2,z=inlet(m),y=poolY(g.ground,x,w);
-      const K=(u,H,v,a,b,c,col,mat='concrete')=>g.box(pt(m+u,z+v,y+H),[a,b,c],col,mat,yaw+.004);
-      K(0,-.54,0,w,1.04,6.96,'#465755');
-      K(-w*.5+.077,-.24,0,.155,.52,6.98,'#837e70','stone')
-      K(w*.5-.055,-.25,0,.11,.508,4.32,'#4f625a','concrete')
-      for(let k=0;k<8;k++){
-        const q=rand()>.5?1:-1
-        for(let i=0;i<12;i++){
-          const u=(rand()-.5)*(w-.24),v=q*(.87+rand()*1.26)
-          const a=rand()*6.283,H=.16+rand()*.56
-          const x=m+u,d=z+v
-          g.tri([pt(x-.041,d,y+.025),pt(x+.041,d,y+.025),pt(x+.18*Math.cos(a),d+.16*Math.sin(a),y+H)],i%2?'#708444':'#536c32','matte')
-        }
-      }
-      if(j===n-1)K(w*.5-.07,-.12,0,.14,.54,6.98,stone,'stone');
+      const x=l+j*w,m=x+w/2,z=inlet(m),y=poolY(g.ground,x,w)
+      const K=(u,H,v,a,b,c,col,mat='concrete')=>g.box(pt(m+u,z+v,y+H),[a,b,c],col,mat,yaw+.004)
+      K(0,-.56,0,w+.012,1.06,7.02,'#4a4635')
+      K(-w/2+.046,-.37,0,.092,.74,6.51,'#797667')
+      if(j===n-1)K(w/2-.08,-.16,0,.16,.58,6.89,stone)
       for(const s of [-1,1]){
-        K(0,-.44,s*3.34,w,1.1,.52,stone);
-        K(0,.123,s*3.34,w-.02,.077,.59,'#b9b4aa','stone');
-        K(0,.006,s*2.58,w-.24,.14,.96,'#50483c','matte');
-        if((j+s+l)%2===0)for(let q=-2;q<=2;q++)K(0,.205,s*3.34+q*.104,Math.min(2.15,w-.35),.085,.094,'#b2997d','wood')
-        for(let i=0;i<9;i++){
-          const v=s*(2.38+.33*rand()),u=(rand()-.5)*(w-.82)
-          leafMound(g,m+u,z+v,y+.077,.34+rand()*.35,.24+rand()*.35,rand)
+        const v=s*3.33,center=crossing(z+v)
+        const cap=(a,b)=>{
+          if(b-a<.04)return
+          const u=(a+b)/2-m
+          K(u,-.49,v,b-a+.012,1.12,.57,'#aea99e')
+          K(u,.095,v,b-a+.013,.058,.59,'#c7c1b3')
+          if(j%4===1&&b-a>2)for(let k=-6;k<=6;k++)
+            K(u+k*.091,.147,v,.085,.047,.573,'#a99a88','wood')
         }
-        for(let q=0;q<31;q++){
-          const u=m+(rand()-.5)*(w-.42),v=inlet(u)+s*(1.21+rand()*1.6);
-          const height=.51+rand()*.85;
-          for(let k=0;k<9;k++){
-            const a=rand()*6.28,H=height*(.4+rand()*.64),A=Math.cos(a),D=Math.sin(a);
-            const root=pt(u,v,y+.057),tip=pt(u+A*.34,v+D*.34,y+H*.83);
-            const tint=['#637531','#91a342','#99a95e','#beae5e','#536836'][q%5];
-            const mid=pt(u+A*.109,v+D*.109,y+H*.67),off=[.022*D,0,-.022*A];
-            const a1=mid.map((v,i)=>v+off[i]),a2=mid.map((v,i)=>v-off[i]);
-            g.tri([root,a1,a2],tint,'matte');g.tri([a2,a1,tip],tint,'matte');
-            if(k===0&&q%3===0){
-              const base=pt(u+.07*A,v+D*.07,y+H);
-              g.beam(root,base,.019,.019,'#737137','matte');
-              g.beam(base,pt(u+.08*A,v+D*.08,y+H+.16),.038,.038,'#73472a','wood');
+        cap(x,Math.min(x+w,center-1.62));cap(Math.max(x,center+1.62),x+w)
+        K(0,-.1,2.58*s,w+.019,.25,.97,'#575132','matte')
+        // Uneven clumps of rushes leave a clear central ribbon of water.
+        const gap=j%6===2||Math.abs(m-post[0])<5
+        for(let q=0;q<60;q++){
+          const u=x+.018+rand()*(w-.036),depth=gap?1.81:.93+.41*Math.sin(u*.68+s)
+          const v=inlet(u)+s*(depth+rand()*(3.03-depth))
+          if(Math.abs(u-crossing(v))<1.84)continue
+          const height=(.62+rand()*.96)*(.89+.29*Math.sin(u*.54+s))
+          for(let k=0;k<6;k++){
+            const a=rand()*6.28,H=height*(.37+rand()*.66),A=Math.cos(a),D=Math.sin(a)
+            const root=pt(u,v,y+.017),tip=pt(u+A*.27,v+D*.27,y+H)
+            const tint=['#657441','#859139','#899655','#b4a453','#566834','#667936'][q%6]
+            const mid=pt(u+A*.089,v+D*.089,y+H*.62),off=[.017*D,0,-.017*A]
+            const a1=mid.map((v,i)=>v+off[i]),a2=mid.map((v,i)=>v-off[i])
+            g.tri([root,a1,a2],tint,'matte');g.tri([a2,a1,tip],tint,'matte')
+            if(k===0&&q%9===0){
+              const base=pt(u+.07*A,v+D*.07,y+H)
+              g.beam(root,base,.016,.016,'#737137','matte')
+              g.beam(base,pt(u+.08*A,v+D*.08,y+H+.15),.032,.032,'#73512b','wood')
             }
           }
         }
       }
     }
   }
-  // Timber platform in the break between the two sections.
-  for(let i=0;i<40;i++){
-    const u=-357.86+i*.31;
-    for(let j=-4;j<4;j++){
-      const t=(x,d)=>pt(x,90+d,h(x,90+d)+.145);
-      g.quad([t(u,j),t(u+.298,j),t(u+.298,j+1),t(u,j+1)],i%3?'#9f714e':'#ab7951','wood');
+  // The concrete walk passes above the flow and flares into both promenades.
+  for(let i=0;i<28;i++){
+    const q=(j,s,t=0)=>{
+      const v=83+j*.5,u=crossing(v)+s*(1.63+Math.max(0,5-j,j-23)*.18)
+      return pt(u,v,h(u,v)+walkRise(u,v)+t)
     }
+    g.quad([q(i,-1),q(i+1,-1),q(i+1,1),q(i,1)],'#c7c2b3','concrete')
+    for(const s of [-1,1])g.quad([q(i,s),q(i+1,s),q(i+1,s,-.23),q(i,s,-.23)],stone,'concrete')
   }
-  const tip=h(-269,90)+.17
-  for(let j=0;j<4;j++){
-    const x=-274.96+j*2.41
-    const D=j===3?5.77:7
-    const {block:F}=facade(g,line([x,90],[x+1,90]),h(x,90)+.125)
-    F(1.2,-.213,0,2.417,.57,D,'#d4ccbc','concrete')
-    if(j===3)for(let i=0;i<22;i++)F(1.239,.091,-2.74+i*.26,2.31,.045,.23,'#ab8e74','wood')
+  // Glacial erratic at the upper wetland.
+  const rock=(i,top)=>{
+    const a=i*Math.PI/4,z=top?.61:1
+    return pt(-393.8+z*1.49*Math.cos(a),90.35+z*.96*Math.sin(a),top?95.86+.28*Math.sin(a*2):94.52)
   }
-  // East-facing cedar post. The broad silhouette, relief and two winding
-  // forms are an interpretation. The artist's original carving is not scanned.
-  const [X,Z]=post,Y=Math.max(h(X,Z)+.106,poolY(g.ground,-333.6,3.8)+.05);
-  g.box(pt(X,Z,Y-.37),[3.05,.91,2.38],'#635948','matte',yaw);
-  for(let i=0;i<30;i++){
-    const a=rand()*6.28;leafMound(g,X+1.17*Math.cos(a),Z+.88*Math.sin(a),Y+.08,.32+rand()*.26,.37+rand()*.51,rand)
+  for(let i=0;i<8;i++){
+    g.quad([rock(i,0),rock(i,1),rock(i+1,1),rock(i+1,0)],i%2?'#887962':'#907e61','stone')
+    g.tri([rock(i,1),rock(i+1,1),pt(-394.09,90.3,96.24)],'#a39275','stone')
   }
-  const p=(x,y,z)=>pt(X+x,Z+z,Y+y);
+  // Short board apron with exposed end grain at the bookstore.
+  const deckY=h(-269,90)+.29
+  const {block:F}=facade(g,line([-269,90],[-268,90]),deckY)
+  F(1.37,-.28,0,2.74,.46,7.38,'#75685c','wood')
+  for(let i=0;i<64;i++){
+    const d=(i-31.5)*.115,c=['#bba593','#b09b85','#bfab94','#ac9786'][Math.floor(rand()*4)]
+    F(1.38,-.028,d,2.76,.056,.107,c,'wood')
+    F(2.756,-.146,d,.046,.277,.108,c,'wood')
+  }
+  // Cedar figure on a narrow planting shelf, facing back toward East Mall.
+  const [X,Z]=post,[l,r,n]=beds[0],w=(r-l)/n
+  const Y=poolY(g.ground,l+Math.floor((X-l)/w)*w,w)+.092
+  g.box(pt(X,Z,Y-.31),[1.56,.67,2.13],'#5e563b','matte',yaw)
+  const p=(x,y,z)=>pt(X+x*.94-z*.341,Z+x*.341+z*.94,Y+y)
   function lathe(levels,col,sides=24){
     for(let i=1;i<levels.length;i++)for(let j=0;j<sides;j++){
-      const q=([y,r,x=0,z=0,d=r],k)=>p(x+r*Math.cos(2*Math.PI*k/sides),y,z+d*Math.sin(2*Math.PI*k/sides));
-      g.quad([q(levels[i-1],j),q(levels[i-1],j+1),q(levels[i],j+1),q(levels[i],j)],col[j%col.length],'wood');
+      const q=([y,r,x=0,z=0,d=r],k)=>p(x+r*Math.cos(2*Math.PI*k/sides),y,z+d*Math.sin(2*Math.PI*k/sides))
+      g.quad([q(levels[i-1],j),q(levels[i],j),q(levels[i],j+1),q(levels[i-1],j+1)],col[j%col.length],'wood')
     }
   }
-  const heart=['#be996e','#a58764','#caa87c','#b29270'],edge=['#6f4026','#78442a'];
-  lathe([[0,1.04],[.29,1.04],[.32,.92],[.32,.02]],[stone]);
-  lathe([[.32,.65],[.48,.68],[.57,.61],[3.4,.58],[4,.55],[4.75,.66],[5.09,.65],[5.32,.45],[5.51,.47],[5.68,.59],[6.35,.57],[6.48,.63]],heart);
-  lathe([[6.36,.62],[6.42,.68],[6.52,.66],[6.96,.53],[7.03,.34],[7.05,.01]],heart)
-  lathe([[.32,.69],[3.99,.676],[4.11,.53]],['#a58664','#b19571','#ab8b68'])
-  for(let j=0;j<6;j++)for(let k=0;k<12;k++){
-    const a=(k+(j%2)*.43)*Math.PI/6
-
-    lathe([[0,.044],[.09,.13],[.23,.123],[.34,.031]].map(([h,r])=>[3.08+j*.321+h,r,.655*Math.cos(a),.655*Math.sin(a)]),['#292829','#1e2223','#382e28'],7)
-  }
-  lathe([[.31,.72],[1.06,.71]],['#2d2727'])
-  lathe([[3.05,.68],[5.03,.676]],['#29272a'])
-  for(const side of [-1,1]){
-    const edge=side*.56
-    for(let i=0;i<2;i++){
-      const x=.09+i*.12
-      g.beam(p(x,1.17,edge),p(.44+x*.36,2.97,side*.42),.15,.094,i?'#42322b':'#201e20','wood')
+  const cedar=['#b3926d','#bba07a','#b09471','#bc9e74'],black='#242225'
+  lathe([[-.08,.39],[.91,.39],[.95,.365]],[black])
+  lathe([[.89,.373],[3.49,.338],[5.28,.323],[5.94,.301],[6.38,.368],[6.51,.28],[6.65,.25]],cedar)
+  // Keep the carved arms and hands with the main figure even when small trim is culled.
+  function stroke(a,b,t,c){
+    const unit=v=>v.map(x=>x/Math.hypot(...v))
+    const cross=(u,v)=>u.map((_,k)=>u[(k+1)%3]*v[(k+2)%3]-u[(k+2)%3]*v[(k+1)%3])
+    const e=unit(b.map((x,i)=>x-a[i])),u=unit(cross(e,Math.abs(e[1])>.92?[1,0,0]:[0,1,0])),v=cross(e,u)
+    function rim(center,i){
+      const alpha=i*Math.PI/4
+      return p(...center.map((x,k)=>x+.55*t*(Math.cos(alpha)*u[k]+Math.sin(alpha)*v[k])))
+    }
+    for(let i=0;i<8;i++){
+      g.quad([rim(a,i),rim(a,i+1),rim(b,i+1),rim(b,i)],c,'wood')
+      g.tri([rim(a,i+1),rim(a,i),p(...a)],c,'wood')
+      g.tri([rim(b,i),rim(b,i+1),p(...b)],c,'wood')
     }
   }
-  lathe([[5.65,.05,.57],[5.77,.165,.605],[6.12,.052,.546]],heart,12);
-  for(const side of [-1,1]){
-    const d=side;
-    lathe([[5.96,.025,.535,d*.249,.104],[6.037,.057,.535,d*.249,.16],[6.128,.025,.535,d*.249,.1]],edge,12);
-    for(const [a,b] of [[[0,5.09,.56],[.23,4.45,.61]],[[.23,4.45,.61],[.65,4.28,.23]]])
-      g.beam(p(a[0],a[1],a[2]*d),p(b[0],b[1],b[2]*d),.32,.32,'#a66439','wood');
-    g.beam(p(.594,.36,.51*d),p(.67,2.39,.02*d),.145,.137,'#ad744d','wood')
+  for(const s of [-1,1]){
+    const edge=(j,k)=>p(.07+j*.022,1.18+j*.224,s*(.37-j*.009+k*.027))
+    for(let j=0;j<12;j++){
+      const a=j<5?.11*j:.59,b=j<4?.11*(j+1):.59
+      g.quad([edge(j,0),p(.07+j*.022-a,1.18+j*.224,.331*s),p(.092+j*.022-b,1.404+j*.224,.331*s),edge(j+1,0)],black,'wood')
+    }
+    stroke([.02,1.18,s*.373],[.31,2.67,s*.3],.062,'#e0c8a6')
+    stroke([-.22,1.47,s*.328],[0,3.66,s*.361],.078,black)
   }
-  g.beam(p(.72,3.45,.23),p(.72,5.42,.23),.088,.088,'#553626','wood');
-  g.box(p(1.06,.69,1.28),[.11,.78,1.21],dark,'metal',yaw);
-  for(const [word,ht] of [['MUSQUEAM POST',.66],['Brent Sparrow Jr.',.43]])
-    g.sign(word,p(1.13,ht+.27,1.28),1.13,.188,yaw+Math.PI/2,'#efece2','#203448');
+  // Six turns of a single continuous helix with pale inlaid arcs.
+  const coil=(u,t)=>{const a=u*Math.PI*2,R=.34+.154*Math.cos(t);return p(R*Math.cos(a),3.59+u*.304+.16*Math.sin(t),R*Math.sin(a))}
+  for(let j=0;j<192;j++)for(let k=0;k<10;k++){
+    const q=(a,b)=>coil(a/32,b*Math.PI/5)
+    g.quad([q(j,k),q(j+1,k),q(j+1,k+1),q(j,k+1)],(j+(k===1?1:0))%5===0&&(k===1||k===0)?'#b39e7f':black,'wood')
+  }
+  stroke([.39,5.19,.09],[.46,6.42,0],.143,black)
+  for(const s of [-1,1]){
+    stroke([.014,6.38,.298*s],[.2,5.85,.396*s],.214,'#987452')
+    const f=s>0?6.21:5.98
+    stroke([.2,5.85,.396*s],[.425,f,.11*s],.183,'#b28c64')
+    for(let j=0;j<4;j++)stroke([.458,f+.053*j,.16*s],[.529,f+.053*j,-.064*s],.046,'#cfaa7f')
+  }
+  lathe([[6.54,.197,.087],[6.66,.294,.039],[6.89,.358],[7.27,.345],[7.39,.318]],cedar,16)
+  lathe([[6.84,.061,.36],[6.928,.088,.369],[7.098,.038,.326]],cedar,10)
+  for(const s of [-1,1]){
+    stroke([.338,7.11,.02*s],[.265,7.17,.224*s],.044,'#51352a')
+    lathe([[6.994,.009,.326,.124*s,.057],[7.037,.03,.329,.124*s,.076],[7.072,.009,.326,.124*s,.045]],[black],10)
+  }
+  stroke([.35,6.763,-.115],[.35,6.763,.115],.029,'#51352a')
+  lathe([[7.24,.389],[7.31,.411]],[black])
+  lathe([[7.31,.414],[7.83,.28],[7.89,.22],[7.9,.001]],cedar)
   for(const [x,z] of donorColumns)g.box(pt(x,z,h(x,z)+.205),[.52,.35,.52],silver,'steel',yaw);
 }
 function poolY(ground,x,w){
   const y=t=>ground(...xy(t,inlet(t)));
   const [a,b,n]=beds.find(([a,b])=>x>=a-.0001&&x<b-.0001)
-  const drop=Math.max(.116,(y(a)-y(b))/n)
   const step=Math.round((x-a)/w)
-  let start=y(a)
-  for(let j=1;j<=n;j++)start=Math.max(start,y(a+j*w)+j*drop)
-  return start+.16-step*drop;
+  let level=-Infinity
+  for(let j=n-1;j>=step;j--){
+    const u=a+j*w
+    level=Math.max(level+.039,y(u)+.18,y(u+w)+.18,ground(...xy(u,inlet(u)-2.25))+.113)
+  }
+  return level
 }
 
 function glyphs(){
@@ -229,14 +254,14 @@ export function installBoulevard(scene,ground){
         float margin=2.16-abs(p.y-2.16);
         float edge=smoothstep(.03,.91,margin+.26*a);
         float angle=clamp(abs(normalize(cameraPosition-wp).y)+.47*crest,0.,1.);
-        float shine=.11+.78*pow(1.-angle,3.);
+        float shine=.09+.52*pow(1.-angle,3.);
         float reflection=smoothstep(.0,.55,margin-.28+.48*b+.31*a);
-        vec3 sky=mix(vec3(.043,.081,.054),vec3(.43,.64,.88),reflection);
-        vec3 bed=vec3(.041,.103,.096)*(.63+edge*.53+a*.43+b*.32);
+        vec3 sky=mix(vec3(.043,.081,.054),vec3(.23,.285,.246),reflection);
+        vec3 bed=vec3(.055,.048,.025)*(.63+edge*.53+a*.43+b*.32);
         vec3 colour=mix(bed,sky,shine);
         colour+=vec3(.49,.61,.65)*smoothstep(.29,.49,crest);
         float churn=exp(-7.8*abs(p.x-.22+.12*a));
-        colour=mix(colour,vec3(.78,.84,.83),churn*(.44+b*.34+c*.6));
+        colour=mix(colour,vec3(.35,.39,.31),churn*(.44+b*.34+c*.6));
         gl_FragColor=vec4(colour*mix(1.,.083,darkness),1.);
         #include <colorspace_fragment>
       }`});
@@ -246,13 +271,13 @@ export function installBoulevard(scene,ground){
     const w=(b-a)/n;
     for(let j=0;j<n;j++){
       const x=a+j*w,y=poolY(ground,x,w),[u,v]=xy(x+w/2,inlet(x+w/2));
-      const surf=new T.PlaneGeometry(w,4.32,18,17);
+      const surf=new T.PlaneGeometry(w+.012,4.39,18,17);
       surf.rotateX(-Math.PI/2);surf.rotateY(yaw+.004);
       const m=new T.Mesh(surf,water);m.position.set(u,y+.026,v);
       scene.add(m);waves.push(m);
       if(j+1<n){
         const drop=Math.max(.035,y-poolY(ground,x+w,w));
-        const lip=new T.Mesh(new T.BoxGeometry(.076,drop+.042,3.82),foam);
+        const lip=new T.Mesh(new T.BoxGeometry(.076,drop+.042,4.37),foam);
         const [a,b]=xy(x+w+.018,inlet(x+w));lip.rotation.y=yaw;lip.position.set(a,y+.02-drop/2,b);scene.add(lip);
       }
     }
@@ -471,61 +496,9 @@ function trolleyLoop(g){
     for(const s of [-1,1]){
       const a=r.angle+s*Math.PI/2
       g.sign('T',P(t+5.08+s*.051,y+3.11,3.94),.52,.52,a,'#fff',blue)
-      g.sign(String(route),P(t+5.08+s*.051,y+2.68,3.94),.52,.32,a,night,'#fff')
+      g.sign('Bay '+({9:9,14:10,4:11}[route])+'  /  '+route,P(t+5.08+s*.051,y+2.68,3.94),1.08,.32,a,night,'#fff')
     }
-    const level=(ground(t+4)+ground(t-4))/2+.127
-    const {block:D,panel:Q,bar:L,sign:label,P:pt}=facade(g,r,level)
-    const z=1.55
-    const side=(x,h,d,w,H,b,col,mat='metal')=>D(t+x,h,z+d,w,H,b,col,mat)
-    const front=(h,d,w,H,col,mat='metal',x=6)=>side(x,h,d,.07,H,w,col,mat)
-    side(0,1.41,0,11.93,2.19,2.47,night)
-    side(0,2.86,0,11.77,.52,2.53,silver)
-    side(-.51,3.21,0,9.32,.28,2.07,'#adafad')
-    side(2.6,3.37,0,2.63,.16,1.8,'#e3e3db')
-    side(-1.15,3.452,0,1.72,.25,1.53,'#53585b')
-    for(const s of [-1,1]){
-      side(0,.784,s*1.243,11.92,.968,.051,'#9aabb6')
-      side(0,1.206,s*1.284,11.94,.088,.039,yellow)
-      side(4.19,.718,s*1.29,3.54,.856,.055,blue)
-      side(0,2.672,s*1.276,11.94,.242,.065,night)
-      for(let i=0;i<10;i++){
-        const x=5.32-i*1.176,door=s>0&&(i===0||i===5)
-        side(x,door?1.415:1.927,s*1.304,1.121,door?2.26:1.22,.049,night)
-        side(x,door?1.478:1.946,s*1.338,1.012,door?1.99:1.076,.022,'#394f5b','darkglass')
-        if(door)side(x,1.421,s*1.366,.065,2.15,.047,night)
-        else side(x,2.28,s*1.366,1.04,.039,.041,night)
-      }
-      for(const X of [-3.87,3.53]){
-        const h=ground(t+X,z+s*1.2)-level+.59
-        const rim=(i,r,d)=>pt(t+X+Math.cos(i*Math.PI/10)*r,h+Math.sin(i*Math.PI/10)*r,z+d*s)
-        for(let i=0;i<20;i++){
-          g.quad([rim(i,.508,1.399),rim(i+1,.508,1.399),rim(i+1,.508,1.05),rim(i,.508,1.05)],'#171a1b','matte')
-          for(const [u,v,c] of [[.508,.317,'#1e2021'],[.317,.245,silver],[.245,.14,'#485157'],[.14,.003,'#919998']])
-            g.quad([rim(i,u,1.4),rim(i+1,u,1.4),rim(i+1,v,1.4),rim(i,v,1.4)],c,'metal')
-        }
-      }
-      wire(pt(t-1,3.57,z+s*.343),contact(t-6.1,s),.091)
-      g.beam(pt(t-1,3.584,z+s*.343),contact(t-6.1,s),.092,.092,'#dca538','metal')
-      side(5.7,2.17,s*1.521,.25,.42,.122,night)
-      side(5.7,2.31,s*1.374,.077,.069,.39,night)
-      front(.826,s*.878,.354,.178,'#fff2c0','light',6.07)
-      front(.81,s*1.07,.14,.175,'#c4392a','light',-6.03)
-    }
-    front(1.92,0,2.52,2.17,'#172129')
-    front(1.898,0,2.364,1.458,'#314a53','glass',6.047)
-    front(1.925,0,.05,1.47,night,'metal',6.092)
-    front(.809,0,2.52,.537,blue)
-    front(1.046,0,2.53,.076,yellow,'metal',6.06)
-    front(.474,0,2.57,.201,night,'metal',6.09)
-    for(const s of [-1,1]){
-      L([t+6.11,1.21,z+s*1.04],[t+6.11,1.46,z+s*.15],.041,night)
-      L([t+6.16,.48,z+s*.42],[t+6.25,1.03,z+s*.65],.05,silver)
-    }
-    for(const h of [.56,.68,.99])front(h,0,1.44,.041,silver,'steel',6.23)
-    for(const x of [-6.054,6.108])
-      g.sign(x>0?route+'   '+name:String(route),pt(t+x,2.803,z),x>0?2.11:.63,.331,r.angle+Math.sign(x)*Math.PI/2,'#ffad43','#101412')
-    label(route+'    '+name,t+2.77,2.673,z+1.324,2.5,.227,'#151612','#ffa942')
-    label('TransLink',t-1.42,.82,z+1.283,1.94,.384,'#90a3af','#123358')
+
   }
 }
 
@@ -608,4 +581,44 @@ function agriculturalCourt(g){
     B(0,4.12,0,.48,.094,.48,dark)
     B(0,4.21,0,.29,.089,.29,dark)
   }
+}
+// Clipped evergreen beds under the windows, with space left at each entrance.
+function frontGardens(g){
+  let seed=6624
+  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+  function shrub(x,z,r,H,h=0){
+    const y=g.ground(...xy(x,z))+h
+    const color=['#698744','#84984b','#567034','#6c8138','#586e37'][Math.floor(rand()*5)]
+    const p=(i,j)=>{
+      const a=i*Math.PI/4+j*.29,t=[1,.93,.66,.28][j]*r*(1+.043*Math.sin(i*3.21))
+      const [u,v]=xy(x+t*Math.cos(a),z+t*.84*Math.sin(a))
+      return [u,y+[-.27,.42,.79,.987][j]*H+.057*Math.cos(i*3),v]
+    }
+    const [u,v]=xy(x,z)
+    for(let i=0;i<8;i++){
+      for(let j=0;j<3;j++)g.quad([p(i,j),p(i,j+1),p(i+1,j+1),p(i+1,j)],color,'boxwood')
+      g.tri([p(i,3),[u,y+H,v],p(i+1,3)],color,'boxwood')
+    }
+  }
+  for(const [start,end] of [[-55,-32],[-24,-1]]){
+    for(let v=start;v<end;v+=1.24){
+      shrub(-412.6-rand()*.68,v,1.06+rand()*.43,1.16+rand()*1.84)
+      shrub(-414.3-rand()*.51,v+.48,.69+rand()*.49,.51+rand()*.72)
+    }
+  }
+  for(const [a,b] of [[-362,-336],[-313,-284]])for(let u=a;u<b;u+=1.52){
+    shrub(u,-75.47-rand()*.39,1.22+rand()*.34,1.4+rand()*1.17)
+    shrub(u+.43,-77.08,.91+rand()*.18,.78+rand()*.46)
+  }
+  for(let u=-406;u<-375;u+=1.18)shrub(u,-87.05,.87+rand()*.43,.64+rand()*.72)
+  for(let x=-419;x<-405;x+=1.76)shrub(x,35.43,1.23+rand()*.42,.96+rand()*.43)
+  for(const x of [-549.23,-563.13])for(let i=-2;i<=2;i++)
+    shrub(x+i*.94,-77.63,.83,.56+rand()*.23,1.96)
+  for(let x=-579;x<-568;x+=1.09)shrub(x,-79.49,.9,.74+rand()*.39)
+  const u=-570.2,v=-84.9
+  const {block:B}=facade(g,line([u,v],[u+1,v]),g.ground(...xy(u,v)))
+  B(0,.43,0,.26,.92,.26,'#c63527')
+  B(0,.86,0,.38,.164,.38,'#ffd151')
+  B(0,1,0,.17,.16,.17,'#e9ae36')
+  B(0,.6,0,.51,.134,.16,'#ca4627')
 }
