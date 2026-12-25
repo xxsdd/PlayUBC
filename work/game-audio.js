@@ -1,17 +1,20 @@
 import {vehicleAudio} from './vehicle-audio.js';
 import {shoePlayer} from './footsteps.js';
 import {campusMusic} from './campus-music.js';
+import {campusAmbience} from './campus-ambience.js';
 
 async function loadAudio(name){
   const url=globalThis.__playUBCAudio?.[name];
   if(!url)throw Error('Missing audio manifest');
-  const response=await fetch(url,{signal:AbortSignal.timeout(60000)});
+  // The standalone build embeds the bytes. Shader compilation can keep the
+  // main thread busy past the network deadline even for a local data URL.
+  const response=await fetch(url,url.startsWith('data:')?undefined:{signal:AbortSignal.timeout(60000)});
   if(!response.ok)throw Error('Audio asset '+response.status);
   return response.arrayBuffer();
 }
 export function gameAudio(storage){
   const key='ubc.muted.v1';
-  let selectMusic;
+  let selectMusic,environment;
   let muted=false,ctx,master,noise,drive,onMap=false,stepAt=0,burstAt=0,motors,walk,lastMode='walk',startPending=false;
   try{muted=storage?.getItem(key)==='1'}catch{}
   function unlock(){
@@ -23,6 +26,7 @@ export function gameAudio(storage){
       master.gain.value=.52;
       master.connect(limiter).connect(ctx.destination);
       selectMusic=campusMusic(ctx,master,loadAudio);
+      if(globalThis.__playUBCAudio?.life)environment=campusAmbience(ctx,master,loadAudio);
       motors=vehicleAudio(ctx,master,loadAudio);
       motors.ready.then(bank=>{if(bank)walk=shoePlayer(ctx,master,bank)});
       noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
@@ -143,5 +147,8 @@ export function gameAudio(storage){
   function music(isNight){
     if(ctx?.state==='running'&&!muted&&!document.hidden&&!onMap)selectMusic(isNight);
   }
-  return {update,music,firework,toggle,get enabled(){return !muted}};
+  function ambience(player,buses,night,people,inside){
+    environment?.(player,buses,night,people,inside||muted||document.hidden||onMap||ctx.state!=='running');
+  }
+  return {update,music,ambience,firework,toggle,get enabled(){return !muted}};
 }

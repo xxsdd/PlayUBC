@@ -30,7 +30,7 @@ jobs:
           RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
           set -eu
-          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" --jq '.artifacts[] | select(.name=="studio-preview" and .size_in_bytes<1800000) | .id')
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" --jq '.artifacts[] | select(.name=="studio-preview" and .size_in_bytes<2000000) | .id')
           [[ "$id" =~ ^[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/preview.zip"
           python3 - <<'PY'
@@ -40,7 +40,7 @@ jobs:
           out.mkdir()
           with zipfile.ZipFile(tmp / 'preview.zip') as bundle:
               for name in ('src.gz','desktop.gz','mobile.gz'):
-                  if bundle.getinfo(name).file_size > 700000:
+                  if bundle.getinfo(name).file_size > 850000:
                       raise ValueError('Oversize artifact')
                   (out / name).write_bytes(bundle.read(name))
           PY

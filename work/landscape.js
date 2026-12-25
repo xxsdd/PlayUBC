@@ -14,6 +14,7 @@ import {exchangeSites,exchangeBuilding} from './exchange-site.js';
 import {world,ground,openCanopy} from './simulation.js';
 import terrainImage from './ground.jpg';
 import {campusTrees} from './campus-trees.js';
+import {plantView} from './plant-view.js';
 import {photoBuilding,addPhotoBuildings} from './thunderbird-buildings.js';
 import {turfMaterial,nearbyBlades} from './turf.js';
 import {family,bayColor,bayMaterial,detailedFrontages,floorCount,hasPitch} from './campus-buildings.js';
@@ -111,40 +112,42 @@ function architecture(scene){
   finish(scene,plinth,retainingWall());
   finish(scene,roofs,new T.MeshLambertMaterial({side:T.DoubleSide}));finish(scene,edge,new T.MeshLambertMaterial({side:T.DoubleSide}));
 }
-export function makeWorld(scene){
+export function makeWorld(scene,camera){
+  const plants=plantView(camera);
   const flag=installFlag(scene,ground);
   terrain(scene);architecture(scene);const mainMall=mainMallScene(scene),libraries=libraryScene(scene);addPhotoBuildings(scene);mallEntrance(scene);
-  const arts=buchananScene(scene),forest=campusTrees(scene),facades=detailedFrontages(scene),grass=nearbyBlades(scene);
-  const stations=world.buildings.filter(exchangeBuilding).map(b=>{
+  const arts=buchananScene(scene),forest=campusTrees(scene,plants),facades=detailedFrontages(scene),grass=nearbyBlades(scene,plants);
+  world.buildings.filter(exchangeBuilding).forEach(b=>{
     const g=exchangeBuilder(scene,b);
     exchangeSites[b[6]][0](g,b);
-    return g.install();
+    g.install();
   });
   const southern=exchangeBuilder(scene,['South Promenade',.05,'Pedestrian',
     [[[-463,179],[-454,180],[-455,183],[-463,183]]],'survey','UBC','South Promenade']);
-  southGround(southern);stations.push(southern.install());
+  southGround(southern);southern.install();
   const engineeringSite=exchangeBuilder(scene,['Engineering Cairn',2,'Monument',
     [[[-201,577],[-201,581],[-197,581],[-197,577]]],'survey','UBC','Engineering']);
-  engineering(engineeringSite);stations.push(engineeringSite.install());
+  engineering(engineeringSite);engineeringSite.install();
   const walk=shore(scene);
   function addDetail(id,[x,z],draw){
     const g=exchangeBuilder(scene,[id,1,'Monument',[[[x-2,z-2],[x+2,z-2],[x+2,z+2],[x-2,z+2]]],'survey','UBC',id]);
-    draw(g);stations.push(g.install());
+    draw(g);g.install();
   }
   const streetLight=installBoulevard(scene,ground);
-  addDetail('University Boulevard',xy(-320,90),streetFurniture);
+  addDetail('University Boulevard',xy(-320,90),g=>streetFurniture(g,addDetail));
   addDetail('Main Mall frontages',xy(-448,93),g=>mallFronts(g,world.buildings));
   for(const r of rows)if(!avenueSites[r.id])addDetail('Retail '+r.id,r.at(r.L/2),g=>shopRow(g,r));
   addDetail('Hawthorn Place',[-100,992],hawthorn);
   addDetail('Library masonry',[-462,31],libraryDetails);
   addDetail('Reconciliation Pole',polePlace.center,pole);
-  const beds=districtPlanting(scene),curbs=campusCurbs(scene);
+  const beds=districtPlanting(scene,plants),curbs=campusCurbs(scene);
   return (eye,map,night,seconds)=>{
     flag(eye,seconds);streetLight(eye,map,night,seconds);
-    walk(eye,map);exchangeNight(night);for(const display of stations)display(eye,map);
+    walk(eye,map);exchangeNight(night);
     if(!map)updateGlass(eye,night);
     arts(eye,map,night);libraries(eye,map,night,seconds);mainMall(eye,map,night,seconds);
     updateRoadTile(eye,map);curbs(eye,map);beds(eye,map);forest(eye,map,seconds);facades(eye,map);grass(eye,map,night);
+    if(!map)plants.update();
   };
 }
 

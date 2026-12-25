@@ -1,5 +1,5 @@
 import ui from './en-CA.cjs';
-import {outerSun} from './solar-depth.js';
+import {outerSun,installLightLoops} from './solar-depth.js';
 import {coastalDome} from './coastal-sky.js';
 import * as T from 'three';
 import {inlet} from './inlet.js';
@@ -61,6 +61,7 @@ export function sunlight(scene,sun,ambient,sky,renderer,models,streetFog){
   const cinematic=new URLSearchParams(globalThis.location?.search||'').get('quality')==='ultra';
   coastalDome(sky,uniforms,cinematic,starmat);
   bindGlassSky(uniforms);
+  installLightLoops(T.ShaderChunk);
   const extend=outerSun(scene,renderer,globalThis.__ubcMobile?'eco':cinematic?'ultra':'high');
   const shadowResolution=()=>Math.min(renderer.capabilities.maxTextureSize,globalThis.__ubcMobile?1024:
     lightingBudget.quality==='ultra'?4096:lightingBudget.quality==='high'?3072:2048);
@@ -106,14 +107,17 @@ export function sunlight(scene,sun,ambient,sky,renderer,models,streetFog){
       ambient.intensity=map?2.05:day?.96:.548;
       sun.color.set('#ffedce');
       sun.intensity=map?1.3:day?3.65:0;
-      sun.castShadow=!map&&day;
+      // Changing the number of shadow slots recompiles the entire campus.
+      // A zero-energy sun retains its slot but never renders depth at night.
+      sun.castShadow=!map;
       sun.shadow.radius=shadowSize>=4096?2.04:shadowSize>=3072?1.58:1.22;
       streetFog.color.copy(uniforms.horizon.value);
       streetFog.density=day?.00088:.00099;
     }
     updateInlet(map,elapsedSeconds);
     updateLamps(map,nightUniform.value,cam,elapsedSeconds);
-    if(sun.castShadow&&(elapsedSeconds-shadowTime>=1/(lightingBudget.economy?15:30)-.0001||Math.hypot(cam.x-shadowX,cam.z-shadowZ)>2)){
+    const sunActive=sun.castShadow&&sun.intensity>0;
+    if(sunActive&&(elapsedSeconds-shadowTime>=1/(lightingBudget.economy?15:30)-.0001||Math.hypot(cam.x-shadowX,cam.z-shadowZ)>2)){
       // Quantise in the light's basis: small camera movements leave leaf edges on the same texels.
       ray.set(solar.x,solar.y,solar.z);right.set(ray.z,0,-ray.x).normalize();up.crossVectors(ray,right);
       const texel=92/shadowSize;
@@ -123,12 +127,13 @@ export function sunlight(scene,sun,ambient,sky,renderer,models,streetFog){
       }
       sun.target.position.copy(anchor);sun.position.copy(anchor).addScaledVector(ray,245);
       sun.shadow.needsUpdate=true;shadowTime=elapsedSeconds;shadowX=cam.x;shadowZ=cam.z;
-    }else if(!sun.castShadow){
+    }else if(!sunActive){
+      sun.shadow.needsUpdate=false;
       sun.target.position.copy(cam);sun.position.set(cam.x+solar.x*245,cam.y+(map?.8:solar.y)*245,cam.z+solar.z*245);
       shadowTime=-Infinity;
     }
     const farShadows=lightingBudget.quality!=='eco'&&lightingBudget.quality!=='balanced';
-    extend?.(farShadows&&sun.castShadow,cam,ray,right,up,elapsedSeconds,lightingBudget.economy);
+    extend?.(farShadows&&sun.castShadow,cam,ray,right,up,elapsedSeconds,lightingBudget.economy,sunActive);
     sky.position.copy(cam);stars.position.set(cam.x,0,cam.z);
     return clock+' '+phase;
   };

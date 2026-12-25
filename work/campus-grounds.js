@@ -379,7 +379,7 @@ export function campusGroundShader(shader){
     }
     // Only fill with the estimated crown mask beyond the outer depth map.
     #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS == 2 && defined(SHADOWMAP_TYPE_PCF)
-      if(directionalLightShadows[1].shadowRadius<0.){
+      if(directionalLightShadows[1].shadowRadius<0.&&directionalLights[0].color.r>0.){
         vec2 farUV=vDirectionalShadowCoord[1].xy;
         vec2 inside=min(farUV,1.-farUV);
         farShade*=1.-smoothstep(.008,.16,min(inside.x,inside.y));

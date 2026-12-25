@@ -18,8 +18,11 @@ float ubcTent(sampler2D tex,vec3 q,vec2 res){
   vec4 wy=mix(vec4(1.,2.,1.,0.),vec4(0.,1.,2.,1.),f.y);
   ivec2 origin=ivec2(floor(st))-ivec2(1);
   float sum=0.;
-  for(int j=0;j<4;++j){
-    for(int k=0;k<4;++k){
+  // Keep the D3D compiler from inlining 16 packed-depth reads separately
+  // at each call site. Both shadow textures are at least 1024 square.
+  int taps=min(4,int(res.x));
+  for(int j=0;j<taps;++j){
+    for(int k=0;k<taps;++k){
       float z=unpackRGBAToDepth(texelFetch(tex,origin+ivec2(k,j),0));
       sum+=wx[k]*wy[j]*step(q.z,z);
     }
@@ -33,7 +36,7 @@ float ubcPenumbra(vec3 q,vec2 res,float softness){
   vec2 texel=1./res;
   float blocked=0.,travel=0.;
   vec2 axis=vec2(.94,.34);
-  for(int j=0;j<5;++j){
+  for(int j=0;j<min(5,int(res.x));++j){
     vec2 at=q.xy+texel*axis*(j==0?0.:1.76);
     float dz=q.z-unpackRGBAToDepth(textureLod(directionalShadowMap[0],at,0.));
     float ok=step(.0001,dz);
@@ -49,7 +52,7 @@ float ubcPenumbra(vec3 q,vec2 res,float softness){
   float z=q.z-.000038*(radius-1.);
   float a=0.;
   vec2 v=vec2(.985,.172);
-  for(int j=0;j<20;++j){
+  for(int j=0;j<min(20,int(res.x));++j){
     vec2 uv=q.xy+texel*v*radius*sqrt((float(j)+.5)*.05);
     a+=step(z,unpackRGBAToDepth(textureLod(directionalShadowMap[0],uv,0.)));
     v=mat2(-.73737,.67549,-.67549,-.73737)*v;
@@ -76,6 +79,101 @@ float ubcSun(){
 #endif
 `;
 
+// Keep the same directional and local slots all day. The driver otherwise
+// duplicates the full material shader for each lamp, then compiles a second
+// set at night. Three sorts the sole shadow caster first. It stays native,
+// and the remaining (unshadowed) lights share one compact world-space loop.
+// Scene lights are direct children, in metres, with inverse-square falloff.
+const rows=new Float32Array((1+3*17)*4),axis=new T.Vector3();
+// The stock PCF filter is a 3x3 grid plus the same eight neighbours at
+// half radius. Preserve all 17 taps, but keep one packed-depth read in
+// the compiled loop. This also serves the single-cascade mobile renderer.
+function compactPCF(chunks){
+  const src=chunks.shadowmap_pars_fragment;
+  const fn=src.indexOf('float getShadow(');
+  const start=src.indexOf('vec2 texelSize',fn);
+  const end=src.indexOf('#elif',start);
+  if(fn<0||start<0||end<0||src.slice(start,end).match(/texture2DCompare\(/g)?.length!==17)return;
+  chunks.shadowmap_pars_fragment=src.slice(0,start)+`
+    vec2 stepUV=shadowRadius/shadowMapSize;
+    shadow=0.;
+    for(int j=0;j<min(17,int(shadowMapSize.x));++j){
+      int cell=j<9?j:(j<13?j-9:j-8);
+      vec2 off=vec2(cell%3-1,cell/3-1)*(j<9?1.:.5);
+      vec2 at=shadowCoord.xy+stepUV*off;
+      shadow+=step(shadowCoord.z,unpackRGBAToDepth(textureLod(shadowMap,at,0.)));
+    }
+    shadow*=1./17.;
+  `+src.slice(end);
+}
+export function collectLocalLights(scene){
+  const lights=scene.children.filter(o=>o.isPointLight||o.isSpotLight);
+  if(!T.ShaderChunk.lights_fragment_begin.includes('campusLamps')||lights.length>18)return ()=>{};
+  return night=>{
+    let casters=0;
+    for(const lamp of lights)if(lamp.castShadow&&lamp.visible&&lamp.isSpotLight)casters++;
+    if(casters!==1){
+      for(const lamp of lights)lamp.layers.enable(0);
+      rows[0]=1;
+      return;
+    }
+    let j=4;
+    for(const lamp of lights){
+      // Keep only the shadow caster in Three's native light list. The
+      // other slots would otherwise be uploaded for every material.
+      if(lamp.castShadow){lamp.layers.enable(0);continue}
+      lamp.layers.disable(0);
+      if(!night||!lamp.visible||!lamp.intensity)continue;
+      const {position,color,intensity,angle,penumbra}=lamp;
+      position.toArray(rows,j);rows[j+3]=lamp.distance;
+      rows[j+4]=color.r*intensity;rows[j+5]=color.g*intensity;rows[j+6]=color.b*intensity;
+      rows[j+7]=lamp.isSpotLight?Math.cos(angle):-2;
+      if(lamp.isSpotLight){
+        axis.subVectors(position,lamp.target.position).normalize().toArray(rows,j+8);
+        rows[j+11]=Math.cos(angle*(1-penumbra));
+      }
+      j+=12;
+    }
+    rows[0]=j/4;
+  };
+}
+export function installLightLoops(chunks){
+  const src=chunks.lights_fragment_begin;
+  if(src.includes('campusLamp'))return;
+  const direct=src.split('\n').find(s=>s.includes('RE_Direct( directLight,'));
+  const end=src.indexOf('#if ( NUM_DIR_LIGHTS > 0 )');
+  if(!direct||end<0)return;
+  compactPCF(chunks);
+  for(const lib of Object.values(T.ShaderLib)){
+    if(lib.uniforms.spotLights)lib.uniforms.campusLamps={value:rows};
+  }
+  chunks.lights_pars_begin='uniform vec4 campusLamps[52];\n'+chunks.lights_pars_begin;
+  const local=`
+    #if NUM_SPOT_LIGHTS == 1 && NUM_SPOT_LIGHT_SHADOWS == 1 && defined(RE_Direct)
+      for(int i=1;i<int(campusLamps[0].x);i+=3){
+        vec4 p=campusLamps[i];
+        vec3 toLight=(viewMatrix*vec4(p.xyz,1.)).xyz-geometryPosition;
+        float d2=dot(toLight,toLight);
+        if(d2>=p.w*p.w)continue;
+        vec4 rgb=campusLamps[i+1];
+        directLight.direction=toLight*inversesqrt(max(.000001,d2));
+        float cone=1.;
+        if(rgb.a> -1.){
+          vec4 axis=campusLamps[i+2];
+          cone=getSpotAttenuation(rgb.a,axis.w,dot(mat3(viewMatrix)*axis.xyz,directLight.direction));
+          if(cone<=0.)continue;
+        }
+        directLight.color=rgb.xyz*cone*getDistanceAttenuation(sqrt(d2),p.w,2.);
+        directLight.visible=true;
+        ${direct}
+      }
+    #endif
+  `;
+  const sun=src.slice(end).replace('getDirectionalLightInfo( directionalLight, directLight );',
+    'if(directionalLight.color!=vec3(0.)){\n$&').replace(direct,direct+'\n}');
+  chunks.lights_fragment_begin=src.slice(0,end)+local+sun;
+}
+
 // Local to this bundled Three instance. Only the marked, zero-energy second
 // cascade opts into the filter. Keep Three's original path for every other
 // light set, every spot lamp and the map. Fail closed on chunk changes.
@@ -85,16 +183,21 @@ export function installSunFilter(chunks){
   if(!line)return false;
   chunks.shadowmap_pars_fragment+=filter;
   chunks.lights_fragment_begin=chunks.lights_fragment_begin.replace(line,`
-    #if NUM_DIR_LIGHT_SHADOWS == 2 && defined(SHADOWMAP_TYPE_PCF)
+    #if NUM_DIR_LIGHT_SHADOWS == 2 && NUM_SPOT_LIGHT_SHADOWS == 1 && defined(SHADOWMAP_TYPE_PCF)
+      #if UNROLLED_LOOP_INDEX == 0
+        if(receiveShadow)directLight.color*=ubcSun();
+      #endif
+    #elif NUM_DIR_LIGHT_SHADOWS == 2 && defined(SHADOWMAP_TYPE_PCF)
       if(directionalLightShadows[1].shadowRadius<0.){
         #if UNROLLED_LOOP_INDEX == 0
           if(directLight.visible && receiveShadow)directLight.color*=ubcSun();
         #endif
-      }else
-    #endif
-      {
+      }else{
         ${line}
-      }`);
+      }
+    #else
+      ${line}
+    #endif`);
   return true;
 }
 
@@ -114,9 +217,9 @@ export function outerSun(scene,renderer,quality){
   scene.add(light,light.target);
   const anchor=new T.Vector3(),lastDir=new T.Vector3(),lastEye=new T.Vector3();
   let last=-Infinity;
-  return (active,eye,ray,right,up,now,low)=>{
+  return (active,eye,ray,right,up,now,low,day=true)=>{
     light.castShadow=light.visible=active;
-    if(!active){last=-Infinity;return;}
+    if(!active||!day){last=-Infinity;shadow.needsUpdate=false;return;}
     const cadence=low?1.25:ultra?.32:.60;
     if(now>=last&&now-last<cadence&&lastEye.distanceToSquared(eye)<36&&lastDir.distanceToSquared(ray)<1e-7)return;
     last=now;lastDir.copy(ray);lastEye.copy(eye);

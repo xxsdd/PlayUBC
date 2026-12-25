@@ -86,6 +86,17 @@ export function premiumMaterial(id){
           float glint=pow(max(0.,dot(normalize(delta),rv)),44.);
           reflected+=spotLights[k].color*strength*(glint*.57+.008);
         }
+        #if NUM_SPOT_LIGHTS == 1 && NUM_SPOT_LIGHT_SHADOWS == 1
+        for(int k=1;k<int(campusLamps[0].x);k+=3){
+          vec4 rgb=campusLamps[k+1];
+          if(rgb.a< -1.)continue;
+          vec3 delta=(viewMatrix*vec4(campusLamps[k].xyz,1.)).xyz+vViewPosition;
+          float over=dot(delta,mat3(viewMatrix)*campusLamps[k+2].xyz);
+          float strength=smoothstep(1.5,3.2,over)/(8.+dot(delta,delta));
+          float glint=pow(max(0.,dot(normalize(delta),rv)),44.);
+          reflected+=rgb.rgb*strength*(glint*.57+.008);
+        }
+        #endif
       }
       #endif
       outgoingLight=outgoingLight*${glass?'.37':'.94'}+diffuseColor.rgb*${glass?'.025':'.164'}*mix(1.,.55,pane_dark)

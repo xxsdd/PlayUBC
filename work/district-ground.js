@@ -30,6 +30,21 @@ export const districtGround=`
       step(-120.,turfXZ.y)*step(turfXZ.y,80.);
     driveMask=max(mapRoad,motor*max(exchangeLoop,unmarked));
     walkMask=max(mapWalk,walkway*unmarked)*(1.-driveMask);
+    // Compare two scales of the surveyed edge. Let irregular tufts and soil
+    // soften the last few centimetres of a walk without bleeding over roads.
+    vec3 around=wider.rgb*wider.a;
+    float bedEdge=max(0.,wider.a-around.r-around.g-around.b);
+    float greenEdge=clamp(bedEdge+around.g,0.,1.);
+    float verge=nearDetail*clamp(4.*greenEdge*around.r,0.,1.)*(1.-driveMask);
+    float fringe=clamp(.48+2.4*(tufts.g-.36)+.26*(grain-.85)+.55*localGrain,0.,1.);
+    // Disturb only the narrow overlap of two surveyed materials. The low
+    // frequency wash of soil underneath shouldn't blur a paving joint.
+    float irregularWalk=clamp(mix(around.r,walkMask,.60)+.57*(.5-fringe),0.,1.);
+    walkMask=mix(walkMask,irregularWalk,verge);
+    float fringeSoil=nearDetail*min(1.,4.*around.g*bedEdge)*(1.-driveMask);
+    float brokenEdge=clamp(mix(bedEdge,mapBed,.52)+.68*(.5-fringe),0.,1.);
+    mapBed=mix(mapBed,brokenEdge,fringeSoil);
+    mapLawn=mix(mapLawn,1.-brokenEdge,fringeSoil);
     float porous=trail*fallback*(1.-driveMask)*(1.-mapWalk);
     float leafField=clamp(.60*leafContrast+.40*grain,.58,1.42);
     float variation=.96+.035*mowing+clamp(1.42*(noiseLarge-.114),-.14,.14);
@@ -38,10 +53,14 @@ export const districtGround=`
     if(habitat==1.)fresh*=vec3(.73,.89,.83)*(.90+.13*mowStripe);
     fresh*=variation*mix(vec3(1.),leafField*leafColour,closeRange*.92);
     fresh*=1.-.14*canopyCover-.11*mapLawn*(1.-wider.g);
-    vec3 barkBed=mix(vec3(.083,.051,.027),vec3(.063,.099,.029),moss);
-    barkBed*=clamp(.91+2.1*(tufts.g-.36)+.85*(grain-.93),.56,1.51);
+    vec3 barkBed=mix(vec3(.086,.055,.033),vec3(.066,.094,.039),moss);
+    float barkBits=smoothstep(.47,.71,tufts.g+.14*(grain-.84)+.11*localGrain);
+    barkBed*=clamp(.98+1.87*(tufts.g-.36)+.63*(grain-.93),.59,1.38);
+    barkBed+=vec3(.107,.063,.021)*barkBits*closeRange;
     vec3 substrate=mix(diffuseColor.rgb,fresh,mapLawn);
     substrate=mix(substrate,barkBed,mapBed);
+    substrate=mix(substrate,barkBed*(.85+.23*fringe),verge*(.71-.47*fringe));
+    substrate*=1.-.19*fringeSoil*(1.-fringe);
     float wear=clamp((stone-.46)*1.3+(stain-.506)*1.02,-.25,.25);
     float grit=clamp((fineStone-.506)*1.63+(aggregate-.506)*.90,-.26,.26);
     vec2 dir=vec2(dot(sunXZ,vec2(axis.x,-axis.y)),dot(sunXZ,axis.yx));
@@ -66,6 +85,7 @@ export const districtGround=`
     }
     float margin=max(0.,mapRoad-wider.b);
     block*=1.-.15*max(mapWalk-wider.r,0.);
+    block*=1.-verge*(.18+.34*fringe);
     // The mineral tones, tyre tracks, paint and repairs share the road
     // geometry, even on the wider sections and tapering corners.
     vec3 bitumen=mix(vec3(.086,.095,.102),vec3(.124,.125,.120),

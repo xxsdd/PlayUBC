@@ -175,9 +175,8 @@ export function addExchangeRoute(scene){
   return (map,eye,night,player)=>{
     const close=atRoute(eye.x,eye.z,260);
     group.visible=!map&&close;surface.visible=map||close;
-    // Keep the desktop shader light count stable across district boundaries.
-    // Distant lights contribute zero intensity in the early return below.
-    for(const light of sceneLights)light.visible=!map&&night>.012&&(group.visible||!globalThis.__ubcMobile);
+    // Empty slots cost no shading and keep the program stable across districts.
+    for(const light of sceneLights)light.visible=!map;
     if(!group.visible){for(const l of lights)l.intensity=0;cycleLight.intensity=0;lastEye=null;return;}
     if(!lastEye||Math.hypot(eye.x-lastEye.x,eye.z-lastEye.z)>2.8){
       lastEye=eye.clone();

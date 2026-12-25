@@ -166,6 +166,7 @@ export function loadSiteModel(root,model,lit,chooseMaterial,scanSite=false){
       mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-1;
     }
     const mesh=new T.Mesh(geo,mat);mesh.name=name+' / '+kind;mesh.castShadow=kind!=='paving'&&!plazaPaver;mesh.userData.noAutoCast=plazaPaver;mesh.receiveShadow=true;root.add(mesh);
+    mesh.userData.surveyShell=true;
   }
 }
 export function mainMallScene(scene){

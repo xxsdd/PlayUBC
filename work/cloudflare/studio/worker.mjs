@@ -1,3 +1,4 @@
+import {previewBytes,partBytes} from './limits.mjs';
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; sandbox"};
 const json=(data,status=200)=>Response.json(data,{status,headers});
 const error=(status,message)=>json({error:message},status);
@@ -24,7 +25,7 @@ export default {
       if(request.method==='POST'){
         if(request.headers.get('Origin')!==url.origin)return error(403,'Wrong origin.');
         const size=Number(request.headers.get('content-length'));
-        if(!size||size>(url.pathname==='/api/preview'?1700000:1024)||request.headers.has('Content-Encoding'))return error(413,'Check upload size.');
+        if(!Number.isSafeInteger(size)||size<1||size>(url.pathname==='/api/preview'?previewBytes:1024)||request.headers.has('Content-Encoding'))return error(413,'Check upload size.');
       }
       if(!(await env.WRITE_LIMIT.limit({key:request.headers.get('CF-Connecting-IP')||'local'})).success)return error(429,'Please wait one minute.');
     }
@@ -65,7 +66,8 @@ export class Releases{
           const fd=await request.formData();
           form={version:Number(fd.get('version'))};
           payload=await Promise.all(['src','desktop','mobile'].map(k=>fd.get(k).arrayBuffer()));
-          if(payload.some(b=>b.byteLength<32||b.byteLength>700000||new DataView(b).getUint16(0)!==0x1f8b))return error(413,'Bundle too large or invalid.');
+          if(payload.some(b=>b.byteLength<32||b.byteLength>partBytes||new DataView(b).getUint16(0)!==0x1f8b)||
+             payload.reduce((n,b)=>n+b.byteLength,0)>previewBytes)return error(413,'Bundle too large or invalid.');
         }else form=await request.json();
         if(!form||typeof form!=='object')throw Error();
       }catch{return error(400,'Malformed submission.')}

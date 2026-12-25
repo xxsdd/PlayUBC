@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {world,ground,bounds,busAt,fleet,clamp} from './simulation.js';
 import {box,lettering,canvasTexture,material} from './landscape.js';
-import {figure} from './transit.js';
+import {visitor} from './campus-visitors.js';
 
 export function details(scene){
   const sky=new T.Mesh(new T.SphereGeometry(6800,36,20),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
@@ -23,14 +23,17 @@ export function details(scene){
   return sky;
 }
 export function waitingPassengers(scene){
-  const group=new T.Group();const riders=Array.from({length:5},(_,i)=>figure([0xad724e,0x52697d,0xb3945b,0x734e53,0x607f68][i]));
+  const group=new T.Group(),riders=[];
   // Offsets are measured along and across the waiting area, away from the bus lane.
   const line=[[2.36,2.92,1.04,.21],[3.37,3.21,.96,-.13],[4.62,3.04,1.09,.44],
               [5.73,3.59,.93,-.35],[6.56,2.91,1.01,.12]];
-  riders.forEach((r,i)=>{r.group.scale.setScalar(line[i][2]);group.add(r.group)});scene.add(group);
+  scene.add(group);
   const stand=busAt(fleet[0],0),forward=stand.forward,right=stand.right;
-  return function update(time,buses,eye){
-    group.visible=Math.hypot(eye.x-stand.door[0],eye.z-stand.door[1])<150;if(!group.visible)return;
+  return function update(time,buses,eye,study){
+    group.visible=!!study&&Math.hypot(eye.x-stand.door[0],eye.z-stand.door[1])<95;if(!group.visible)return;
+    if(!riders.length)line.forEach((row,i)=>{
+      const r=visitor(i+2);r.group.scale.setScalar(row[2]);group.add(r.group);riders.push(r);
+    });
     const service=buses.find(b=>b.stop?.id===stand.stop.id);
     riders.forEach((f,i)=>{
       const [along,across,,turn]=line[i];
@@ -43,7 +46,7 @@ export function waitingPassengers(scene){
       const faceDoor=Math.atan2((service?.door[0]??0)-queue[0],(service?.door[1]??0)-queue[1])-heading;
       f.group.position.set(x,ground(x,z),z);
       f.group.rotation.y=heading+waiting*(turn+.047*sway)+(1-waiting)*Math.atan2(Math.sin(faceDoor),Math.cos(faceDoor));
-      f.step(walk>0?time*4+i:.15*sway);
+      f.step(time,walk>0?1:0,0,.12*sway);
     });
   };
 }

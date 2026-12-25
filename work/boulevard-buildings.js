@@ -937,14 +937,22 @@ function mass(g,l,r,a,b,y,t,c,m='concrete'){
 function edgesOf(l,r,a,b){
   return [line([r,a],[l,a]),line([l,b],[r,b]),line([r,b],[r,a]),line([l,a],[l,b])]
 }
-function shrub(g,u,v,R,H,k=1,y=level(g,u,v)){
-  const {P}=site(g),col=['#536b32','#728043','#466033','#70884c','#62793a','#485b28','#59743c']
-  const ring=(i,r,h)=>P(u+Math.cos(i*1.0472+k)*r*R,y+H*h,v+Math.sin(i*1.0472+k)*r*R*.87)
-  for(let i=0;i<6;i++){
-    const c=col[(i+k)%7],a=ring(i,1,.46),b=ring(i+1,1,.46),d=ring(i,.66,.81),e=ring(i+1,.66,.81)
-    g.quad([ring(i,.62,-.04),a,b,ring(i+1,.62,-.04)],c,'boxwood')
-    g.quad([a,d,e,b],c,'boxwood')
-    g.tri([d,P(u,y+H,v),e],col[(i+k+1)%7],'boxwood')
+export function shrub(g,u,v,R,H,k=1,y=level(g,u,v)){
+  const [x,z]=xy(u,v),seed=u*.34+v*.71+k,n=8
+  H*=.94+.10*Math.sin(seed*2.5)
+  westGrove.hedge(x,y,z,R,H,k)
+  // Recess the solid core beneath the fine foliage. It prevents see-through
+  // holes up close and remains as a cheap silhouette beyond the leaf range.
+  const ring=(r,h)=>Array.from({length:n},(_,i)=>{
+    const a=i*2*Math.PI/n+seed,l=r*R*(1+.068*Math.sin(3*a+seed))
+    return [x+Math.cos(a)*l,y+H*(h+.052*Math.cos(3*a+seed)),z+Math.sin(a)*l]
+  })
+  const base=ring(.67,-.12),mid=ring(.88,.37),top=ring(.62,.76),peak=[x,y+.9*H,z]
+  for(let i=0;i<n;i++){
+    const j=(i+1)%n
+    g.quad([base[i],mid[i],mid[j],base[j]],'#364725','boxwood')
+    g.quad([mid[i],top[i],top[j],mid[j]],'#485f2e','boxwood')
+    g.tri([top[i],peak,top[j]],'#5b7538','boxwood')
   }
 }
 function orchard(g,u,v,k){const [x,z]=xy(u,v);westGrove.plant(x,level(g,u,v),z,k)}
@@ -960,14 +968,33 @@ function entryGlass(g,r,x,y,label,w,depth=2.36){
   Q(x-1.85,x+1.85,-.31,3.15,.075,ink)
   for(let i=0;i<4;i++){
     const a=x-1.8+i*.9
-    Q(a+.044,a+.863,0,2.72,.103,i===1||i===2?'#314f55':'#4f7174','darkglass')
+    Q(a+.044,a+.863,0,2.72,.103,i===1||i===2?'#314f55':'#4f7174','warmglass')
     B(a,1.42,.124,.058,2.9,.092,steel)
     B(a+.45,.86,.14,.89,.043,.058,steel)
   }
-  for(const s of [-1,1])B(x+s*.13,1.24,.213,.042,.66,.074,pale)
+  B(x+1.8,1.42,.124,.058,2.9,.092,steel)
+  B(x,2.76,.14,3.66,.08,.11,steel)
+  B(x,2.93,.218,3.84,.25,.39,'#303739')
+  B(x,.018,.24,3.83,.054,.41,steel,'steel')
+  for(const s of [-1,1]){
+    B(x+s*.13,1.24,.213,.042,.66,.074,pale)
+    B(x+s*1.9,1.44,.19,.14,3.24,.45,ink)
+    Q(x+s*.45-.407,x+s*.45+.407,.048,.182,.133,'#717b7b','steel')
+    for(const h of [.96,1.52])B(x+s*.13,h,.157,.037,.037,.108,steel)
+    B(x+s*w*.32,2.97,depth*.46,.085,.16,depth*.87,ink)
+  }
   B(x,3.15,depth/2-.15,w,.18,depth+.5,'#995936','wood')
+  B(x,3.039,depth*.66,Math.min(w*.54,3.62),.053,.18,glow,'light')
   B(x,3.37,depth/2-.15,w+.06,.32,depth+.56,'#414849')
   sign(label,x,3.37,depth+.15,w*.81,.325,'#414849')
+}
+// Full-height mullions meet the roof and sill and are backed by a solid
+// facade. Only the front and two side folds can ever face the street.
+function mullion(g,P,x,lo,hi,back,front,width,col){
+  const l=x-width/2,r=x+width/2
+  g.quad([P(l,lo,front),P(r,lo,front),P(r,hi,front),P(l,hi,front)],col,'metal')
+  for(const t of [l,r])
+    g.quad([P(t,lo,back),P(t,lo,front),P(t,hi,front),P(t,hi,back)],col,'metal')
 }
 function curtain(g,r,lo,hi,art=false){
   const {block:B,panel:Q,P}=facade(g,r,0),w=r.L
@@ -988,7 +1015,7 @@ function curtain(g,r,lo,hi,art=false){
         }
       }else if(!art&&i%11===2)Q(x+.05,x+.35,y,t,-.13,'#23765c')
     }
-    B(x,(hi+lo)/2,-.135,.057,hi-lo,.101,ink)
+    mullion(g,P,x,lo,hi,-.1855,-.0845,.057,ink)
     if(!art&&i%4===0)B(x+.17,(hi+lo)/2,-.03,.28,hi-lo,.32,'#b4b7ae','concrete')
   }
   for(const t of floors.slice(1)){
@@ -1006,7 +1033,7 @@ function residence(g,l,r,a,b,datum,levels,kind,faces=[0,1,2,3]){
   mass(g,l-.05,r+.05,a-.05,b+.05,top,top+.14,'#707579','metal')
   for(const [f,e] of edgesOf(l,r,a,b).entries()){
     if(!faces.includes(f))continue
-    const {panel:Q,block:B}=facade(g,e,0),w=e.L,n=Math.round(w/(oak?3.46:2.97)),dx=w/n
+    const {panel:Q,P}=facade(g,e,0),w=e.L,n=Math.round(w/(oak?3.46:2.97)),dx=w/n
     curtain(g,e,Math.min(...[0,w,w/2].map(x=>g.ground(...e.at(x))))-.7,datum-.23)
     for(let i=0;i<n;i++){
       const x=i*dx,h=i*23+f*7+levels
@@ -1020,9 +1047,19 @@ function residence(g,l,r,a,b,datum,levels,kind,faces=[0,1,2,3]){
         Q(left+.059,right-.058,z+.46,z+2.86,.086,['#70878a','#829296','#566975','#667780'][(i*11+j*3+f)%4],'glass')
         Q(left+.239,left+.278,z+.46,z+2.86,.102,ink)
         Q(left+.045,right-.045,z+.92,z+.974,.113,ink)
+        // Folded sill and shadow reveal on each metal rainscreen panel.
+        Q(left-.016,right+.016,z+.405,z+.465,.145,'#364048')
+        g.quad([P(left,z+.47,.11),P(left,z+.46,.22),P(right,z+.46,.22),P(right,z+.47,.11)],'#879194','steel')
+        // Fold the lower storeys' metal trim back to the glass. Above these
+        // the shader's inner gasket is sufficient from pedestrian eye height.
+        if(j<2){
+          for(const [inside,outside] of [[left+.059,left],[right-.058,right]])
+            g.quad([P(inside,z+.47,.084),P(outside,z+.46,.19),P(outside,z+2.91,.19),P(inside,z+2.86,.084)],'#4b555c','metal')
+          g.quad([P(left,z+2.91,.19),P(left+.059,z+2.86,.084),P(right-.058,z+2.86,.084),P(right,z+2.91,.19)],'#394145','metal')
+        }
         if(k%5===1)Q(left+.06,left+.233,z+.47,z+.91,.117,'#202f37')
       }
-      B(x,top-levels*1.54,.062,.031,levels*3.08,.077,'#686e72')
+      mullion(g,P,x,datum,top,.0235,.1005,.031,'#686e72')
     }
   }
 }
@@ -1546,6 +1583,7 @@ function swingSpace(g,b){
   t.block(w/2,10.45,-4.78,w,23.5,.32,'#243348')
   for(let j=0;j<5;j++){
     const h=j*4.38
+    t.block(w/2,h+4.08,-2.05,2.62,.086,.16,glow,'light')
     for(const s of [0,1]){
       const a=s?w-1:1,r=s?1:w-1,d=s?-2.65:-1.18
       t.bar([a,h+s*2.19,d],[r,h+(s+1)*2.19,d],.35,'#bdb9a9','concrete')
@@ -1555,7 +1593,8 @@ function swingSpace(g,b){
   }
   for(const i of [7,8,9]){
     const E=es[i],{panel,block}=facade(g,E,86.48),n=i===8?5:4
-    panel(0,E.L,-.6,22.14,-.05,sky,i===8?'skyglass':'darkglass')
+    // Leave the real staircase visible through all three faces.
+    panel(0,E.L,-.6,22.14,-.05,sky,'skyglass')
     for(let k=0;k<=n;k++)block(E.L*k/n,10.8,.04,.096,22.7,.155,frame)
     for(let k=0;k<=20;k++)block(E.L/2,k*1.1,.045,E.L,k%4===0?.193:.077,.158,frame)
     block(E.L/2,22.33,-.05,E.L+.13,.55,.32,frame)
@@ -1563,7 +1602,16 @@ function swingSpace(g,b){
   t.block(w/2,22.41,-2.41,w+.14,.3,5.15,frame)
   for(const i of [6,5]){
     const E=es[i],f=facade(g,E,86.6)
-    f.panel(0,E.L,-1,10.48,-.03,'#293e53','darkglass')
+    // Group the glazing at the actual transoms, with solid spandrels.
+    const bays=Math.ceil(E.L/3.6)
+    for(let j=0;j<bays;j++){
+      const a=j*3.6,b=Math.min(E.L,a+3.6)
+      for(const [lo,hi] of [[-.58,4.64],[4.64,9.28],[9.28,10.44]]){
+        f.panel(a,b,lo,hi,-.053,'#2b4960','darkglass')
+        f.block((a+b)/2,hi-.23,-.018,b-a,.42,.066,'#455361')
+      }
+      f.block((a+b)/2,5.19,.022,.053,10.52,.13,frame)
+    }
     for(let j=0;j<10;j++)f.block(E.L/2,j*1.16,.03,E.L,.085,.18,frame)
     for(let x=0;x<E.L;x+=3.6)f.block(x,5.19,.04,.117,10.52,.28,frame)
     for(const y of [5.3,9.27,10.51]){
@@ -1688,11 +1736,11 @@ function wmGable(g,l,r,a,b,y,rise,c,end,along=false,extra=.34){
 }
 function fireHouse(g,b){
   const red='#a94c42',eggshell='#efe2c2',roof='#4c4d4c',y=level(g,-616,-40.5)
-  mass(g,-616,-603,-46,-35,y-2,y+5.77,red)
-  mass(g,-603,-596,-44,-37,y-1,y+5.5,red)
+  mass(g,-616,-603,-46,-35,y-2,y+5.77,red,'wood')
+  mass(g,-603,-596,-44,-37,y-1,y+5.5,red,'wood')
   wmGable(g,-46,-35,-616,-603,y+5.77,2.29,roof,red,true)
   wmGable(g,-44,-37,-603,-596,y+5.5,1.78,roof,red,true)
-  mass(g,-607,-602,-43,-38,y+4,y+10.59,red)
+  mass(g,-607,-602,-43,-38,y+4,y+10.59,red,'wood')
   wmGable(g,-607,-602,-43,-38,y+10.6,1.4,roof,red)
   for(const e of edgesOf(-607,-602,-43,-38)){
     const f=facade(g,e,y)
@@ -1706,6 +1754,12 @@ function fireHouse(g,b){
   const e=line([-616,-46],[-616,-35]),{block:B,sign,bar}=facade(g,e,y)
   for(const x of [3.08,7.92]){
     B(x,2.08,.045,4.42,4.42,.21,eggshell,'wood')
+    B(x,4.28,.453,1.13,.095,.21,glow,'light')
+    for(const s of [-1,1]){
+      B(x+s*2.18,2.07,.25,.164,4.29,.29,eggshell,'wood')
+      for(const ht of [.41,1.77,3.95])B(x+s*1.92,ht,.34,.37,.069,.057,'#373535','steel')
+      B(x+s*.14,1.33,.37,.057,.386,.12,'#d0b993','steel')
+    }
     for(let j=0;j<4;j++){
       const a=x+(j-1.5)*1.036
       B(a,2.03,.18,1.014,4.03,.14,'#823329','wood')
@@ -1716,7 +1770,7 @@ function fireHouse(g,b){
   B(5.5,4.45,.26,10.81,.22,.68,eggshell,'wood')
   sign('OLD FIRE HALL',5.5,5.06,.121,4.56,.67,'#923833',eggshell)
   B(5.5,6.31,.03,1.48,.89,.16,eggshell)
-  for(let i=0;i<4;i++)B(5.01+i*.33,6.32,.16,.281,.72,.09,ink)
+  for(let i=0;i<4;i++)B(5.01+i*.33,6.32,.16,.281,.72,.09,'#436273','warmglass')
   for(const x of [1,2.84,8.16,10])bar([x,5.62,.14],[x,6.16,.63],.14,eggshell,'wood')
   for(const r of edgesOf(-616,-603,-46,-35).slice(0,2))
     for(let j=0;j<5;j++)wmRibbon(g,r,1.1+j*2.4,1.45,y+1.64,1.75,2,eggshell)
@@ -1756,22 +1810,34 @@ function geogWest(g,e,i,y,h){
     const x=(long?.72:1.27)+(j+.5)*dx,k=long?2:3,a=long?.961:1.065
     for(let floor=0;floor<2;floor++){
       const z=1.35+floor*4.07
+      if(long&&floor&&j===12)continue // upper landing doors occupy this bay
       if(long&&!floor&&(j===1||j===11)){
         B(x,1.43,.08,1.8,2.93,.18,ink)
         B(x,1.39,.22,1.55,2.68,.21,'#414943','wood')
         B(x,2.02,.348,1.17,1.07,.09,'#475961','darkglass')
         B(x,3.01,.96,2.85,.158,2.1,ink)
+        B(x,2.91,1.33,.98,.064,.23,glow,'light')
+        for(const s of [-1,1]){
+          B(x+s*.135,1.04,.37,.036,.48,.057,steel)
+          bar([x+s*1.29,2.34,.1],[x+s*1.29,2.93,1.58],.052,ink)
+        }
+        B(x,.11,.37,1.94,.2,.83,'#8e908c','concrete')
         continue
       }
-      B(x,z+1.25,.05,k*a+.11,2.63,.14,edge,'stone')
+      // Stone surrounds enclose the recess. The back is a single panel,
+      // with slim glazing bars instead of a separate solid for each muntin.
+      Q(x-k*a/2,x+k*a/2,z,z+2.5,.025,edge,'stone')
+      for(const s of [-1,1])B(x+s*(k*a/2+.023),z+1.25,.102,.104,2.5,.22,edge,'stone')
+      B(x,z+2.54,.109,k*a+.15,.144,.24,edge,'stone')
       for(let l=0;l<k;l++){
         const t=x+(l-(k-1)/2)*a
-        Q(t-a*.46,t+a*.46,z+.04,z+2.46,.135,ink)
-        Q(t-a*.415,t+a*.415,z+.11,z+2.39,.141,'#394957','darkglass')
-        for(const v of [1.3,1.86])B(t,z+v,.167,a*.88,.039,.038,ink)
-        for(const s of [-1,1])B(t+s*a*.142,z+1.86,.17,.031,1.12,.041,ink)
+        Q(t-a*.46,t+a*.46,z+.04,z+2.46,.043,ink)
+        Q(t-a*.415,t+a*.415,z+.11,z+2.39,.055,'#394957','darkglass')
+        for(const v of [1.3,1.86])B(t,z+v,.081,a*.88,.039,.038,ink)
+        for(const s of [-1,1])Q(t+s*a*.142-.016,t+s*a*.142+.016,z+1.3,z+2.42,.086,ink)
       }
       B(x,z-.048,.11,k*a+.36,.151,.36,edge,'stone')
+      Q(x-k*a/2-.111,x+k*a/2+.111,z-.19,z-.116,.008,'#86847e','concrete')
     }
   }
   if(!long){
@@ -1780,15 +1846,45 @@ function geogWest(g,e,i,y,h){
   }
   for(const x of [3.88,15.45,27.13,38.7])B(x,h/2,.124,.105,h,.145,'#535a58')
   const x=41.5
-  for(let j=0;j<21;j++)B(35.8+j*.315,1.08+j*.163,1.89,.33,.187,1.76,'#aaa9a5','concrete')
+  // Extend the exterior flight to the actual ground and keep the walkway
+  // through the supports unobstructed at the main entrance.
+  const extra=Math.max(0,Math.min(11,Math.ceil((1.04+y-g.ground(...e.at(33.9,1.89)))/.163)))
+  for(let j=-extra;j<21;j++){
+    const x=35.8+j*.315,y=1.08+j*.163
+    const p=(u,t,d)=>P(x+u,y+t,1.89+d)
+    const slab=(a,b,c,d,uv)=>g.quad([a,b,c,d],'#aaa9a5','concrete',uv)
+    slab(p(-.165,.0935,-.88),p(.165,.0935,-.88),p(.165,.0935,.88),p(-.165,.0935,.88),[0,0,0,-1,0,-1,0,0])
+    slab(p(-.165,.0935,-.88),p(-.165,-.0935,-.88),p(-.165,-.0935,.88),p(-.165,.0935,.88),[0,0,0,-1,0,-1,0,0])
+    for(const d of [-.88,.88])slab(p(-.165,.0935,d),p(.165,.0935,d),p(.165,-.0935,d),p(-.165,-.0935,d))
+    slab(p(-.165,-.0935,-.88),p(.165,-.0935,-.88),p(.165,-.0935,.88),p(-.165,-.0935,.88))
+    slab(p(.165,.0935,-.88),p(.165,-.0935,-.88),p(.165,-.0935,.88),p(.165,.0935,.88))
+  }
   for(const d of [1.12,2.65]){
-    bar([35.65,1.05,d],[42.29,4.44,d],.26,'#a6a6a2','concrete')
-    bar([35.65,2.09,d],[42.29,5.48,d],.062,ink)
-    for(let j=0;j<=6;j++)B(35.71+j*1.08,1.59+j*.552,d,.064,1.09,.064,ink)
+    const s=35.65-extra*.315,base=1.05-extra*.163
+    bar([s,base,d],[42.29,4.44,d],.26,'#a6a6a2','concrete')
+    bar([s,base+1.04,d],[42.29,5.48,d],.062,ink)
+    const n=Math.ceil((42.29-s)/1.14)
+    for(let j=0;j<=n;j++)B(s+(42.29-s)*j/n,base+.52+(4.44-base)*j/n,d,.064,1.09,.064,ink)
   }
   B(44.48,4.37,1.48,4.57,.22,3.1,wall,'concrete')
+  for(const t of [43.24,46.25]){
+    const ground=g.ground(...e.at(t,2.65))-y
+    B(t,(4.26+ground)/2,2.65,.21,4.31-ground,.21,ink)
+    B(t,ground+.15,2.65,.39,.35,.39,'#94938b','concrete')
+  }
+  for(const level of [4.98,5.48]){
+    bar([42.29,level,2.65],[46.62,level,2.65],.055,ink)
+    bar([46.62,level,2.65],[46.62,level,.09],.055,ink)
+  }
+  for(let j=1;j<=4;j++)B(42.29+j*1.0825,4.98,2.65,.057,1.04,.057,ink)
+  for(const d of [.09,1.36])B(46.62,4.98,d,.057,1.04,.057,ink)
   B(44.41,5.66,.165,1.91,2.51,.19,ink)
+  for(const s of [-1,1]){
+    Q(44.41+(s<0?-.87:.055),44.41+(s>0?.87:-.055),4.63,6.75,.28,'#486268','warmglass')
+    B(44.41+s*.138,5.47,.34,.048,.63,.086,steel)
+  }
   B(44.44,7.07,1.34,3.31,.151,2.95,ink)
+  B(44.44,6.95,1.63,1.64,.094,.27,glow,'light')
   const near=facade(g,e,g.ground(...e.at(x,7.3)))
   near.bar([x,2.04,6.71],[x,.9,9.96],.06,ink)
   for(const d of [6.71,8.28,9.96])near.block(x,1.53-(d-6.71)*.35,d,.063,1.09,.063,ink)
@@ -1897,7 +1993,7 @@ function firstNations(g,b){
     for(let j=0;j<14;j++){
       const a=e.L*j/14,x=e.L*(j+1)/14,u=i=>1.3+2.61*Math.pow(2*i/e.L-1,2)
       g.quad([P(a,u(a),1.56),P(x,u(x),1.56),P(x,0,-10.66),P(a,0,-10.66)],'#625950','wood')
-      g.quad([P(a,-.2,0),P(a,u(a),0),P(x,u(x),0),P(x,-.2,0)],'#36565b','darkglass')
+      g.quad([P(a,-.2,.044),P(x,-.2,.044),P(x,u(x),.044),P(a,u(a),.044)],'#36565b','darkglass')
       bar([a,u(a),1.75],[a,0,-10.66],.38,'#bd8658','wood')
       B(a,-1.57,.22,.36,10.77,.46,'#a3724e','wood')
     }
@@ -1926,6 +2022,9 @@ function firstNations(g,b){
   }
   for(let j=0;j<8;j++){
     const a=q(j+.43,7.73,.1,8),b=q(j+.43,4.32,4.12,8)
+    const [sx,,sz]=q(j+.43,8.04,.1,8)
+    B(sx,t+.152,sz,.6,.068,.33,iron)
+    B(sx,t+.193,sz,.48,.034,.21,'#ffda9d','light')
     bar(a,b,.32,wood,'wood')
     bar(q(j+.43,7.73,.14,8),q(j+.43,7.47,.46,8),.38,iron)
     for(let k=0;k<3;k++){
@@ -2045,6 +2144,9 @@ function lowerYard(g,b){
   const e=es[7],f=facade(g,e,83.58)
   f.block(3,2.29,.04,5.5,4.52,.21,'#807a75','metal')
   f.panel(.41,5.6,.02,3.93,.17,'#34383a','matte')
+  f.block(3,5.32,.44,2.22,.15,.82,'#37454a','steel')
+  f.block(3,5.23,.55,1.92,.068,.31,'#ffedcc','light')
+  for(let j=0;j<17;j++)f.block(3,.19+j*.224,.179,5.13,.024,.027,'#525e61','steel')
   for(let j=0;j<7;j++)f.block(3,3.97+.161*j,.213,5.13,.132,.13,'#b1b3b0')
   for(const x of [.36,5.61])f.block(x,.61,.45,.154,1.29,.17,'#daa748')
   for(const x of [-734.95,-728.13,-721.32,-714.41]){
@@ -2053,6 +2155,7 @@ function lowerYard(g,b){
     bar([x,87.93,285.13],[x,88.95,286.73],.113,'#315148')
   }
   B(-724.68,89.2,287.12,21.18,.17,4.51,'#6a746e')
+  for(const x of [-731.54,-724.73,-717.87])B(x,88.94,287.25,2.36,.11,.24,glow,'light')
   for(let i=0;i<4;i++){
     const x=-731+i*3.38,h=level(g,x,288.29)
     B(x,h+.59,288.29,2.46,1.21,1.01,'#708281')

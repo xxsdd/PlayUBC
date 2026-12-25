@@ -61,9 +61,11 @@ export function probeGrid(){
   return {texture,field,origin,update};
 }
 // Park immutable survey buffers in CPU memory. Only nearby trims, railings,
-// lintels etc. are resident on GPU. A 52 m band prevents churn near tile edges.
+// lintels etc. are resident on GPU. A wider exit radius prevents edge churn.
 const tiles=new Map();
+let trimX=Infinity,trimZ=Infinity,trimMap;
 export function stageTrim(mesh){
+  trimX=Infinity;
   const geo=mesh.geometry;geo.computeBoundingBox();
   const b=geo.boundingBox;
   const id=Math.floor((b.min.x+b.max.x)/256)+','+Math.floor((b.min.z+b.max.z)/256);
@@ -74,13 +76,17 @@ export function stageTrim(mesh){
   return record;
 }
 export function streamTrim(eye,map){
+  // The shortest hysteresis band is 24 m. A metre of movement cannot
+  // expose a new foreground detail, and turning in place needs no scan.
+  if(map===trimMap&&(eye.x-trimX)**2+(eye.z-trimZ)**2<1)return;
+  trimX=eye.x;trimZ=eye.z;trimMap=map;
   let loaded=0,count=0;
   for(const cells of tiles.values()){
     let any=false;
     for(const rec of cells){
       const {mesh,b,geo}=rec;
       const dx=Math.max(b.min.x-eye.x,0,eye.x-b.max.x),dz=Math.max(b.min.z-eye.z,0,eye.z-b.max.z);
-      const range=globalThis.__ubcMobile?(rec.active?106:82):(rec.active?232:180);
+      const range=globalThis.__ubcMobile?(rec.active?86:62):(rec.active?148:116);
       const active=dx*dx+dz*dz<range*range;
       if(!active&&rec.active){geo.dispose();state.evictions++;}
       rec.active=active;mesh.visible=active&&!map;
