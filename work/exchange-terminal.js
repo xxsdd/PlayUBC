@@ -145,6 +145,16 @@ export function terminal(g){
           if(end>=0&&end<=r.n*r.span)g.beam(pt(t,high+2.55),roof(end,side*3.4),.024,.024,edge);
         }
       }
+      const yaw=turn-Math.atan2(r.dv,r.du);
+      if(j%4===0||j===1){
+        const text=r.du===-1?'Bay '+Math.max(3,7-Math.floor(j/4)):r.du===1?'68   ·   Bay 1':'Unloading Only';
+        g.box(pt(t,high-.94,.756),[.102,.675,1.07],'#143558','metal',yaw);
+        for(const side of [-1,1]){
+          const rot=yaw+side*Math.PI/2;
+          g.sign('T    '+text,pt(t+.058*side,high-.84,.756),.99,.393,rot,'#ffffff','#0c4677');
+          g.sign('UBC EXCHANGE',pt(t+.058*side,high-1.138,.756),.99,.164,rot,'#173354','#dde8ea');
+        }
+      }
       if(j===r.n)break;
       const end=t+r.span;
       g.beam(roof(t,0),roof(end,0),.32,.34,metal);

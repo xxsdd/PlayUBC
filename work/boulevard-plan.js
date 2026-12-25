@@ -63,49 +63,18 @@ export const donorColumns=[
  [-207,110.2],[-203.6,109.7],[-199.6,112],[-195,110.2],[-190.8,111.9]
 ];
 export const inlet=u=>90.02-.004*(u+320);
-export const beds=[[-399,-269,32]]
-export const crossing=v=>-386+1.16*(v-90)
-export function walkRise(u,v){
-  if(u>=-481.9&&u< -479&&v>=140.8&&v<=153.25)return .39
-  if(u< -481.9&&u>=-488.18&&v>=144.96&&v<=147.6)return .39+.7*(-u-481.9)/6.28
-  if(u>=-269&&u<=-266.22&&Math.abs(v-90)<3.68)return .29+.04*(u+269)+.032*(v-90)
-  if(v<83||v>97||Math.abs(u-crossing(v))>1.68)return 0
-  return .075+.71*Math.min(1,(v-83)/2.95,(97-v)/2.95)
-}
+export const beds=[[-399,-395,2],[-389,-358,9],[-345,-326,5],[-320,-300,5],[-296,-275,7]];
 export const outbound=line([-177.4,123.6],[83.2,193.3]);
-export const buses=[[34,9,'BOUNDARY'],[79,14,'HASTINGS'],[141,4,'POWELL']];
+export const buses=[[24,4,'POWELL'],[64,14,'HASTINGS']];
 export const pavilion=-406;
 export const gateway=line([80.4,190.96],[82.7,182.03]);
-export const post=[-304.2,inlet(-304.2)+.58];
+export const post=[-333.6,inlet(-333.6)+2.19];
 const place=(name,from,to)=>({name,pos:xy(...from),center:xy(...to)});
 export const stops=[
-  place('Swing Building',[-625,251],[-644,229]),
-  place('West Parkade',[-756,251],[-740,222]),
-  place('Douglas T. Kenny Building',[-635,232],[-614,204]),
-  place('Continuing Studies Building',[-629,182],[-642,158]),
-  place('Spruce House',[-636,188],[-619,141]),
-  place('Ponderosa Commons North',[-637,88],[-654,65]),
-  place('PCN · Alcove Lounge',[-631,62],[-642,62]),
-  place('Ponderosa Office Annex',[-632,-4],[-643,-26]),
-  place('Old Fire Hall',[-631,-33],[-616,-41]),
-  place('Klinck Service Court',[-632,-51],[-616,-62]),
-  place('X̱wi7x̱wa Library',[-634,-95],[-652,-103]),
-  place('Geography Building',[-632,-99],[-617,-121]),
-  place('West Mall Annex',[-631,-173],[-645,-202]),
-  place('University Transition Program',[-634,-214],[-620,-205]),
-  place('International House',[-658,-404],[-674,-415]),
-  place('Liu Institute for Global Issues',[-686,-382],[-706,-402]),
-  place('Chemistry North Wing',[-419,-87],[-407,-79]),
-  place('Neville Scarfe Courtyard',[-471,146],[-488,149]),
-  place('Audain Art Centre',[-616,105],[-616,114]),
-  place('Maple House',[-643,105],[-645,114]),
-  place('Arbutus House',[-731,103],[-731,114]),
-  place('Oak House Garden',[-735,94],[-733,80]),
-  place('St. John’s College',[-757,138],[-764,138]),
   place('C-Shore Pavilion',[-407.3,98],[-407.3,90]),
   place('University Boulevard Trolley Loop',[-115,147],[-116,142]),
   place('UBC Gateway Letters',[89.8,191.1],[81.5,186.5]),
-  place('Musqueam Post',[-295,96],post),
+  place('Musqueam Post',[-326,97],post),
   place('University Boulevard Water Terraces',[-285,97],[-302,90]),
   place('Alumni Plaza Light Pillars',[-236,104],[-208,105]),
   place('MacIsaac Health Building',[58,176],[58,149]),
@@ -116,42 +85,25 @@ export const stops=[
   })))
 ];
 // Racks on the outer edge of the sidewalk, leaving the shops' central aisles open.
-export const racks=[[-334,-79.48],[-567.88,-83.53],[-405.34,32.9],[-409.24,32.9],[-413.14,32.9],[-417.04,32.9],[68.6,197.15],[7.55,152.46],[-79,125.71],[-313.4,109.8],[-492.2,104.4],[-671.5,106.6]];
+export const racks=[[68.6,197.15],[7.55,152.46],[-79,125.71],[-313.4,109.8],[-492.2,104.4],[-671.5,106.6]];
 export const timberFeet=Array.from({length:11},(_,i)=>[-475.8,330-(i+.5)*85/11]);
 export function streetObstacles(){
   const rect=(f,a,b,l,r)=>[f(a,l),f(b,l),f(b,r),f(a,r)];
   const box=(x,z,w,d)=>rect(xy,x-w,x+w,z-d,z+d);
   const h=pavilion;
-  return [box(-741.71,279.9,.089,2.46),box(-740.05,274.84,.16,.16),box(-740.05,265.16,.16,.16),
-    box(-637.1,213,.28,4),box(-635.82,264,.17,.17),
-    ...[178,193,208,223].map(z=>box(-622,z,.18,.18)),
-    box(-760.76,134.7,.24,.24),box(-760.76,141.66,.24,.24),
-    ...[138.3,152.12].map(z=>box(-474.86,z,4.2,1.02)),
-    ...[88.4,93.32,97.07,100.14,103.36,106.69,109.89,113.09,116.29].map(z=>box(-636.87,z,.085,.085)),
-    ...[-687,-702,-707,-712,-717].map(x=>box(x,106,2.25,.625)),
-    box(-651,88.8,4.54,.68),box(-508,88.5,3.48,1.62),
-    box(-690,81,6,.23),box(-740.6,83,.25,7),
-    ...[-736,-730].flatMap(u=>[79,85].map(v=>box(u,v,1.42,1.42))),
-    ...[-692,-687].flatMap(u=>[85,89].map(v=>box(u,v,1.25,1.05))),
-    ...[-465.9].flatMap(u=>[162,168,181,187].map(v=>box(u,v,.46,2.71))),
-    box(h,87.92,4.2,.32),box(h-4,90,.31,2.11),box(h+4,90,.31,2.11),
+  return [box(h,87.92,4.2,.32),box(h-4,90,.31,2.11),box(h+4,90,.31,2.11),
     box(h-3.07,92.05,1.05,.32),box(h+1.91,92.05,2.21,.32),
     box(h+1.2,88.56,2.2,.44),box(h+3.45,90,.34,1.54),
-    ...buses.flatMap(([t])=>[
+    ...buses.flatMap(([t])=>[rect(outbound.at,t-6.1,t+6.14,.16,2.94),
       rect(outbound.at,t-3.8,t+3.8,5.48,6.15)]),
-    ...[-1,1].map(s=>[xy(s<0?-399:-269,86.32),xy(crossing(86.32)+s*1.59,86.32),
-      xy(crossing(93.98)+s*1.59,93.98),xy(s<0?-399:-269,93.98)]),
-    ...[18,31.45].map(v=>box(-401.95,v,.17,.19)),
-    ...Array.from({length:5},(_,j)=>box(-315.76-j*3.745,-72.94,.41,.56)),
-    box(-570.2,-84.9,.21,.21),
-    box(-545.9,-80.94,5.49,.49),
+    ...beds.map(([a,b])=>rect((x,d)=>xy(x,inlet(x)+d),a,b,-3.56,3.56)),
     ...racks.map(([x,z])=>box(x,z,1.87,.45)),
     ...timberFeet.map(([x,z])=>box(x,z,.47,.47)),
     ...[3.3,6.36,9.42,12.48,15.54].map(t=>box(-541.42,-98-t,.32,1.135)),
     ...[[-541.4,-96.4],[-541.4,-117.1],[-562.95,-101],[-573.25,-95.7]].map(p=>box(...p,.15,.15)),
     box(-485.52,-86.56,8.48,.17),
     ...[[-483,-80],[-486,-82.2],[-489,-84.6],[-481.6,-75]].map(p=>box(...p,.98,.41)),
-    box(-549.23,-77.69,2.77,1.45),box(-563.13,-77.69,2.77,1.45),
+    box(-550.2,-77.65,2.75,1.45),box(-562.2,-77.65,2.75,1.45),
     box(-229,105,1.06,5.9),box(-216,111.6,6.75,1.4),box(-198,114.6,5.9,1.35),
     box(...post,.93,.93),...donorColumns.map(p=>box(...p,.26,.26)),
     ...[2.07,4.6,7.13].map(t=>rect(gateway.at,t-1.31,t+1.31,-.51,.51)),
@@ -169,15 +121,6 @@ export function tables(b){
 }
 export function reservedStreet(x,z){
   const u=C*x-S*z,v=S*x+C*z;
-  if((u> -645&&u< -620&&v> -375&&v< -270)||
-     (u> -648&&u< -614&&v> -245&&v< -90)||
-     (u> -646&&u< -614&&v>120&&v<269)||
-     (u> -747&&u< -733&&v>183&&v<280)||
-     (u> -734&&u< -663&&v> -444&&v< -378))return true
-  if((u> -445&&u< -408&&Math.abs(v+96-(u+444)*.49)<4.3)||
-     (u> -495&&u< -466&&v>137&&v<154)||
-     (u> -741&&u< -724&&v>69&&v<94)||(u> -700&&u< -681&&v>69&&v<94)||
-     (u> -625&&u< -612&&v>103&&v<114)||(u> -739&&u< -724&&v>105&&v<114))return true
   return (u>74&&u<91&&v>179&&v<197)||(u> -427&&u< -256&&Math.abs(v-inlet(u))<6.1)||
     (u> -234&&u< -184&&v>96&&v<115);
 }
@@ -186,30 +129,19 @@ export function reservedStreet(x,z){
 // Shared by the visual model and the simulation so the avatar follows each tread.
 export const flights=[
   [[-315.4,-71.1],[-331.1,-71.1],7.85,14.8,2.11,6,.13],
-  [[-533.9,-75.5],[-561.4,-75.5],22.28,8.19,5.05,4,.165],
-  [[-410.8,-35.3],[-410.9,-21.4],6.95,4.07,1.76,4,.14],
-  [[-410,-59.8],[-410,-35.3],1.9,2.98,1.5,2,.16],
-  [[-410,-21.4],[-409.9,3.1],22.6,2.98,1.5,2,.16],
-  [[-399,22],[-399,30],4,7.8,4.11,6,.12],
+  [[-533.9,-75.5],[-561.4,-75.5],22.28,6.12,5.05,4,.165],
   [[-203.4,139.7],[-217.5,149.9],9.7,7.58,2.24,6,.14],
   [[-491,-85.8],[-509,-85.8],5.2,4.4,.65,3,.13],
-  [[-488,154],[-488,145],3.48,5.44,4,5,.14,.39],
-  [[-479,151],[-479,139],6,8.4,1.18,3,.13],
-  [[-739,68.7],[-725,68.7],7,5.35,2.45,5,.135],
-  [[-724,113.5],[-739,113.5],7.5,5,2.35,6,.125],
-  [[-615.3,-165.5],[-615.3,-118.4],41.5,3.12,6.8,7,.15],
-].map(([a,b,m,w,d,n,rise,baseRise=0])=>{
+].map(([a,b,m,w,d,n,rise])=>{
   const wall=line(a,b),[x,z]=wall.at(m);
-  return {wall,x,z,m,w,d,n,rise,baseRise,c:Math.cos(wall.angle),s:Math.sin(wall.angle)}
+  return {wall,x,z,m,w,d,n,rise,c:Math.cos(wall.angle),s:Math.sin(wall.angle)}
 })
 export function landingRise(x,z){
-  const rise=walkRise(...uv([x,z]))
-  if(rise)return rise
   for(const a of flights){
     const dx=x-a.x,dz=z-a.z
     if(Math.abs(dx*a.c-dz*a.s)>a.w*.5)continue
     const t=dx*a.s+dz*a.c
-    if(t>=0&&t<=a.d+a.n*.42)return a.baseRise+(a.n-Math.max(0,Math.floor((t-a.d)/.42)))*a.rise
+    if(t>=0&&t<=a.d+a.n*.42)return (a.n-Math.max(0,Math.floor((t-a.d)/.42)))*a.rise
   }
   return 0
 }

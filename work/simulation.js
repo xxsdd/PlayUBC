@@ -1,4 +1,3 @@
-import {westSchedule} from './west-schedule.js';
 import {streetObstacles,landingRise} from './boulevard-plan.js';
 import {roseHeight} from './rose-levels.js';
 import {marineHeight} from './commons-marine.js';
@@ -17,12 +16,6 @@ import arts from './buchanan-site.json';
 import tower from './tower-site.json';
 import east from './east-site.json';
 import eastBank from './east-terrain.json';
-// Reconstruct the former 2038 West Mall site for the street-view period.
-const historicHall=world.buildings.find(b=>b[6]==='VBL10139');
-if(historicHall){
- historicHall[0]='Old Fire Hall';
- historicHall[3]=[[[-616,-46],[-616,-35],[-603,-35],[-603,-37],[-596,-37],[-596,-44],[-603,-44],[-603,-46]].map(([u,v])=>[.882947593*u+.469471563*v,-.469471563*u+.882947593*v])];
-}
 export const buchananBuilding=b=>b[6]==='VBL10323'||b[6]==='VBL10324';
 const libraryIds=new Set(library.buildings.map(b=>b.id));
 export const libraryBuilding=b=>libraryIds.has(b[6]);
@@ -138,7 +131,6 @@ export function pointOn(path,d){
 // promenade outside the east sideline for both the racks and the map pin.
 const gymDock=world.docks.find(d=>d.id==='2143');
 if(gymDock)gymDock.p=[-30.27,77.26];
-world.routes=[westSchedule.lines["321485"],westSchedule.lines["321484"]];
 const legs=world.routes.map(r=>({...r,path:makePath(r.shape)}));
 // Join the published inbound and outbound shapes around the island with
 // endpoint tangents. The old straight chord passed through the glass canopy.
@@ -197,3 +189,4 @@ export function exitBus(player,b){
   if(!p)return false;
   player.p=p;player.ride=null;player.request=false;player.deck=1;return true;
 }
+
