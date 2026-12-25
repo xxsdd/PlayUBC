@@ -13,6 +13,13 @@ const schedule=[
   ['VBL10377',[0],'LANDSCAPE ARCHITECTURE','studio'],
   ['VBL10181',[0],'THE BARN','wood'],
   ['VBL10215',[11,22],'THUNDERBIRD     /     SELKIRK','residence',23],
+  ['VBL10312',[5,7,4],'PONDEROSA COMMONS     /     OAK','precast'],
+  ['VBL10310',[5,1,9,10],'PONDEROSA COMMONS     /     ARBUTUS','precast'],
+  ['VBL10311',[1],'AUDAIN ART CENTRE','precast'],
+  ['VBL10134',[3],'B.C. BINNING STUDIOS','studio'],
+  ['VBL10130',[9],'DOROTHY SOMERSET STUDIOS','wood'],
+  ['VBL10081',[12],'JACK BELL BUILDING','brick'],
+  ['VBL10209',[0],'THEATRE AND FILM','studio',10],
   ['VBL10420',[3,0],'UBC','pump']
 ];
 const dark='#2a3740',ivory='#dedbcf',maple='#bc8653',silver='#a9b2b6',red='#ab392b',blue='#163254';
@@ -99,7 +106,7 @@ function mallFace(g,r,y,top,label,type,retail){
   sign('UBC',m-2.55,1.61,.762,.68,.79,blue);
 }
 export function mallFronts(g,buildings){
-  entranceSteps(g);
+  scarfe(g); entranceSteps(g);
   for(const [id,edges,name,kind,size] of schedule){
     const b=buildings.find(b=>b[6]===id&&(!size||b[3][0].length===size));
     if(!b)continue;
@@ -107,18 +114,53 @@ export function mallFronts(g,buildings){
     for(const i of edges){
       const r=line(uv(p[i]),uv(p[(i+1)%p.length]));
       const y=g.ground(...r.at(r.L/2,.55))+.09;
-      mallFace(g,r,y,top,i===edges[0]?name:'',kind,false);
+      mallFace(g,r,y,top,i===edges[0]?name:'',kind,id==='VBL10312'&&i===7||id==='VBL10310'&&i===1);
     }
   }
 }
 
 function entranceSteps(g){
-  for(const {wall,m,w,d,n,rise,baseRise} of flights){
+  for(const {wall,m,w,d,n,rise} of flights){
     for(let i=0;i<n;i++){
       const t=i===0?0:d+.42*i,end=d+.42*(i+1),mid=(t+end)/2
-      const {block:B}=facade(g,wall,g.ground(...wall.at(m,mid))+baseRise)
+      const {block:B}=facade(g,wall,g.ground(...wall.at(m,mid)))
       B(m,(n-i)*rise-.5,mid,w,1,end-t,'#aba79e','concrete')
       B(m,(n-i)*rise-.024,end-.039,w+.014,.058,.081,ivory)
     }
   }
+}
+
+function scarfe(g){
+  // Keep the surveyed library, stairs and rear lecture blocks.
+  const r=line([-485.7,113.32],[-549.8,113.42])
+  const {block:B,panel:Q}=facade(g,r,94.18)
+  for(let i=0;i<15;i++){
+    const a=i*r.L/15,b=a+r.L/15
+    B(a+.16,7.1,.4,.39,17.67,.84,ivory,'concrete')
+    for(let j=0;j<4;j++){
+      const f=.11+j*3.91
+      Q(a+.36,b-.06,f,f+2.87,.55,'#536e7d','glass')
+      B((a+b)/2,f+3.33,.42,b-a,1.05,.85,'#c6bcab','concrete')
+      B((a+b)/2,f+2.05,.63,b-a,.086,.15,silver)
+      for(let k=1;k<3;k++)B(a+.26+k*1.29,f+1.45,.64,.089,2.91,.16,silver)
+      B((a+b)/2,f+2.93,.89,b-a,.15,.63,ivory)
+    }
+  }
+  B(r.L/2,15.99,.57,r.L,.39,1.34,'#ae9b89')
+  const front=line([-470.92,171.3],[-470.92,155.7])
+  const {block:D,panel:R,sign,bar}=facade(g,front,g.ground(...front.at(7.8,1)))
+  D(7.8,2.37,.11,15.49,5.48,.7,dark)
+  for(let i=0;i<12;i++){
+    const x=.19+i*1.27
+    R(x,x+1.22,.09,4.51,.52,'#45626a','darkglass')
+    D(x,2.25,.62,.08,4.62,.19,silver)
+    if(i>3&&i<8)D(x+(i%2?.17:1.08),1.26,.77,.048,.72,.17,ivory)
+  }
+  for(const x of [1.45,4.02,11.62,14.16]){
+    D(x,2.39,1.53,.33,4.89,.4,ivory,'concrete')
+    bar([x,3.8,1.53],[x,4.76,3.07],.11,dark)
+  }
+  D(7.8,4.94,1.33,15.93,.35,3.56,dark)
+  D(7.8,4.73,1.55,15.74,.14,3.01,maple,'wood')
+  sign('NEVILLE SCARFE   /   FACULTY OF EDUCATION',7.8,4.97,3.15,12.98,.57,blue)
 }
