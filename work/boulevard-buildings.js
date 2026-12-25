@@ -974,15 +974,27 @@ function entryGlass(g,r,x,y,label,w,depth=2.36){
   }
   B(x+1.8,1.42,.124,.058,2.9,.092,steel)
   B(x,2.76,.14,3.66,.08,.11,steel)
+  B(x,2.93,.218,3.84,.25,.39,'#303739')
+  B(x,.018,.24,3.83,.054,.41,steel,'steel')
   for(const s of [-1,1]){
     B(x+s*.13,1.24,.213,.042,.66,.074,pale)
-    B(x+s*1.9,1.44,.112,.14,3.24,.27,ink)
+    B(x+s*1.9,1.44,.19,.14,3.24,.45,ink)
+    Q(x+s*.45-.407,x+s*.45+.407,.048,.182,.133,'#717b7b','steel')
+    for(const h of [.96,1.52])B(x+s*.13,h,.157,.037,.037,.108,steel)
     B(x+s*w*.32,2.97,depth*.46,.085,.16,depth*.87,ink)
   }
   B(x,3.15,depth/2-.15,w,.18,depth+.5,'#995936','wood')
   B(x,3.039,depth*.66,Math.min(w*.54,3.62),.053,.18,glow,'light')
   B(x,3.37,depth/2-.15,w+.06,.32,depth+.56,'#414849')
   sign(label,x,3.37,depth+.15,w*.81,.325,'#414849')
+}
+// Full-height mullions meet the roof and sill and are backed by a solid
+// facade. Only the front and two side folds can ever face the street.
+function mullion(g,P,x,lo,hi,back,front,width,col){
+  const l=x-width/2,r=x+width/2
+  g.quad([P(l,lo,front),P(r,lo,front),P(r,hi,front),P(l,hi,front)],col,'metal')
+  for(const t of [l,r])
+    g.quad([P(t,lo,back),P(t,lo,front),P(t,hi,front),P(t,hi,back)],col,'metal')
 }
 function curtain(g,r,lo,hi,art=false){
   const {block:B,panel:Q,P}=facade(g,r,0),w=r.L
@@ -1003,7 +1015,7 @@ function curtain(g,r,lo,hi,art=false){
         }
       }else if(!art&&i%11===2)Q(x+.05,x+.35,y,t,-.13,'#23765c')
     }
-    B(x,(hi+lo)/2,-.135,.057,hi-lo,.101,ink)
+    mullion(g,P,x,lo,hi,-.1855,-.0845,.057,ink)
     if(!art&&i%4===0)B(x+.17,(hi+lo)/2,-.03,.28,hi-lo,.32,'#b4b7ae','concrete')
   }
   for(const t of floors.slice(1)){
@@ -1021,7 +1033,7 @@ function residence(g,l,r,a,b,datum,levels,kind,faces=[0,1,2,3]){
   mass(g,l-.05,r+.05,a-.05,b+.05,top,top+.14,'#707579','metal')
   for(const [f,e] of edgesOf(l,r,a,b).entries()){
     if(!faces.includes(f))continue
-    const {panel:Q,block:B,P}=facade(g,e,0),w=e.L,n=Math.round(w/(oak?3.46:2.97)),dx=w/n
+    const {panel:Q,P}=facade(g,e,0),w=e.L,n=Math.round(w/(oak?3.46:2.97)),dx=w/n
     curtain(g,e,Math.min(...[0,w,w/2].map(x=>g.ground(...e.at(x))))-.7,datum-.23)
     for(let i=0;i<n;i++){
       const x=i*dx,h=i*23+f*7+levels
@@ -1038,9 +1050,16 @@ function residence(g,l,r,a,b,datum,levels,kind,faces=[0,1,2,3]){
         // Folded sill and shadow reveal on each metal rainscreen panel.
         Q(left-.016,right+.016,z+.405,z+.465,.145,'#364048')
         g.quad([P(left,z+.47,.11),P(left,z+.46,.22),P(right,z+.46,.22),P(right,z+.47,.11)],'#879194','steel')
+        // Fold the lower storeys' metal trim back to the glass. Above these
+        // the shader's inner gasket is sufficient from pedestrian eye height.
+        if(j<2){
+          for(const [inside,outside] of [[left+.059,left],[right-.058,right]])
+            g.quad([P(inside,z+.47,.084),P(outside,z+.46,.19),P(outside,z+2.91,.19),P(inside,z+2.86,.084)],'#4b555c','metal')
+          g.quad([P(left,z+2.91,.19),P(left+.059,z+2.86,.084),P(right-.058,z+2.86,.084),P(right,z+2.91,.19)],'#394145','metal')
+        }
         if(k%5===1)Q(left+.06,left+.233,z+.47,z+.91,.117,'#202f37')
       }
-      B(x,top-levels*1.54,.062,.031,levels*3.08,.077,'#686e72')
+      mullion(g,P,x,datum,top,.0235,.1005,.031,'#686e72')
     }
   }
 }
@@ -1805,13 +1824,17 @@ function geogWest(g,e,i,y,h){
         B(x,.11,.37,1.94,.2,.83,'#8e908c','concrete')
         continue
       }
-      B(x,z+1.25,.05,k*a+.11,2.63,.14,edge,'stone')
+      // Stone surrounds enclose the recess. The back is a single panel,
+      // with slim glazing bars instead of a separate solid for each muntin.
+      Q(x-k*a/2,x+k*a/2,z,z+2.5,.025,edge,'stone')
+      for(const s of [-1,1])B(x+s*(k*a/2+.023),z+1.25,.102,.104,2.5,.22,edge,'stone')
+      B(x,z+2.54,.109,k*a+.15,.144,.24,edge,'stone')
       for(let l=0;l<k;l++){
         const t=x+(l-(k-1)/2)*a
-        Q(t-a*.46,t+a*.46,z+.04,z+2.46,.135,ink)
-        Q(t-a*.415,t+a*.415,z+.11,z+2.39,.141,'#394957','darkglass')
-        for(const v of [1.3,1.86])B(t,z+v,.167,a*.88,.039,.038,ink)
-        for(const s of [-1,1])B(t+s*a*.142,z+1.86,.17,.031,1.12,.041,ink)
+        Q(t-a*.46,t+a*.46,z+.04,z+2.46,.043,ink)
+        Q(t-a*.415,t+a*.415,z+.11,z+2.39,.055,'#394957','darkglass')
+        for(const v of [1.3,1.86])B(t,z+v,.081,a*.88,.039,.038,ink)
+        for(const s of [-1,1])Q(t+s*a*.142-.016,t+s*a*.142+.016,z+1.3,z+2.42,.086,ink)
       }
       B(x,z-.048,.11,k*a+.36,.151,.36,edge,'stone')
       Q(x-k*a/2-.111,x+k*a/2+.111,z-.19,z-.116,.008,'#86847e','concrete')
@@ -1826,7 +1849,16 @@ function geogWest(g,e,i,y,h){
   // Extend the exterior flight to the actual ground and keep the walkway
   // through the supports unobstructed at the main entrance.
   const extra=Math.max(0,Math.min(11,Math.ceil((1.04+y-g.ground(...e.at(33.9,1.89)))/.163)))
-  for(let j=-extra;j<21;j++)B(35.8+j*.315,1.08+j*.163,1.89,.33,.187,1.76,'#aaa9a5','concrete')
+  for(let j=-extra;j<21;j++){
+    const x=35.8+j*.315,y=1.08+j*.163
+    const p=(u,t,d)=>P(x+u,y+t,1.89+d)
+    const slab=(a,b,c,d,uv)=>g.quad([a,b,c,d],'#aaa9a5','concrete',uv)
+    slab(p(-.165,.0935,-.88),p(.165,.0935,-.88),p(.165,.0935,.88),p(-.165,.0935,.88),[0,0,0,-1,0,-1,0,0])
+    slab(p(-.165,.0935,-.88),p(-.165,-.0935,-.88),p(-.165,-.0935,.88),p(-.165,.0935,.88),[0,0,0,-1,0,-1,0,0])
+    for(const d of [-.88,.88])slab(p(-.165,.0935,d),p(.165,.0935,d),p(.165,-.0935,d),p(-.165,-.0935,d))
+    slab(p(-.165,-.0935,-.88),p(.165,-.0935,-.88),p(.165,-.0935,.88),p(-.165,-.0935,.88))
+    slab(p(.165,.0935,-.88),p(.165,-.0935,-.88),p(.165,-.0935,.88),p(.165,.0935,.88))
+  }
   for(const d of [1.12,2.65]){
     const s=35.65-extra*.315,base=1.05-extra*.163
     bar([s,base,d],[42.29,4.44,d],.26,'#a6a6a2','concrete')

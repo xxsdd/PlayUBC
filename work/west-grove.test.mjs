@@ -29,6 +29,10 @@ test('hedges reuse canopy batches, and distant trees retain only the coarse silh
   assert.equal(canopy.getVisibleAt(1),true);
   const count=m=>m.getGeometryRangeAt(m.getGeometryIdAt(0)).indexCount;
   const nearCount=count(bark)+count(canopy);
+  const closeHedge=canopy.getGeometryIdAt(1);
+  grove.update(scene,eye.setX(45));
+  const midHedge=canopy.getGeometryIdAt(1);
+  assert.ok(canopy.getGeometryRangeAt(midHedge).indexCount<.4*canopy.getGeometryRangeAt(closeHedge).indexCount);
   grove.update(scene,eye.setX(125));
   assert.ok(count(bark)+count(canopy)<nearCount/2);
   assert.equal(canopy.getVisibleAt(1),false);
@@ -42,5 +46,6 @@ test('hedges reuse canopy batches, and distant trees retain only the coarse silh
   assert.ok(!bark.visible&&!canopy.visible);
   grove.update(scene,eye);
   assert.ok(bark.visible&&canopy.visible&&canopy.getVisibleAt(1));
+  assert.equal(canopy.getGeometryIdAt(1),closeHedge);
   assert.equal(count(bark)+count(canopy),nearCount);
 });

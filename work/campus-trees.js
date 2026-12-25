@@ -24,6 +24,7 @@ import woodland from './campus-woodland.json';
 import crownBases from './campus-crown-bases.json';
 import {broadleafCrown,crownMaterial,foliageClock} from './campus-canopy.js';
 import {libraryOaks,libraryOakCrown} from './library-oaks.js';
+import {westGrove} from './west-trees.js';
 import {residenceTreeY} from './exchange-residence.js';
 import surveys from './campus-tree-survey.json';
 
@@ -511,7 +512,7 @@ function distantTree(kind,leafOn,variant,firSilhouette){
   const other=plane.clone().rotateY(Math.PI/2),shape=mergeGeometries([plane,other]);plane.dispose();other.dispose();
   return new T.InstancedMesh(shape,material,1000);
 }
-export function campusTrees(scene){
+export function campusTrees(scene,plants){
   const litter=vergeLitter(scene);
   const loader=new T.TextureLoader(),bark=loader.load(barkURI),bough=loader.load(boughURI);
   const firSilhouette=loader.load(silhouetteURI);
@@ -657,10 +658,12 @@ export function campusTrees(scene){
       scene.add(mesh);
     });
     sets.set([kind,fine,variant].join(),{meshes,shift,stem,size,limit,count:0});
+    plants?.add(meshes,[shift,stem],true);
   }
   for(const kind of farKinds)for(const variant of [0,1]){
     const mesh=distantTree(kind,leafOn,variant,firSilhouette);mesh.count=0;mesh.frustumCulled=false;scene.add(mesh);
     sets.set([kind,'far',variant].join(),{meshes:[mesh],limit:mesh.instanceMatrix.count,count:0});
+    plants?.add([mesh],[],true);
   }
   // Dappled contact shade remains beneath a trunk even under an overcast sky.
   const disk=document.createElement('canvas');disk.width=disk.height=96;const ctx=disk.getContext('2d');
@@ -688,20 +691,48 @@ export function campusTrees(scene){
     blending:T.CustomBlending,blendSrc:T.ZeroFactor,blendDst:T.OneMinusSrcAlphaFactor,
     blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor}));
   foot.frustumCulled=false;foot.userData.noAutoCast=true;scene.add(foot);
-  function treeFeet(near){
+  function treeFeet(near,eye){
     let index=0;
+    const contact=(x,z,radius,bias)=>{
+      // Reuse the same fan as surveyed trees, following the local bank.
+      // Keep the ground in its own coordinates, even on a sloped verge.
+      const y=ground(x,z)+bias;
+      let px=x+radius,pz=z,py=ground(px,pz)+bias;
+      for(let j=0;j<fan;j++){
+        const [a,b]=circle[j+1],qx=x+a*radius,qz=z+b*radius*.91,qy=ground(qx,qz)+bias;
+        const o=9*(index*fan+j);
+        positions[o]=x;positions[o+1]=y;positions[o+2]=z;
+        positions[o+3]=px;positions[o+4]=py;positions[o+5]=pz;
+        positions[o+6]=qx;positions[o+7]=qy;positions[o+8]=qz;
+        px=qx;py=qy;pz=qz;
+      }
+      index++;
+    };
+    // The ground atlas covers the broad canopy shade. Resolve the small
+    // trunk and hedge contacts separately, in the existing decal pass.
+    for(const rows of [westGrove.roots,westGrove.hedges]){
+      for(const [x,y,z,r] of rows.values()){
+        if(index>=limit/2)break;
+        const d2=(x-eye.x)**2+(z-eye.z)**2;
+        if(d2>48**2||Math.abs(y-ground(x,z))>.14)continue;
+        const radius=rows===westGrove.roots ? .98 : Math.min(1.68,1.41*r);
+        contact(x,z,radius*(1.-T.MathUtils.smoothstep(d2,35**2,48**2)),.026);
+      }
+    }
     for(const [ds,t] of near){
       if(ds>85**2||index===limit)break;
       const girth=t.oak?.dbh||t.dbh;
       const radius=girth?Math.max(.60,Math.min(3.54,.39+girth*2.82)):
         Math.max(.55,Math.min(3.45,t.width*t.h*(t.kind===2?.14:.11)));
       const bias=t.oak?.024:.058;
-      const points=circle.map(([a,b])=>{const x=t.x+a*radius,z=t.z+b*radius*.91;return [x,ground(x,z)+bias,z];});
-      const centre=[t.x,ground(t.x,t.z)+bias,t.z];
-      for(let j=0;j<fan;j++)positions.set([...centre,...points[j],...points[j+1]],(index*fan+j)*9);
-      index++;
+      contact(t.x,t.z,radius,bias);
     }
-    geo.setDrawRange(0,index*fan*3);geo.attributes.position.needsUpdate=true;
+    geo.setDrawRange(0,index*fan*3);
+    geo.attributes.position.clearUpdateRanges();
+    if(index){
+      geo.attributes.position.addUpdateRange(0,index*fan*9);
+      geo.attributes.position.needsUpdate=true;
+    }
   }
   let lastX=Infinity,lastZ=Infinity,wasMap=null,lastEconomy=null;
   const budgetCounts=new Uint16Array((detailedKinds.length+1)*3*2);
@@ -716,7 +747,7 @@ export function campusTrees(scene){
     for(let x=cx-span;x<=cx+span;x++)for(let z=cz-span;z<=cz+span;z++)for(const t of cells.get(x+','+z)??[]){
       const d=(eye.x-t.x)**2+(eye.z-t.z)**2;if(d<reach*reach)near.push([d,t]);
     }
-    near.sort((a,b)=>a[0]-b[0]);treeFeet(near);for(const s of sets.values())s.count=0;
+    near.sort((a,b)=>a[0]-b[0]);treeFeet(near,eye);for(const s of sets.values())s.count=0;
     budgetCounts.fill(0);
     const localWinter=!leafOn&&Math.hypot(eye.x-junction.center[0],eye.z-junction.center[1])<355;
     for(const [ds,t] of near){

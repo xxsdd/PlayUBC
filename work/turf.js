@@ -405,6 +405,7 @@ function groundDetail(litter,limit,meadow=false){
   mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(limit*3),3).setUsage(T.DynamicDrawUsage);
   mesh.count=0;mesh.receiveShadow=true;mesh.frustumCulled=false;mesh.userData.noAutoCast=true;
   mesh.name=litter?'Ground leaf litter':meadow?'Short sward':'Meadow tufts';
+  mesh.userData.groundDetail=true;
   return mesh;
 }
 // A single tangent basis per streamed metre. Rotate the local X/Z plane
@@ -431,13 +432,14 @@ function flushPatches(mesh){
     attribute.needsUpdate=true;
   }
 }
-export function nearbyBlades(scene){
+export function nearbyBlades(scene,plants){
   let rich=false;
   const large=!globalThis.__ubcMobile;
   const tufts=groundDetail(false,large?12400:6200),leaves=groundDetail(true,large?1550:1040);
   const sward=groundDetail(false,large?14900:9000,true);
   const clearance=plantingClearance(),patches=new Map();
   scene.add(sward,tufts,leaves);
+  for(const m of [sward,tufts,leaves])plants?.add([m],[m.instanceColor,m.geometry.attributes.patchEdge]);
   const matrix=new T.Object3D(),colour=new T.Color(),up=new T.Vector3(0,1,0),normal=new T.Vector3();
   function add(mesh,end){
     if(mesh.count>=mesh.instanceMatrix.count)return;

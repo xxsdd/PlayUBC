@@ -271,7 +271,7 @@ function siteMaterials(dark){
         if(abs(libPos.z+263.1)<7.25 && libPos.x> -38.4){
           float ribs=0.;
           float sideLight=0.;
-          for(int j=0;j<10;j++){
+          for(int j=0;j<min(10,textureSize(pane_heights,0).x);j++){
             float dist=1.2+float(j)*1.97;
             vec2 hit=vec2(libPos.z+263.1,libPos.y-108.28)+slope*vec2(bayWidth,stepHeight)*dist;
             vec2 curve=vec2(hit.x,max(0.,hit.y))/vec2(6.76,3.49);

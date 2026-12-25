@@ -16,12 +16,20 @@ export function roomLayout(points,site,finish){
   return [role*8+variant,strength];
 }
 
+// Opaque masonry uses world-space textures. Reuse its spare UVs to interpolate
+// terrain grade along a wall, including basement faces buried below the DEM.
+export function wallGradeUV(points,ground){
+  if(points.length!==4)return;
+  const [a,b,,d]=points;
+  if(Math.abs(a[1]-b[1])>.02||Math.abs(d[1]-a[1])<1.1||
+     (a[0]-b[0])**2+(a[2]-b[2])**2<1.21)return;
+  const l=ground(a[0],a[2]),r=ground(b[0],b[2]);
+  return [l,0,r,0,r,1,l,1];
+}
+
 // Reuse the existing paired furniture and back-wall atlas. Coordinates for
 // tall curtain walls repeat only at floor boundaries, never mid-window.
 export const roomsGLSL=`
-  vec3 ray=inverseTransformDirection(normalize(vViewPosition),viewMatrix);
-  vec3 N=inverseTransformDirection(normal,viewMatrix);
-  vec3 U=normalize(vec3(N.z+.0001,0.,-N.x));
   vec2 ext=edges27.xy+edges27.zw;
   vec2 bays=max(vec2(1.),floor(ext/vec2(3.8,4.15)+.5));
   vec2 panel=faceST*bays;
@@ -30,18 +38,43 @@ export const roomsGLSL=`
   float roomID=floor(westRoom.x+.5);
   float role=floor(roomID*.125);
   float variant=mod(roomID+floor(panel.x)+3.*floor(panel.y),8.);
-  vec2 shift=vec2(dot(ray,U),ray.y)/max(.54,abs(dot(ray,N)));
-  vec2 back=clamp(uv-.19*shift,.01,.99);
-  vec2 front=clamp(uv-.055*shift,.01,.99);
-  vec2 origin=vec2(variant,5.-role)+.035;
-  vec3 wall=texture2D(insideAtlas,(origin+vec2(0.,6.)+.93*back)/vec2(8.,12.)).rgb;
-  vec4 furniture=texture2D(insideAtlas,(origin+.93*front)/vec2(8.,12.));
-  vec3 interior=mix(wall,furniture.rgb,furniture.a);
+  // Fade to the room's average before the furniture is subpixel. Keep the
+  // window light, blinds and occupancy on the skyline without atlas reads.
+  vec2 pixel=fwidth(panel);
+  float detail=1.-smoothstep(66.,115.,length(vViewPosition));
+  vec3 interior=role==0.?vec3(.23):vec3(.42,.40,.36);
+  if(detail>0.){
+    vec3 ray=inverseTransformDirection(normalize(vViewPosition),viewMatrix);
+    vec3 N=inverseTransformDirection(normal,viewMatrix);
+    vec3 U=normalize(vec3(N.z+.0001,0.,-N.x));
+    // Intersect the ray with the room returns before sampling the back wall.
+    // At a grazing angle the jamb or ceiling occludes the desk behind it.
+    vec2 shift=-vec2(dot(ray,U),ray.y)/max(.43,abs(dot(ray,N)));
+    vec2 slope=shift*vec2(.57,.82)/max(ext/bays,vec2(1.6,1.9));
+    vec2 hit=mix(uv,1.-uv,step(vec2(0.),slope))/max(abs(slope),vec2(.0001));
+    float depth=min(1.,min(hit.x,hit.y));
+    vec2 back=uv+slope*depth;
+    vec2 front=clamp(uv+.23*slope,.01,.99);
+    vec2 origin=vec2(variant,5.-role)+.035;
+    // Clamp the mip level so neighbouring atlas cells do not bleed through.
+    float lod=clamp(log2(max(1.,max(pixel.x*192.,pixel.y*128.))),0.,3.);
+    vec3 wall=textureLod(insideAtlas,(origin+vec2(0.,6.)+.93*back)/vec2(8.,12.),lod).rgb;
+    vec4 furniture=textureLod(insideAtlas,(origin+.93*front)/vec2(8.,12.),lod);
+    bool readingLamp=role==1.&&mod(variant,3.)>.5;
+    vec2 glow=readingLamp?(back-vec2(mix(.74,.26,mod(variant,2.)),.52))*vec2(2.6,2.2)
+                         :(back-vec2(.5,.86))*vec2(1.67,2.65);
+    float halo=max(0.,1.-dot(glow,glow));
+    wall*=.83+.53*halo*halo;
+    float plane=hit.y<hit.x?(slope.y>0.?.53:.13):.36;
+    wall=mix(vec3(plane*(.47+.64*depth)),wall,smoothstep(.92,1.,depth));
+    interior=mix(interior,mix(wall,furniture.rgb,furniture.a*smoothstep(.17,.28,depth)),detail);
+  }
   vec2 rim=min(uv,1.-uv);
   float shade=.58+.42*smoothstep(.0,.125,min(rim.x,rim.y));
-  float blind=smoothstep(.985-.049*variant,1.-.049*variant,uv.y)*step(.5,role)*step(role,2.);
+  float hem=.992-.059*variant;
+  float blind=smoothstep(hem-.5*pixel.y,hem+.5*pixel.y+.002,uv.y)*step(.5,role)*step(role,2.);
   float slat=groove(uv.y*31.,.09);
-  interior=mix(interior,vec3(.7,.67,.57)*(.95-.32*slat),blind);
+  interior=mix(interior,vec3(.67,.63,.56)*(.76-.18*slat+.24*smoothstep(hem,hem+.024,uv.y)),blind);
   float falloff=.69+.39*uv.y+.11*sin(uv.x*3.14159);
   vec3 lamp=role==1.||role==0.?vec3(1.47,.87,.42):mix(vec3(1.3,.98,.64),vec3(1.04,1.08,1.05),variant*.10);
   diffuseColor.rgb*=shade*(skin>10.5&&skin<11.5?.26:.42);

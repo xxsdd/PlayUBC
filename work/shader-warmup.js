@@ -1,4 +1,4 @@
-import {BufferAttribute,DynamicDrawUsage,Vector3,Frustum,Matrix4,Sphere,Box3,Group,MeshLambertMaterial,DoubleSide} from 'three';
+import {BufferAttribute,BufferGeometry,DynamicDrawUsage,Vector3,Frustum,Matrix4,Sphere,Box3,Group,MeshLambertMaterial,DoubleSide} from 'three';
 
 // Split only the static, world-space terrain and facade index lists. A single
 // draw per material remains, but triangles in cells behind the camera are
@@ -10,7 +10,7 @@ function cellIndex(mesh,margin){
   const cells=new Map(),pt=new Vector3();
   for(let i=0;i<length;i+=3){
     pt.fromBufferAttribute(pos,idx?idx[i]:i);
-    const key=Math.floor(pt.x/140)*4096+Math.floor(pt.z/140);
+    const key=Math.floor(pt.x/72)*4096+Math.floor(pt.z/72);
     let cell=cells.get(key);
     if(!cell){cell={box:new Box3(),ids:[]};cells.set(key,cell)}
     for(let j=i;j<i+3;j++){
@@ -22,7 +22,7 @@ function cellIndex(mesh,margin){
   for(const cell of cells.values()){
     cell.ids=new Index(cell.ids);
     cell.sphere=cell.box.getBoundingSphere(new Sphere());
-    cell.sphere.radius+=28;
+    cell.sphere.radius+=16;
   }
   const buf=new BufferAttribute(new Index(length),1).setUsage(DynamicDrawUsage);
   g.setIndex(buf);
@@ -54,16 +54,60 @@ function viewCells(scene,camera,mobile){
 }
 
 
+// The wall builder emits each triangle or quad with its own consecutive
+// vertices. Drop only complete thin faces, never one half of a window bay.
+// Both meshes share vertex buffers. Shadow and colour passes use the same LOD.
+export function wallShell(g){
+  if(!g.index||g.index.count<1200)return g;
+  const p=g.attributes.position,idx=g.index.array,kept=new idx.constructor(idx.length);
+  const a=new Vector3(),b=new Vector3(),c=new Vector3(),other=new Vector3();
+  let n=0;
+  for(let i=0;i<idx.length;){
+    const quad=idx[i]===idx[i+3]&&idx[i+2]===idx[i+4];
+    a.fromBufferAttribute(p,idx[i]);
+    b.fromBufferAttribute(p,idx[i+1]).sub(a);
+    c.fromBufferAttribute(p,idx[i+2]).sub(a);
+    let area=b.cross(c).length();
+    if(quad)area+=other.fromBufferAttribute(p,idx[i+5]).sub(a).cross(c).length();
+    const end=i+(quad?6:3);
+    if(area>=.82){while(i<end)kept[n++]=idx[i++];}
+    i=end;
+  }
+  if(!n||n>idx.length*.85)return g;
+  const shell=new BufferGeometry();
+  for(const k of ['position','normal','color'])if(g.attributes[k])shell.setAttribute(k,g.attributes[k]);
+  shell.setIndex(new BufferAttribute(kept.slice(0,n),1));
+  shell.boundingSphere=g.boundingSphere;shell.boundingBox=g.boundingBox;
+  return shell;
+}
+
 // Mesh detail and shader preparation use the same view. Keep the near
 // shadow casters, but never compile the whole city just to enter a street.
 export function viewScope(renderer,scene,camera,mobile=false){
   const updateCells=viewCells(scene,camera,mobile);
-  const bounds=new Sphere(),hidden=[],distant=[];
+  const bounds=new Sphere(),box=new Box3(),hidden=[],distant=[];
+  const outlines=new WeakMap(),finishes=new WeakMap();
   const facade=new MeshLambertMaterial({vertexColors:true,side:DoubleSide});
   const previous=new Vector3(Infinity,0,0),view=new Frustum(),matrix=new Matrix4();
   const parallel=renderer.extensions.has('KHR_parallel_shader_compile');
   const batch=new Group();
+  const previews=new WeakMap(),waiting=new Map(),pending=new Set();
+  let delay=0;
+  function warmGrove(){
+    // Alpha-cut foliage cannot use a solid proxy. Prepare one example of
+    // each shared canopy shader, even when the grove starts out of view.
+    const seen=new Set();
+    scene.traverse(o=>{
+      if(!o.userData.sharedFoliage)return;
+      if(seen.has(o.material)||prepared.get(o)===o.material)return;
+      seen.add(o.material);
+      const leaf=Object.create(o);leaf.children=[];batch.children.push(leaf);
+    });
+  }
   let prepared=new WeakMap(),lastTarget;
+  function exchange(o,material,geometry=o.geometry){
+    distant.push(o,o.material,o.geometry);o.material=material;o.geometry=geometry;
+  }
   function detail(o){
     if(!o.isMesh||!o.frustumCulled||o.isInstancedMesh||o.isBatchedMesh||o.isSkinnedMesh||o.userData.campusGrid)return;
     const g=o.geometry;
@@ -72,11 +116,32 @@ export function viewScope(renderer,scene,camera,mobile=false){
     // Preserve terrain, sky and the skyline. Beyond scan range the full-size
     // facades keep their vertex colours and room lights, without compiling
     // a different surface shader for every block behind the foreground.
-    if(bounds.radius>180)return;
-    const distance=bounds.distanceToPoint(camera.position);
-    if(distance<(mobile?110:161)+.45*bounds.radius)return;
-    if(g.attributes.finishType&&o.name.endsWith('/wall')){
-      distant.push(o,o.material);o.material=facade;
+    const site=o.userData.surveyShell;
+    if(bounds.radius>180&&!site)return;
+    const range=mobile?92:158;
+    const wall=g.attributes.finishType&&o.name.endsWith('/wall');
+    if(bounds.distanceToPoint(camera.position)<range&&!site&&!wall)return;
+    if(!g.boundingBox)g.computeBoundingBox();
+    const distance=box.copy(g.boundingBox).applyMatrix4(o.matrixWorld).distanceToPoint(camera.position);
+    // Keep the actual silhouette in the shadow map behind the player,
+    // without submitting sub-window trim for the entire outer cascade.
+    if(distance<range&&(!wall||distance<72||view.intersectsBox(box)))return;
+    if(site){
+      // Keep the building silhouettes and per-room lighting across campus.
+      // Skip per-site material scan decodes for panels too far to resolve.
+      const m=o.material;
+      let far=finishes.get(m);
+      if(!far){
+        far=new MeshLambertMaterial({color:m.color,side:DoubleSide,emissive:m.emissive});
+        finishes.set(m,far);
+      }
+      far.emissiveIntensity=m.emissiveIntensity;
+      exchange(o,far);
+      return;
+    }
+    if(wall){
+      if(!outlines.has(g))outlines.set(g,wallShell(g));
+      exchange(o,facade,outlines.get(g));
     }else if(!g.attributes.finishType&&bounds.radius>27){
       return;
     }else if(!g.attributes.finishType||!o.name.endsWith('/window')){
@@ -89,6 +154,52 @@ export function viewScope(renderer,scene,camera,mobile=false){
     prepared.set(o,o.material);
     const leaf=Object.create(o);leaf.children=[];batch.children.push(leaf);
   }
+  // Draw the actual destination immediately. Only first-use surface shaders
+  // get a temporary diffuse finish, with their own colours and night lights.
+  function preview(o){
+    const m=o.material;
+    const grass=o.userData.groundDetail;
+    if(!grass&&(!o.isMesh||o.isSkinnedMesh||o.isBatchedMesh||!m?.isMeshStandardMaterial||
+        m.alphaTest>0||o.name.endsWith('/sign')))return;
+    if(!o.layers.test(camera.layers)||o.frustumCulled&&!view.intersectsObject(o))return;
+    if(!pending.has(m)&&renderer.properties.get(m).currentProgram)return;
+    if(!pending.has(m)&&!waiting.has(m)){
+      const leaf=Object.create(o);
+      leaf.children=[];leaf.material=m;leaf.geometry=o.geometry;
+      const g=o.geometry;
+      if(!g.boundingBox)g.computeBoundingBox();
+      leaf.priority=grass?12:box.copy(g.boundingBox).applyMatrix4(o.matrixWorld).distanceToPoint(camera.position);
+      waiting.set(m,leaf);
+    }
+    // The draped lawn is already present. Do not draw uncut litter cards
+    // or blades until their first alpha-tested program is usable.
+    if(grass){hidden.push(o);o.visible=false;return}
+    let proxy=previews.get(m);
+    if(!proxy){
+      proxy=new MeshLambertMaterial({vertexColors:m.vertexColors,side:DoubleSide,
+        transparent:m.transparent,depthWrite:m.depthWrite});
+      previews.set(m,proxy);
+    }
+    proxy.color.copy(m.color);proxy.emissive.copy(m.emissive);
+    proxy.emissiveIntensity=m.emissiveIntensity;proxy.opacity=m.opacity;
+    exchange(o,proxy);
+  }
+  function stream(target){
+    if(delay>0){delay--;return}
+    if(pending.size||!waiting.size)return;
+    const next=Array.from(waiting.values()).sort((a,b)=>a.priority-b.priority);
+    for(const leaf of next){
+      waiting.delete(leaf.material);pending.add(leaf.material);batch.children.push(leaf);
+      if(batch.children.length===4)break;
+    }
+    const prior=renderer.getRenderTarget();
+    try{
+      renderer.setRenderTarget(target);
+      renderer.compileAsync(batch,camera,scene).catch(e=>console.warn('Material streaming',e))
+        .finally(()=>pending.clear());
+    }catch(e){pending.clear();throw e}
+    finally{renderer.setRenderTarget(prior)}
+  }
 
   return (target,draw,progress)=>{
     const changed=target!==lastTarget;
@@ -100,11 +211,19 @@ export function viewScope(renderer,scene,camera,mobile=false){
     if(auto)scene.updateMatrixWorld();
     scene.matrixWorldAutoUpdate=false;
     try{
+      camera.updateMatrixWorld();
+      view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
       scene.traverseVisible(detail);
-      if(jump&&parallel){
-        camera.updateMatrixWorld();
-        view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      const progressive=parallel&&renderer.properties;
+      if(progressive&&(jump||delay||waiting.size||pending.size)){
+        if(jump)delay=changed?18:3;
+        waiting.clear();
+        scene.traverseVisible(preview);
+        if(!changed)stream(target);
+      }
+      if(jump&&parallel&&(changed||!progressive)){
         scene.traverseVisible(prepare);
+        if(mobile)warmGrove();
         if(batch.children.length){
           // compileAsync submits the batch before returning; only polling
           // continues asynchronously. Restore live objects immediately.
@@ -121,7 +240,9 @@ export function viewScope(renderer,scene,camera,mobile=false){
       scene.matrixWorldAutoUpdate=auto;
       batch.children.length=0;
       for(const o of hidden)o.visible=true;
-      for(let i=0;i<distant.length;i+=2)distant[i].material=distant[i+1];
+      for(let i=0;i<distant.length;i+=3){
+        distant[i].material=distant[i+1];distant[i].geometry=distant[i+2];
+      }
       hidden.length=distant.length=0;
     }
   };

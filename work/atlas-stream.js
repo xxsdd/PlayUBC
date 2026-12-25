@@ -61,7 +61,7 @@ export function probeGrid(){
   return {texture,field,origin,update};
 }
 // Park immutable survey buffers in CPU memory. Only nearby trims, railings,
-// lintels etc. are resident on GPU. A 52 m band prevents churn near tile edges.
+// lintels etc. are resident on GPU. A wider exit radius prevents edge churn.
 const tiles=new Map();
 let trimX=Infinity,trimZ=Infinity,trimMap;
 export function stageTrim(mesh){
@@ -86,7 +86,7 @@ export function streamTrim(eye,map){
     for(const rec of cells){
       const {mesh,b,geo}=rec;
       const dx=Math.max(b.min.x-eye.x,0,eye.x-b.max.x),dz=Math.max(b.min.z-eye.z,0,eye.z-b.max.z);
-      const range=globalThis.__ubcMobile?(rec.active?106:82):(rec.active?232:180);
+      const range=globalThis.__ubcMobile?(rec.active?86:62):(rec.active?148:116);
       const active=dx*dx+dz*dz<range*range;
       if(!active&&rec.active){geo.dispose();state.evictions++;}
       rec.active=active;mesh.visible=active&&!map;

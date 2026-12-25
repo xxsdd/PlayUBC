@@ -46,8 +46,7 @@ float obscurance(vec3 p,vec3 n){
   if(mod(gl_FragCoord.y,2.)<1.)dir=-dir;
   float total=0.,foot=0.;
   float size=min(.08,.73*proj[1][1]*.5/(-p.z));
-  for(int i=0;i<16;i++){
-    if(float(i)>=steps)break;
+  for(int i=0;i<int(steps);i++){
     float r=(float(i)+.58)/steps;
     vec3 v=pos(tap+dir*vec2(px.x/px.y,1.)*(size*r*r+1.7*px.y))-p;
     float d2=dot(v,v);
@@ -69,8 +68,7 @@ vec3 reflected(vec3 p,vec3 n,vec3 base,float mask){
   if(dot(ray,upView)<.018)return base;
   float limit=tier>2.5?36.:tier>2.?28.:22.;
   float last=.055,prev=-1.;
-  for(int i=1;i<=36;i++){
-    if(float(i)>limit)break;
+  for(int i=1;i<=int(limit);i++){
     float t=.08+float(i)*(.064+float(i)*31./(limit*limit));
     vec3 q=p+ray*t;
     if(q.z>-.18)break;
@@ -110,8 +108,7 @@ vec3 diffuseTransfer(vec3 p,vec3 n,vec3 base){
   vec2 rad=min(.18,proj[1][1]*1.6/max(.5,-p.z))*vec2(px.x/px.y,1.);
   vec3 gain=vec3(0.);
   float weights=0.;
-  for(int i=0;i<20;i++){
-    if(float(i)>=samples)break;
+  for(int i=0;i<int(samples);i++){
     float t=(float(i)+.42)/samples;
     vec2 st=tap+dir*rad*(.12+.88*t)*sqrt(t);
     dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
@@ -180,8 +177,7 @@ vec3 airColumn(vec3 p){
   float radiance=0.;
   float offset=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
   float taps=tier>2.5?22.:9.;
-  for(int i=0;i<22;i++){
-    if(float(i)>=taps)break;
+  for(int i=0;i<int(taps);i++){
     float t=(float(i)+offset)/taps;
     vec3 q=start+delta*t;
     vec2 edge=min(q.xy,1.-q.xy);

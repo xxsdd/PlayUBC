@@ -1,6 +1,6 @@
 import {gardenTile,tileUV} from './rose-tiles.js';
 import {avenueSites} from './boulevard-buildings.js';
-import {roomLayout,roomsGLSL,porchWash} from './west-finish.js';
+import {roomLayout,roomsGLSL,porchWash,wallGradeUV} from './west-finish.js';
 import {boxwoodMaterial,leafUV} from './rose-leaves.js';
 import {mapleMaterial} from './garden-leaves.js';
 import {stageTrim} from './atlas-stream.js';
@@ -268,7 +268,13 @@ function finish(key,labels,site,skins,fixtures){
     `;
     code+=bindWalls(shader,scans,slots);
     if(street&&key==='wall'){
-      code+=porchWash(shader,fixtures);
+      code+=`
+        // UV.y below zero marks a tread/riser joint. Give each joint a
+        // tight penumbra without shadow decals or additional light passes.
+        float joint=max(-faceST.y,0.);
+        float soffit=step(.78,-inverseTransformDirection(nonPerturbedNormal,viewMatrix).y);
+        diffuseColor.rgb*=1.-range*(.45*joint*joint*joint*joint+.24*soffit);
+      `+porchWash(shader,fixtures);
       if(site==='VBL10284')code+=`
         float level=stageP.y-(local.x< -704.6?82.23:83.68);
         float ceiling=exp(-1.6*abs(mod(level,3.13)-2.48));
@@ -277,14 +283,17 @@ function finish(key,labels,site,skins,fixtures){
       code+=`
         // Broader washes below parapets and at vertical returns complement
         // the short bevel pass. Leave trim and horizontal paving alone.
-        if(skin<2.5&&N.y<.25){
+        if(skin<2.5&&N.y<.25&&range>0.){
           vec2 span=edges27.xy+edges27.zw;
           float face=range*smoothstep(1.1,2.8,min(span.x,span.y));
-          float stain=smoothstep(.28,.81,texture2D(detailBits,p*vec2(.135,.012)).b+.46*fleck.g);
-          float eave=1.-smoothstep(.025,.33+.83*stain,edges27.w);
-          float corner=1.-smoothstep(0.,.23+.18*stain,min(edges27.x,edges27.z));
-          diffuseColor.rgb*=1.+face*(.11*mottling.b+.069*(stain-.5)-.145*corner-eave*(.19+.13*stain));
-          roughnessFactor+=face*(.044*stain+.042*eave);
+          vec2 runoff=texture2D(detailBits,p*vec2(.067,.003)).gb;
+          float stain=smoothstep(.39,.87,runoff.y+.31*fleck.g+.37*(runoff.x-.5));
+          float eave=1.-smoothstep(.025,.32+1.31*stain,edges27.w);
+          float corner=1.-smoothstep(0.,.23+.29*stain,min(edges27.x,edges27.z));
+          float grade=1.-smoothstep(.04,.47+.52*stain,stageP.y-faceST.x+.09*fleck.r);
+          float patina=.19*corner+eave*(.21+.19*stain)+.053*stain;
+          diffuseColor.rgb*=1.+face*(.13*mottling.b-patina*vec3(.91,.97,1.)-grade*vec3(.34,.31,.37));
+          roughnessFactor=min(.99,roughnessFactor+face*(.056*stain+.062*eave+.05*grade));
         }
         if(skin>4.5&&skin<5.5){
           float plank=p.y/.16;
@@ -509,6 +518,7 @@ export function exchangeBuilder(scene,building){
   function face(points,col,finish='stone',st=null){
     const type=types.indexOf(finish);
     if(type===-1)throw Error('Missing surface '+finish);
+    if(street&&type<=2&&!st)st=wallGradeUV(points,ground);
     if(finish==='boxwood')st=leafUV(points);
     if(finish==='gardenTile'||finish==='courtTile')st=tileUV(points,finish==='courtTile');
     const key=finish==='gardenTile'||finish==='courtTile'||finish==='boxwood'?finish:type===20?'maple':type===19?'pond':type<10||type>=17?'wall':type<13?'window':type===14?'light':type===15?'sign':'clear';
@@ -594,6 +604,7 @@ export function exchangeBuilder(scene,building){
       if(!shared.has(b.key))shared.set(b.key,finish(b.key,labels,building[6],skins,fixtures));
       const mesh=new T.Mesh(geometry,shared.get(b.key));
       mesh.name=building[6]+'/'+id;mesh.receiveShadow=true;
+      mesh.userData.sharedFoliage=b.key==='maple'||b.key==='boxwood';
       mesh.castShadow=building[6]!=='South Promenade'&&(b.key==='wall'||b.key==='window'||b.key==='maple'||b.key==='boxwood');
       if(b.key==='maple')mesh.customDepthMaterial=mapleDepth??=new T.MeshDepthMaterial({
         depthPacking:T.RGBADepthPacking,map:mesh.material.map,alphaTest:.5,side:T.DoubleSide

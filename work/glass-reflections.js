@@ -156,7 +156,9 @@ vec3 paneLocal(vec3 p,vec3 n,vec3 r,vec3 background,vec3 light,float distanceToE
   float transmission=1.;
   // Offset by part of one texel so grazing rays leave the source facade.
   vec3 start=p+vec3(n.x,0.,n.z)*1.8;
-  for(int i=0;i<7;i++){
+  // The height field spans the campus. Use a uniform bound to avoid
+  // expanding the complete roof/foliage trace seven times in ANGLE.
+  for(int i=0;i<min(7,textureSize(pane_heights,0).x);i++){
     vec3 q=start+r*reach[i];
     vec2 uv=(q.xz-pane_bounds.xy)*pane_bounds.zw;
     if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))break;

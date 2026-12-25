@@ -82,15 +82,20 @@ function mallFace(g,r,y,top,label,type,retail){
   }
   if(!label||retail)return;
   const span=Math.min(w*.86,Math.max(4.8,label.length*.29)),accent=arts?red:blue;
-  B(m,1.55,.635,4.4,3.72,.48,dark);
+  // Keep the glass behind a folded metal portal, with a threshold clear
+  // of the surrounding masonry and under the canopy.
+  B(m,1.55,.563,4.4,3.72,.34,dark);
+  B(m,2.95,.865,4.42,.33,.38,dark);
+  B(m,.071,.89,4.42,.105,.41,silver,'steel');
   for(const s of [-1,1]){
+    B(m+s*2.15,1.4,.856,.115,2.8,.39,dark);
     for(let i=0;i<2;i++){
       const x=m+s*(.521+1.05*i);
-      Q(x-.485,x+.485,.12,2.74,.889,'#698188','glass');
-      B(x+.492*s,1.41,.92,.075,2.79,.13,silver);
-      B(x,1.31,.953,.97,.058,.028,ivory);
+      Q(x-.485,x+.485,.12,2.74,.76,'#698188','glass');
+      B(x+.492*s,1.41,.79,.075,2.79,.13,silver);
+      B(x,1.31,.823,.97,.058,.028,ivory);
     }
-    B(m+s*.145,1.25,1.01,.064,.82,.07,ivory);
+    B(m+s*.145,1.25,.885,.064,.82,.07,ivory);
     bar([m+s*(span*.5-.29),3.39,2.22],[m+s*(span*.5-.29),4.27,.53],.041,dark);
   }
   B(m,3.25,1.39,span+.29,.19,2.31,arts?red:silver);
@@ -113,6 +118,7 @@ export function mallFronts(g,buildings){
 }
 
 function entranceSteps(g){
+  const tread=[0,-1,0,0,0,0,0,-1],riser=[0,0,0,-1,0,-1,0,0]
   for(const {wall,m,w,d,n,rise,baseRise} of flights){
     // The terrain slopes both along and across the broad stairs. Follow the
     // same local grade as landingRise, including at the two outer stringers.
@@ -124,11 +130,13 @@ function entranceSteps(g){
         return [x,g.ground(x,z)+height-drop,z]
       }
       for(let j=0;j<span;j++){
-        const strip=(a,b,col)=>g.quad([p(j,a),p(j,b),p(j+1,b),p(j+1,a)],col,'stone')
+        const strip=(a,b,col)=>g.quad([p(j,a),p(j,b),p(j+1,b),p(j+1,a)],col,'stone',i&&a===t?tread:null)
         const parts=Math.ceil((end-.072-t)/1.8)
         for(let k=0;k<parts;k++)strip(t+(end-.072-t)*k/parts,t+(end-.072-t)*(k+1)/parts,(j+k)%2?'#b9b6ae':'#b5b3aa')
         strip(end-.072,end,ivory)
-        g.quad([p(j,end),p(j,end,rise+.01),p(j+1,end,rise+.01),p(j+1,end)],'#928e84','concrete')
+        // On a raised landing the last riser must also close the plinth.
+        const drop=i===n-1?height+.05:rise+.01
+        g.quad([p(j,end),p(j,end,drop),p(j+1,end,drop),p(j+1,end)],'#928e84','concrete',riser)
       }
       for(const j of [0,span])g.quad([p(j,t),p(j,end),p(j,end,height+.1),p(j,t,height+.1)],'#a5a196','concrete')
     }

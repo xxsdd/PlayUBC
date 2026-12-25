@@ -1,4 +1,6 @@
-import {world,bounds,canWalk,onLand,dist,clamp} from './simulation.js';
+import {world,bounds,canWalk,onLand,inside,dist,clamp} from './simulation.js';
+import {at as gardenPoint} from './rose-levels.js';
+import {xy as campusPoint} from './boulevard-plan.js';
 
 // A spatial index keeps local map and street lookups independent of campus size.
 const cellSize=120,cells=new Map(),streetPlaces=new Map(),streetLabels=[];
@@ -133,6 +135,64 @@ export function nearestStreet(p){
     }
   }
   return nearest;
+}
+
+// The walk selector uses two surveyed coordinate frames. Keep the caption,
+// position and aim together by ID, even where two views share a caption.
+export function campusViews(stops,options){
+  const views=[null];
+  for(let i=1;i<options.length;i++){
+    const id=Number(options[i].value),point=id<55?gardenPoint:campusPoint;
+    const [x,z,u,v,pitch]=stops[id];
+    const name=options[i].text.replace(/^\d+\s+/,'');
+    views[id]={name,pos:point(x,z),center:point(u,v),pitch:pitch*Math.PI/180};
+  }
+  return views;
+}
+
+function footprintDistance(p,rings){
+  if(inside(p,rings[0])&&!rings.slice(1).some(r=>inside(p,r)))return 0;
+  let best=Infinity;
+  for(const ring of rings)for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+    const a=ring[j],b=ring[i],dx=b[0]-a[0],dz=b[1]-a[1],x=p[0]-a[0],z=p[1]-a[1];
+    const t=clamp((x*dx+z*dz)/(dx*dx+dz*dz||1),0,1);
+    best=Math.min(best,(x-t*dx)**2+(z-t*dz)**2);
+  }
+  return Math.sqrt(best);
+}
+
+// Large buildings can span an entire block. A doorway across the block
+// should not make a pond on the next street appear closer than this wall.
+export function districtLookup(landmarks,featured){
+  const districts=[...landmarks].filter(([id,v])=>!v.kind&&v.center&&id&&!/^\d+$/.test(id))
+    .map(([id,v])=>[v.name??id,v]);
+  const known=new Set(districts.map(([name])=>name));
+  return (p,previous='',roofOnly=false)=>{
+    let title='',best=44;
+    function consider(name,d){
+      const score=d-(featured.has(name)?8:0)-(name===previous?6:0);
+      if(score<best){best=score;title=name}
+    }
+    if(!roofOnly)for(const [name,v] of districts)consider(name,Math.min(dist(p,v.center),dist(p,v.pos)));
+    const radius=roofOnly?0:24;
+    for(const {type,data} of nearby(p,radius)){
+      if(type!=='buildings'||!known.has(data.name))continue;
+      const d=footprintDistance(p,data.rings);
+      if(d<=radius)consider(data.name,d);
+    }
+    return title;
+  };
+}
+
+export function mapSelection(p,views,district){
+  // A tap on a viewpoint must preserve the chosen subject. For a tap on a
+  // roof, use the original polygon, not the road at the safe landing point.
+  let title='',best=.8;
+  for(let i=1;i<views.length;i++){
+    const d=dist(p,views[i].pos);
+    if(d<best){best=d;title=views[i].name}
+  }
+  return title||district(p,'',true);
 }
 export function searchCatalog(catalog,text='',limit=12){
   const query=lower(text),terms=query.split(' ').filter(Boolean),rows=[];

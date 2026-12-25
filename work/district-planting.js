@@ -28,7 +28,7 @@ function hash(x,z,seed){
 }
 // Repeatable clusters stay in the same planting bed after changing tiles.
 // Keep open a full plant radius at the edge of paths, water and buildings.
-export function districtPlanting(scene){
+export function districtPlanting(scene,plants){
   const limit=2200,mesh=new T.InstancedMesh(shrub(),shrubMaterial(),limit);
   mesh.name='UBC surveyed planting beds';mesh.frustumCulled=false;
   mesh.receiveShadow=true;mesh.count=0;
@@ -38,6 +38,7 @@ export function districtPlanting(scene){
   // before warm-up so the first occupied block doesn't require a new shader.
   mesh.setColorAt(0,shade);
   mesh.instanceColor.setUsage(T.DynamicDrawUsage);
+  plants?.add([mesh],[mesh.instanceColor]);
   let lastX=Infinity,lastZ=Infinity,economy;
   return (eye,map)=>{
     mesh.visible=!map;
@@ -58,14 +59,16 @@ export function districtPlanting(scene){
       const height=w*(.64+.20*drift+hash(i,j,63790)*.51);
       const f=1.-T.MathUtils.smoothstep(d2,(radius-11)**2,radius**2),a=hash(i,j,861755)*Math.PI*2;
       mat.position.set(x,ground(x,z)-.027,z);
-      if(garden){
-        const spread=.81+.68*hash(i,j,781);
-        mat.scale.set(w*f*spread,height*f*(.59+.93*hash(i,j,799)),w*f*spread);
-      }else mat.scale.set(w*f,height*f,w*f);mat.rotation.y=a;mat.updateMatrix();
+      // Vary the habit, not just the hue. Taller shoots narrow at the
+      // sides, and low groundcover spreads along the edge of the bed.
+      const erect=hash(i,j,799),reach=w*f*(garden?.81+.68*hash(i,j,781):1);
+      mat.scale.set(reach*(1.-.16*erect),height*f*(garden?.59+.93*erect:.64+.58*erect),
+        reach*(.77+.23*hash(i,j,782)));
+      mat.rotation.set(.14*(hash(i,j,789)-.5),a,.19*(hash(i,j,731)-.5),'YXZ');mat.updateMatrix();
       mesh.setMatrixAt(n,mat.matrix);
       const hue=hash(i,j,39467);
       if(garden)mesh.setColorAt(n++,shade.setRGB(.71+.71*hue,1.06+.62*hue,.72+.52*hue));
-      else mesh.setColorAt(n++,shade.setRGB(.61+.49*hue,.71+.51*hue,.87+.23*hue));
+      else mesh.setColorAt(n++,shade.setRGB(.72+.60*hue,.85+.43*hue,.98-.17*hue));
     }
     mesh.castShadow=!economy;mesh.count=n;mesh.instanceMatrix.needsUpdate=true;
     if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;

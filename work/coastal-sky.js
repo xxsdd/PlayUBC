@@ -83,7 +83,7 @@ function occludeStars(material,u){
     #include <begin_vertex>
     vec3 p=normalize(position);
     float depth=0.;
-    for(int i=0;i<6;i++){
+    for(int i=0;i<min(6,textureSize(humidity,0).x);i++){
       float h=(float(i)+.5)/6.;
       depth+=cloudDensity(cloudPoint(p,h),h,.15);
     }
@@ -152,7 +152,7 @@ const head=field+`
     baseColour*=1.-.11*day*overcast;
     float glow=twilight*(1.-overcast)*(.07+.93*forward);
     float rimGain=direct*(.15+.85*forward)*(.32+.54*gold+.34*exp(-radial*6.));
-    for(int k=0;k<SKY_STEPS;++k){
+    for(int k=0;k<min(SKY_STEPS,textureSize(humidity,0).x);++k){
      float h=(float(k)+.5)/float(SKY_STEPS);
      vec3 at=cloudPoint(p,h);
      float density=cloudDensity(at,h,mip);
