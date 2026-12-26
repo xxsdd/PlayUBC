@@ -456,9 +456,9 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture'])app.addEventL
   }
   if(!mapTouches.size)mapGesture=null;
 });
-let motorThrottle=0,motorImpact=0;
+let driveInput=0,motorImpact=0;
 function stepWalk(dt){
-  motorThrottle=motorImpact=0;
+  driveInput=motorImpact=0;
   if(mapMode||settingsOpen||loadingQuality)return false;
   const arrows=Number(held.has('ArrowLeft'))-Number(held.has('ArrowRight'));
   if(!powered(player.mode))player.yaw+=arrows*dt*1.75;
@@ -470,8 +470,8 @@ function stepWalk(dt){
     if(Math.abs(forward)<.09)forward=0;
     if(boostPointer!==null&&forward>=0)forward=1;
   }
+  if(player.mode!=='walk')driveInput=forward;
   if(powered(player.mode)){
-    motorThrottle=forward;
     motorImpact=driveMotor(player,dt,forward,left+arrows,sprint);
     return false;
   }
@@ -639,7 +639,7 @@ function frame(now){
   if(overviewPosition&&(dist(overviewPosition,player.p)>.01||player.mode!=='walk'))overviewPosition=null;
   community.step(now/1000,!room.choosing&&!firstCampusFrame&&!loadingQuality&&!settingsOpen&&!chat.editing,mapMode,message);
   player.jumpHeight=jump.step(dt);
-  sound.update(player,mapMode||settingsOpen||loadingQuality,distance,boosting(),motorThrottle,motorImpact,chase,dt);
+  sound.update(player,mapMode||settingsOpen||loadingQuality,distance,boosting(),driveInput,motorImpact,chase,dt);
   if(player.mode==='ferrari'){
     const x=player.p[0]+Math.sin(player.yaw),z=player.p[1]+Math.cos(player.yaw);
     camera.position.set(x,support(x,z)+1.13,z);

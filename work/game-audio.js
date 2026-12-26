@@ -1,4 +1,5 @@
 import {vehicleAudio} from './vehicle-audio.js';
+import {bicycleAudio} from './bicycle-audio.js';
 import {shoePlayer} from './footsteps.js';
 import {campusMusic} from './campus-music.js';
 import {campusAmbience} from './campus-ambience.js';
@@ -15,7 +16,7 @@ async function loadAudio(name){
 export function gameAudio(storage){
   const key='ubc.muted.v1';
   let selectMusic,environment;
-  let muted=false,ctx,master,noise,drive,onMap=false,stepAt=0,burstAt=0,motors,walk,lastMode='walk',startPending=false;
+  let muted=false,ctx,master,noise,bicycle,onMap=false,burstAt=0,motors,walk,lastMode='walk',startPending=false;
   try{muted=storage?.getItem(key)==='1'}catch{}
   function unlock(){
     if(document.hidden||muted||!window.AudioContext)return;
@@ -28,6 +29,7 @@ export function gameAudio(storage){
       selectMusic=campusMusic(ctx,master,loadAudio);
       if(globalThis.__playUBCAudio?.life)environment=campusAmbience(ctx,master,loadAudio);
       motors=vehicleAudio(ctx,master,loadAudio);
+      bicycle=bicycleAudio(ctx,master);
       motors.ready.then(bank=>{if(bank)walk=shoePlayer(ctx,master,bank)});
       noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
       const samples=noise.getChannelData(0);
@@ -49,7 +51,7 @@ export function gameAudio(storage){
   for(const type of ['pointerdown','pointerup','keydown'])addEventListener(type,unlock,true);
   document.addEventListener('visibilitychange',()=>{
     level();
-    if(document.hidden){stopDrive();motors?.stop();walk?.(0,0);startPending=false}
+    if(document.hidden){bicycle?.stop();motors?.stop();walk?.(0,0);startPending=false}
     else unlock();
   });
   function source(type){
@@ -98,51 +100,24 @@ export function gameAudio(storage){
     for(let i=0;i<6;i++)hit('noise',t+.06+i*.062+Math.random()*.035,.117,
       gain*.14*(1-i*.11),4800,1210,p+(i%2?.13:-.13));
   }
-  function stopDrive(){
-    if(!drive)return;
-    const t=ctx.currentTime;
-    drive.mix.gain.setTargetAtTime(0,t,.018);
-    for(const s of drive.sources)s.stop(t+.12);
-    drive=null;
-  }
-  function startBike(){
-    const mix=ctx.createGain(),road=ctx.createBiquadFilter(),rubber=source('noise'),air=ctx.createGain();
-    mix.gain.value=air.gain.value=0;
-    mix.connect(master);road.type='bandpass';road.Q.value=.47;
-    rubber.connect(road).connect(air).connect(mix);
-    rubber.start();
-    drive={sources:[rubber],mix,air,road};
-  }
   function update(player,map,distance,sprint,throttle=0,impact=0,chase=true,dt=0){
     if(map!==onMap){onMap=map;level()}
     const {mode}=player;
     const powered=mode==='ferrari'||mode==='moto';
     if(mode!==lastMode){startPending=powered;lastMode=mode}
     if(!ctx||muted||document.hidden||onMap||ctx.state!=='running'){
-      stopDrive();motors?.stop();walk?.(0,0);
+      bicycle?.stop();motors?.stop();walk?.(0,0);
       if(muted||document.hidden||onMap)startPending=false;
       return;
     }
-    const v=Math.abs(player.speed),t=ctx.currentTime;
     walk?.(mode==='walk'&&!player.jumpHeight&&!player.ride?distance:0,dt);
-    if(drive&&mode!=='bike'){stopDrive();stepAt=t}
+    if(mode!=='bike')bicycle.stop();
     if(powered){
       if(motors.update(player,throttle,sprint,impact,chase,startPending))startPending=false;
       return;
     }
     motors.stop();
-    if(mode==='bike'){
-      if(!drive)startBike();
-      const {mix,air,road}=drive;
-      const effort=Math.min(1,v/10);
-      if(t>=stepAt&&v>1){
-        hit('noise',t,.066,.022,2800,940);
-        stepAt=t+.32/(1+v);
-      }
-      air.gain.setTargetAtTime(effort*.54,t,.08);
-      road.frequency.setTargetAtTime(430+effort*1150,t,.08);
-      mix.gain.setTargetAtTime(.27,t,.05);
-    }
+    if(mode==='bike')bicycle.update(player,throttle);
   }
   function music(isNight){
     if(ctx?.state==='running'&&!muted&&!document.hidden&&!onMap)selectMusic(isNight);
