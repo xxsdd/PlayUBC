@@ -2,6 +2,27 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {thumbstick,walkAxes} from './play-input.mjs';
 import {qualityControl} from './quality.mjs';
+import {lightingBudget,observeLightingFrame} from './lighting-budget.js';
+
+test('only sustained pressure trims large auto buffers and stable play restores them',()=>{
+  const q=qualityControl({budget:lightingBudget,capable:true,query:'auto'});
+  const ratio=()=>q.ratio(1,3840,2160),normal=ratio();
+  const frames=(count,seconds)=>{for(let i=0;i<count;i++)observeLightingFrame(seconds)};
+  frames(10,.3);frames(1,0);frames(12,.3);
+  assert.equal(ratio(),normal);
+  frames(10,.3);
+  assert.equal(q.active,'balanced');
+  assert.ok(ratio()<normal);
+  assert.equal(q.ratio(1,1366,768),1);
+  frames(500,1/60);assert.equal(q.active,'balanced');
+  frames(230,1/60);assert.equal(ratio(),normal);
+  q.select('high');
+  const high=ratio();
+  frames(55,.04);
+  assert.equal(q.active,'high');
+  assert.equal(ratio(),high);
+  frames(1,0);
+});
 
 test('extra lighting is reserved for manual high and yields under load',()=>{
   const budget={};

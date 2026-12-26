@@ -26,7 +26,7 @@ export function qualityControl({query,phone,light,capable,storage,budget}){
       // Budget the physical 3D buffer rather than the CSS viewport. Large
       // monitors otherwise multiply every depth, MSAA and HDR allocation.
       const pixels=low?(phone?440000:1650000):budget.quality==='balanced'?1920*1080:
-        budget.quality==='auto'?2160*1215:budget.quality==='ultra'?3840*2160:2560*1440;
+        budget.quality==='auto'?(budget.economy?1600*900:2160*1215):budget.quality==='ultra'?3840*2160:2560*1440;
       const limit=Math.sqrt(pixels/(width*height));
       return Math.min(dpr||1,cap,limit);
     },

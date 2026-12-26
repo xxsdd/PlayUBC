@@ -13,7 +13,7 @@ export const reflection={
 export function courtProbe(){
   const lens=new T.PerspectiveCamera(),lastEye=new T.Vector3();
   let target,prior=0,stamp=-Infinity;
-  return (renderer,scene,eye,seconds,tier,stats)=>{
+  return (renderer,scene,eye,seconds,tier,stats,prepareReflection)=>{
     const u=(eye.x-x)*c-(eye.z-z)*s,v=(eye.x-x)*s+(eye.z-z)*c;
     const side=u<37?1:-1;
     const wall=side===1?-39.62:115.37;
@@ -41,9 +41,12 @@ export function courtProbe(){
       reflection.courtVP.value.multiplyMatrices(lens.projectionMatrix,lens.matrixWorldInverse);
       // No framebuffer feedback, mirrored water recursion or stale camera shadows.
       reflection.courtRadiance.value=null;
-      const skip=[];
-      scene.traverseVisible(obj=>{if(obj.isReflector||obj.material?.userData?.finishWater){obj.visible=false;skip.push(obj)}});
+      const skip=[],preview=prepareReflection?.(lens);
       try{
+        scene.traverseVisible(obj=>{
+          if(obj.isReflector||obj.material?.userData?.finishWater){obj.visible=false;skip.push(obj)}
+          else preview?.(obj);
+        });
         shadow.autoUpdate=false;shadow.needsUpdate=false;
         renderer.setRenderTarget(target);renderer.render(scene,lens);
         stats.reflectionUpdates=(stats.reflectionUpdates||0)+1;
