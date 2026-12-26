@@ -1,5 +1,16 @@
 export async function compile(esbuild,sources,deps,mobile){
   const external=new Set(deps);
+  // Only self-contained geometry with the same source as the packaged
+  // version can be shared. A local edit always compiles from its own text.
+  const shared=new Map();
+  for(const spec of deps){
+    const hit=/^\.\/([a-z-]+\.js)#([a-f0-9]{64})$/.exec(spec);
+    if(!hit||typeof sources[hit[1]]!=='string'||!globalThis.crypto?.subtle)continue;
+    const bytes=new TextEncoder().encode(sources[hit[1]].replaceAll('\r\n','\n'));
+    const sum=await crypto.subtle.digest('SHA-256',bytes);
+    const hex=Array.from(new Uint8Array(sum),v=>v.toString(16).padStart(2,'0')).join('');
+    if(hex===hit[2])shared.set(hit[1],spec);
+  }
   const result=await esbuild.build({entryPoints:['game.js'],write:false,bundle:true,
     platform:'browser',format:'iife',target:'es2021',minify:true,legalComments:'inline',
     // Older desktop catalogs expose raw binary views. Mark those as default
@@ -16,6 +27,7 @@ export async function compile(esbuild,sources,deps,mobile){
             else if(part!=='.')bits.push(part);
           }
           key=bits.join('/');
+          if(shared.has(key))return {path:shared.get(key),external:true};
           if(external.has('./'+key))return {path:'./'+key,external:true,sideEffects:false};
         }
         if(external.has(key)){

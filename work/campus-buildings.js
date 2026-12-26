@@ -3,6 +3,8 @@ import {materialScan} from './scan-materials.js';
 import {reliefBatch} from './frontage29.js';
 import {exchangeBuilding,buchananBuilding,libraryBuilding,mainMallBuilding} from './simulation.js';
 import {photoBuilding} from './thunderbird-buildings.js';
+import {surveyedShell} from './survey-shells.js';
+import {survey,surveyStyle,bayLayout,bayCount,roofFixtures} from './building-survey.js';
 import {world,ground,bounds,openCanopy,inside} from './simulation.js';
 import {junctionNight} from './junction-art.js';
 import profiles from './building-profiles.json';
@@ -16,12 +18,14 @@ import wall3 from './bay-3.jpg';import wall4 from './bay-4.jpg';import wall5 fro
 import em0 from './bay-glow-0.jpg';import em1 from './bay-glow-1.jpg';import em2 from './bay-glow-2.jpg';
 import em3 from './bay-glow-3.jpg';import em4 from './bay-glow-4.jpg';import em5 from './bay-glow-5.jpg';
 const walls=[wall0,wall1,wall2,wall3,wall4,wall5],lights=[em0,em1,em2,em3,em4,em5];
-export function family(name,usage,variant,id){
+export function family(name,usage,variant,id,look){
   const p=profiles[id]??{};
   if(/^(Sumac|Cascara) House$/.test(name))return 1;
   if(name==='Gardenia House')return 4;
   if(name.startsWith('Ponderosa Commons'))return 2;
   if(/parkade|parking/i.test(name+' '+usage))return 0;
+  const seen=surveyStyle(look);
+  if(seen!==undefined)return seen;
   if(/Museum of Anthropology|Greenhouse/i.test(name))return 2;
   if(/Wesbrook Community Centre/i.test(name))return 1;
   if(/Nest|Aquatic|Pharmaceutical|Life Sciences|Gateway|Brock Commons|Glass/i.test(name))return 2;
@@ -32,7 +36,7 @@ export function family(name,usage,variant,id){
   if(/Athletics|Operations|shed|garage/i.test(usage))return 5;
   return [3,1,2,5][variant%4];
 }
-export function floorCount(b,style){return Math.max(1,Math.min(50,profiles[b[6]]?.floors||Math.round(b[1]/(style===0?3.3:3.55))));}
+export function floorCount(b,style){return Math.max(1,Math.min(50,profiles[b[6]]?.floors||survey(b)?.facade?.floors||Math.round(b[1]/(style===0?3.3:3.55))));}
 export function hasPitch(b){const p=profiles[b[6]]??{};return p.roof==='gabled'||(!p.roof&&p.form==='Duplex/Townhouse'&&b[1]<15);}
 // Each facade already has a constant vertex colour per footprint. Keep its
 // brightness in R, and use G/B to select a room type and a cladding variant.
@@ -53,16 +57,33 @@ const windows=[[12,51,232,128],[31,37,188,155],[5,7,246,227],[34,32,186,167],[32
 const courses=[[1,3],[14,32],[2,2],[5,12],[1,22],[3,5]];
 const wallShader=`
 flat in float wingSeed30;
+flat in vec4 wallPaint,opening;
+uniform float wallLuma;
 uniform float bayNight,bayStyle;
 uniform sampler2D windowResponse,bayRooms,bayMineral;
 uniform vec2 responseCell,bayCourses;
-uniform vec4 bayBounds;
+uniform vec4 atlasRect;
 `;
 
+// Piecewise-linear mapping retains the complete old window (including
+// mullions and its emissive mask) between the two new jambs. Keep world
+// coordinates for dirt, room hashes and relief to avoid stretching them.
+const surveyUV=`
+  vec4 bayBounds=opening.z>0.?opening:atlasRect;
+  vec2 sourceBayUV=vMapUv;
+  if(opening.z>0.){
+    vec2 uv=vMapUv*vec2(4.,3.);
+    vec2 p=fract(uv),q=p-opening.xy;
+    vec2 a=min(p/opening.xy,1.)*atlasRect.xy;
+    vec2 b=clamp(q/opening.zw,0.,1.)*atlasRect.zw;
+    vec2 c=max(q-opening.zw,0.)/(1.-opening.xy-opening.zw)*(1.-atlasRect.xy-atlasRect.zw);
+    sourceBayUV=(floor(uv)+a+b+c)/vec2(4.,3.);
+  }
+`;
 const facadeFinish=`
-  vec2 cellUV=clamp(fract(vMapUv),vec2(.0016,.0021),vec2(.9984,.9979));
+  vec2 cellUV=clamp(fract(sourceBayUV),vec2(.0016,.0021),vec2(.9984,.9979));
   vec3 glazing=textureGrad(windowResponse,(cellUV+responseCell)/vec2(3.,2.),
-    dFdx(vMapUv)/vec2(3.,2.),dFdy(vMapUv)/vec2(3.,2.)).rgb;
+    dFdx(sourceBayUV)/vec2(3.,2.),dFdy(sourceBayUV)/vec2(3.,2.)).rgb;
   vec2 grid=vMapUv*vec2(4.,3.);
   vec2 paneXY=(fract(grid)-bayBounds.xy)/bayBounds.zw;
   float wallDistance=length(vViewPosition);
@@ -71,6 +92,11 @@ const facadeFinish=`
   float useCode=min(5.,floor(vColor.g*8.+.5));
   float tenant=roomKey(floor(grid),baySeed*41.).y;
   float glazingArea=smoothstep(.05,.91,glazing.r)*(useCode==0.?.14:1.);
+  if(wallPaint.a>0.){
+    float value=dot(diffuseColor.rgb,vec3(.213,.715,.072));
+    vec3 finish=wallPaint.rgb*clamp(value/wallLuma,.18,1.52);
+    diffuseColor.rgb=mix(diffuseColor.rgb,finish,wallPaint.a*(1.-glazingArea));
+  }
   vec2 course=grid*bayCourses;
   vec2 pixel=max(fwidth(course),vec2(.00001));
   vec2 revealWidth=fwidth(paneXY);
@@ -82,8 +108,9 @@ const facadeFinish=`
   // the measured mortar normals meet that pattern across repeat seams.
   bool fired=bayStyle==1.;
   vec2 repeatScale=fired?vec2(1024./210.,768./185.):vec2(8.173,6.035);
-  vec2 mineralUv=(fired?fract(vMapUv)-vec2(0.,1.):vMapUv+baySeed)*repeatScale;
-  vec2 dxUV=dFdx(vMapUv)*repeatScale,dyUV=dFdy(vMapUv)*repeatScale;
+  vec2 mineralUv=(fired?fract(sourceBayUV)-vec2(0.,1.):vMapUv+baySeed)*repeatScale;
+  vec2 scanUV=fired?sourceBayUV:vMapUv;
+  vec2 dxUV=dFdx(scanUV)*repeatScale,dyUV=dFdy(scanUV)*repeatScale;
   if(detail>0.&&!isOrthographic){
     // Separate the seams of brick, ashlar, timber, cast panels and curtain wall.
     bool brick=bayStyle==1.||bayStyle==3.;
@@ -101,7 +128,7 @@ const facadeFinish=`
     vec3 tint=mix(vec3(.79,.93,1.03),vec3(1.15,.97,.74),baySeed);
     if(vColor.b>.78)tint*=vec3(1.07,.96,.86);
     if(bayStyle==1.)tint=mix(vec3(.63,.72,.80),vec3(1.19,1.07,.84),baySeed);
-    vec3 material=diffuseColor.rgb*tint*(1.+grain-.28*groove);
+    vec3 material=diffuseColor.rgb*mix(tint,vec3(1.),wallPaint.a)*(1.+grain-.28*groove);
     float rangeWeight=1.-smoothstep(19.,72.,wallDistance);
     float scanWeight=(bayStyle==4.||bayStyle==2.)?0.:rangeWeight;
     vec2 mineralSlope=vec2(0.);
@@ -200,19 +227,22 @@ export function bayMaterial(i){
   function load(uri){const t=loader.load(uri);t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=6;return t;}
   const mat=new T.MeshStandardMaterial({map:load(walls[i]),emissive:0xffffff,emissiveMap:load(lights[i]),roughness:i===2?.44:.86,side:T.DoubleSide});
   mat.defines.CAMPUS_BAYS=1;
+  mat.userData.bayLight=junctionNight;
   responseMap??=loader.load(responseURI);
   const [left,top,w,h]=windows[i];
   mat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,{bayNight:junctionNight,windowResponse:{value:responseMap},
       bayRooms:{value:roomAtlas()},bayMineral:{value:materialScan(i===1?'brick':'paving')},bayNoise:{value:surfaceNoise()},bayStyle:{value:i},
-      bayBounds:{value:new T.Vector4(left,256-top-h,w,h).multiplyScalar(1/256)},
+      atlasRect:{value:new T.Vector4(left,256-top-h,w,h).multiplyScalar(1/256)},
+      wallLuma:{value:[.328,.110,.212,.359,.273,.367][i]},
       bayCourses:{value:new T.Vector2(...courses[i])},
       responseCell:{value:new T.Vector2(i%3,1-Math.floor(i/3))}});
     // Hash a flat, per-face value. Small perspective interpolation errors
     // in vColor otherwise turn into high-frequency noise across a window.
-    s.vertexShader='flat out float wingSeed30;\n'+s.vertexShader.replace('#include <color_vertex>',
-      '#include <color_vertex>\nwingSeed30=fract(vColor.r*29.37);');
+    s.vertexShader='attribute vec4 paint,aperture; flat out vec4 wallPaint,opening; flat out float wingSeed30;\n'+s.vertexShader.replace('#include <color_vertex>',
+      '#include <color_vertex>\nwingSeed30=fract(vColor.r*29.37);wallPaint=vec4(pow(paint.rgb,vec3(2.2)),paint.a);opening=aperture*(255./256.);');
     s.fragmentShader=wallShader+s.fragmentShader
+      .replace('#include <map_fragment>',surveyUV+T.ShaderChunk.map_fragment.replaceAll('vMapUv','sourceBayUV'))
       .replace('#include <color_fragment>','diffuseColor.rgb*=vColor.r;')
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+facadeFinish)
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
@@ -220,7 +250,7 @@ export function bayMaterial(i){
         vec3 facadeAcross=vec3(-facadeNormal.z,0.,facadeNormal.x)*faceDirection;
         vec3 relief=facadeAcross*surfaceSlope.x+vec3(0.,surfaceSlope.y,0.);
         normal=normalize(normal+mat3(viewMatrix)*relief);`)
-      .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n'+interiorFinish);
+      .replace('#include <emissivemap_fragment>',T.ShaderChunk.emissivemap_fragment.replaceAll('vEmissiveMapUv','sourceBayUV')+interiorFinish);
   };
   return reflectiveGlass(mat,'glazingArea');
 }
@@ -229,7 +259,10 @@ export function bayMaterial(i){
 export function detailedFrontages(scene){
   const cells=new Map(),batch=[],unit=new T.BoxGeometry(),dummy=new T.Object3D();
   const relief=reliefBatch(scene);
-  const frames=new T.InstancedMesh(unit,new T.MeshStandardMaterial({color:'#51585b',roughness:.41,metalness:.43}),6400);
+  const frames=new T.InstancedMesh(unit,new T.MeshStandardMaterial({roughness:.41,metalness:.43}),6400);
+  const defaultTrim=new T.Color('#51585b');
+  frames.setColorAt(0,defaultTrim);
+  frames.instanceColor.setUsage(T.DynamicDrawUsage);
   frames.name='Campus / recessed casement trim';
   frames.count=0;frames.frustumCulled=false;frames.castShadow=true;frames.receiveShadow=true;
   frames.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(frames);
@@ -240,9 +273,12 @@ export function detailedFrontages(scene){
     const mesh=new T.InstancedMesh(unit,mat,6200);mesh.count=0;mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.castShadow=true;scene.add(mesh);batch.push(mesh);
   }
   for(const [i,b] of world.buildings.entries()){
+    if(surveyedShell(b))continue;
     if(exchangeBuilding(b)||buchananBuilding(b)||libraryBuilding(b)||mainMallBuilding(b)||openCanopy(b)||b[1]<2.7||b[0]==='Ladner Clock Tower'||photoBuilding(b))continue;
     const [name,h,usage,rings]=b,r=rings[0],bb=bounds(r),cx=(bb[0]+bb[2])/2,cz=(bb[1]+bb[3])/2;
-    const {base}=foundation(b),style=family(name,usage,i,b[6]),yRoof=base+h;
+    const record=survey(b),look=record?.facade;
+    const {base}=foundation(b),style=family(name,usage,i,b[6],look),yRoof=base+h;
+    const layout=bayLayout(look,style),trimTint=look?.trim?defaultTrim.clone().lerp(new T.Color(look.trim),look.secondary?.42:.9):defaultTrim;
     const floors=floorCount(b,style),floor=h/floors;
     const area=r.reduce((sum,[x,z],j)=>{const p=r[(j+1)%r.length];return sum+x*p[1]-z*p[0];},0);
     const sides=[];
@@ -256,15 +292,15 @@ export function detailedFrontages(scene){
         const xx=mx+fx*along+nx*offset,zz=mz+fz*along+nz*offset;
         records.push([xx,y,zz,orientation,w,height,depth,material]);
       };
-      place(0,yRoof+.10,.02,len+.10,.24,.45,1);
+      if(!record?.ridge)place(0,yRoof+.10,.02,len+.10,.24,.45,1);
       if(len<5)continue;
-      const bays=Math.max(1,Math.round(len/3.85)),pitch=len/bays;
+      const bays=bayCount(len,layout),pitch=len/bays;
       if(bays>75)continue;
-      const [left,top,opening,rise]=windows[style];
+      const [left,top,opening,rise]=layout?layout.slice(1):windows[style];
       // Same cell bounds as the original facade atlas. Store just one
       // record per side and expand the closest bays when the camera moves.
       const trim=style!==0&&floor>2.25?
-        {fx,fz,nx,nz,bays,floors,floor,style,shift:(left+opening*.5)/256,
+        {fx,fz,nx,nz,bays,floors,floor,style,trimTint,shift:(left+opening*.5)/256,
          width:pitch*opening/256,height:floor*rise/256,bottom:floor*(256-top-rise)/256}:null;
       if(trim)records.push([mx,base,mz,orientation,len,h,pitch,-1,trim]);
       for(let f=0;f<floors;f++){
@@ -289,7 +325,7 @@ export function detailedFrontages(scene){
                 place(at-.54,deck+.51,1.18,1.04,.18,.30,1);
               }
             }
-          }else if(style===1&&f>0&&q%4===1&&len>13&&f%3!==2){
+          }else if((look?.balcony??style===1)&&f>0&&q%4===1&&len>13&&f%3!==2){
             place(at,base+f*floor+.07,.48,2.45,.16,.96,0);place(at,base+f*floor+.87,.89,2.45,.075,.085,1);
             for(const s of [-1,1])place(at+s*1.14,base+f*floor+.49,.89,.075,.77,.07,1);
           }
@@ -347,7 +383,13 @@ export function detailedFrontages(scene){
       for(const s of [-1,1]){front.place(s*.57,y+1.22,.31,1.03,1.95,.06,2);front.place(s*.15,y+1.01,.365,.043,.41,.064,5);}
       front.place(0,y+2.65,.78,Math.min(front.len*.68,5.5),.17,1.62,style===4?4:1);
     }
-    if(style!==4&&h>=10&&inside([cx,cz],r)&&!rings.slice(1).some(hole=>inside([cx,cz],hole))){
+    if(record?.equipment){
+      roofFixtures(record,yRoof,(x,...args)=>{
+        const id=Math.floor(x/80)+','+Math.floor(args[1]/80);
+        if(!cells.has(id))cells.set(id,[]);
+        cells.get(id).push([x,...args]);
+      });
+    }else if(!record?.ridge&&style!==4&&h>=10&&inside([cx,cz],r)&&!rings.slice(1).some(hole=>inside([cx,cz],hole))){
       const key=Math.floor(cx/80)+','+Math.floor(cz/80);if(!cells.has(key))cells.set(key,[]);
       const units=cells.get(key),w=Math.min(6,(bb[2]-bb[0])*.21),depth=Math.min(3,(bb[3]-bb[1])*.17);
       units.push([cx,yRoof+.56,cz,0,w,1.12,depth,1],[cx,yRoof+1.17,cz,0,w+.20,.12,depth+.20,0]);
@@ -372,6 +414,7 @@ export function detailedFrontages(scene){
         const bar=(u,v,offset,w,h,d)=>{
           dummy.position.set(x+u*fx+offset*nx,y+v,z+u*fz+offset*nz);
           dummy.scale.set(w,h,d);dummy.rotation.y=a;dummy.updateMatrix();
+          frames.setColorAt(frames.count,side.trimTint);
           frames.setMatrixAt(frames.count++,dummy.matrix);
         };
         for(let j=0;j<bays;j++){
@@ -399,6 +442,8 @@ export function detailedFrontages(scene){
       if(m.count){m.instanceMatrix.addUpdateRange(0,m.count*16);m.instanceMatrix.needsUpdate=true;}
     }
     frames.instanceMatrix.clearUpdateRanges();
+    frames.instanceColor.clearUpdateRanges();
+    if(frames.count){frames.instanceColor.addUpdateRange(0,frames.count*3);frames.instanceColor.needsUpdate=true;}
     if(frames.count)frames.instanceMatrix.addUpdateRange(0,frames.count*16);
     frames.instanceMatrix.needsUpdate=true;
   };

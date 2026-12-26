@@ -1,3 +1,15 @@
+# Campus building references
+
+Contains information licensed under the Open Government Licence – Metro Vancouver.
+https://open-data-portal-metrovancouver.hub.arcgis.com/pages/Open%20Government%20Licence
+Vancouver area ortho imagery 2025, simplified roof observations by PlayUBC
+https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f
+
+Facade studies include Wikimedia Commons, Tallwood House and Food, Nutrition and Health
+by Hellotravisss, and KartaView street views, including 6137209 by jeepjockey.
+https://creativecommons.org/licenses/by-sa/4.0/
+Photographs and point clouds are not included. See docs/building-survey.md for sources.
+
 # Burrard Inlet skyline
 
 The three ridgelines are simplified angular samples derived from Mapzen Terrain Tiles (Skadi N49W124 and N49W123).

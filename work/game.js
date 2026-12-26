@@ -49,7 +49,7 @@ import {route,routeStatus,directionAt} from './exchange-navigation.js';
 import {addExchangeRoute} from './exchange-scene.js';
 import {ladnerClock} from './ladner-clock.js';
 import {localMapPainter} from './campus-map-tile.js';
-import {mapAround,nearestStreet,indexLandmark,streetLabels as campusStreetLabels,streetDestinations,transitPlaces,searchCatalog,landingPoint,relocate,buildingLabel,campusViews,districtLookup,mapSelection} from './campus-navigation.js';
+import {mapAround,nearestStreet,indexLandmark,streetLabels as campusStreetLabels,streetDestinations,transitPlaces,searchCatalog,landingPoint,relocate,buildingLabel,mappedBuildings,campusViews,districtLookup,mapSelection} from './campus-navigation.js';
 
 const app=document.querySelector('.world > canvas[tabindex]'),actions=document.querySelector('nav');
 const stage=(percent,label)=>app.dispatchEvent(new CustomEvent('campus-load',{detail:[percent,label]}));
@@ -301,7 +301,7 @@ if(west){
 for(const [name,{pos}] of landmarks)indexLandmark(name,pos);
 let visited=new Set();try{visited=new Set(JSON.parse(localStorage.getItem('ubc.visits.v1')||'[]'));}catch{}
 const more=document.createElement('optgroup');more.label=ui.buildings;
-for(const b of [...world.buildings].sort((a,b)=>buildingLabel(a).localeCompare(buildingLabel(b)))){
+for(const b of [...mappedBuildings].sort((a,b)=>buildingLabel(a).localeCompare(buildingLabel(b)))){
   const id=b[0],name=buildingLabel(b);if(b[5]!=='UBC'||!id||landmarks.has(id)||b[6]==='VBL10054')continue;
   if(arrivals.has(id)){landmarks.set(id,arrivals.get(id));more.append(new Option(name,id));continue;}
   const [x0,z0,x1,z1]=bounds(b[3][0]),center=[(x0+x1)/2,(z0+z1)/2],pos=safePoint([center[0],z1+5])||safePoint([x1+4,center[1]]);

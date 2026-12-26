@@ -1,4 +1,5 @@
 import {compile} from './compile.mjs';
+import {pack} from './pack.mjs';
 const $=id=>document.getElementById(id);
 const key=location.hash.slice(1);
 history.replaceState(null,'','/');
@@ -126,7 +127,27 @@ $('export').onclick=()=>{
   a.download='playubc-v'+state.head.version+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 async function gzip(data){
-  return new Response(new Blob([data]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+  return new Response(new Blob([data]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+}
+async function packPreview(parts){
+  // Load the slower WASM encoder only when native gzip will not fit.
+  let worker;
+  try{
+    return await pack(parts,gzip,raw=>new Promise((resolve,reject)=>{
+      worker??=new Worker('/gzip-worker.js');
+      const timer=setTimeout(()=>reject(Error('Compression timed out.')),120000);
+      worker.onmessage=({data})=>{
+        clearTimeout(timer);
+        if(data.error)reject(Error(data.error));
+        else resolve(data.bytes);
+      };
+      worker.onerror=worker.onmessageerror=event=>{
+        clearTimeout(timer);
+        reject(Error(event.message||'Compression failed.'));
+      };
+      worker.postMessage(raw);
+    }));
+  }finally{worker?.terminate()}
 }
 $('preview').onclick=()=>run(async()=>{
   status('Building desktop and mobile previews…');
@@ -134,8 +155,9 @@ $('preview').onclick=()=>run(async()=>{
   await initialized;
   const data=new FormData();
   data.set('version',state.head.version);
-  data.set('src',await gzip(JSON.stringify(files)));
-  for(const target of ['desktop','mobile'])data.set(target,await gzip(await compile(window.esbuild,files,base.deps,target==='mobile')));
+  const parts={src:JSON.stringify(files)};
+  for(const target of ['desktop','mobile'])parts[target]=await compile(window.esbuild,files,base.deps,target==='mobile');
+  for(const [name,bytes] of await packPreview(parts))data.set(name,new Blob([bytes]));
   const result=await request('preview',data);
   previewId=result.id;
   $('play').href='https://playubc-trials.pages.dev/?v='+previewId;
