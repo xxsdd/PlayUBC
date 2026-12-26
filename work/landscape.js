@@ -10,6 +10,8 @@ import {shore} from './rings-shore.js';
 import {southGround} from './south-ground.js';
 import {engineering} from './commons-engineering.js';
 import {exchangeBuilder,exchangeNight} from './exchange-mesh.js';
+import {surveyedShell} from './survey-shells.js';
+import {survey,bayLayout,bayCount,hipRoof,roofFixtures} from './building-survey.js';
 import {exchangeSites,exchangeBuilding} from './exchange-site.js';
 import {world,ground,openCanopy} from './simulation.js';
 import terrainImage from './ground.jpg';
@@ -68,17 +70,24 @@ const flatUV=[[0,0],[1,0],[1,1]];
 function finish(scene,b,mat){
   if(!b.p.length)return;
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(b.p,3));g.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));g.setAttribute('color',new T.Float32BufferAttribute(b.color,3));g.computeVertexNormals();mat.vertexColors=true;
+  if(b.paint){
+    g.setAttribute('paint',new T.Uint8BufferAttribute(b.paint,4,true));
+    g.setAttribute('aperture',new T.Uint8BufferAttribute(b.aperture,4,true));
+  }
   const mesh=new T.Mesh(g,mat);mesh.userData.campusGrid=true;mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh);
 }
 function architecture(scene){
   const batches=Array.from({length:6},bucket),roofs=bucket(),edge=bucket(),rand=rng(642);
+  for(const batch of batches){batch.paint=[];batch.aperture=[]}
   const plinth=bucket();
   const finishes=['#928e86','#999589','#a1a19a','#999285','#948979','#948f85'].map(h=>new T.Color(h));
   for(const [index,b] of world.buildings.entries()){
     if(mainMallBuilding(b)||libraryBuilding(b)||buchananBuilding(b))continue;
     const [name,h,usage,rs]=b,ring=rs[0];
-    const {base,walls}=foundation(b),y=base+h,style=family(name,usage,index,b[6]);
-    if(!openCanopy(b)&&!exchangeBuilding(b))for(const perimeter of walls)for(const side of perimeter)for(let j=1;j<side.length;j++){
+    const record=survey(b),look=record?.facade;
+    const shell=surveyedShell(b);
+    const {base,walls}=foundation(b),y=base+(shell?.eaves??h),style=family(name,usage,index,b[6],look);
+    if(!shell&&!openCanopy(b)&&!exchangeBuilding(b))for(const perimeter of walls)for(const side of perimeter)for(let j=1;j<side.length;j++){
       const [ax,ay,az]=side[j-1],[bx,by,bz]=side[j];
       const lowerA=[ax,ay-.24,az],lowerB=[bx,by-.24,bz],upperA=[ax,base,az],upperB=[bx,base,bz];
       const s0=Math.hypot(ax-side[0][0],az-side[0][2]),s1=Math.hypot(bx-side[0][0],bz-side[0][2]);
@@ -90,21 +99,38 @@ function architecture(scene){
     const color=bayColor(b,rand());
     const roofColor=new T.Color(['#91958e','#9b9d94','#8e918a','#a09f91'][Math.floor(rand()*4)]);
     if(photoBuilding(b)||exchangeBuilding(b))continue;
+    if(record?.roof)roofColor.lerp(new T.Color(record.roof),record.weak?.29:.84);
+    if(shell){
+      const g=exchangeBuilder(scene,b);
+      shell.draw(g,b);
+      if(shell.flatRoof&&record?.equipment){
+        roofFixtures(record,y,(x,y,z,yaw,w,h,d,k)=>g.box([x,y,z],[w,h,d],k===5?'#bdbab4':'#686c69','metal',yaw));
+      }
+      g.install();
+      if(!shell.flatRoof)continue;
+    }
     const canopy=openCanopy(b); const roofRings=rs.map(r=>r.map(v=>new T.Vector2(...v)));
     const faces=T.ShapeUtils.triangulateShape(roofRings[0],roofRings.slice(1));const verts=roofRings.flat();
-    if(hasPitch(b)&&ring.length===4&&rs.length===1){
+    if(record?.ridge){
+      hipRoof(ring,y,record,pts=>tri(roofs,pts,flatUV,roofColor));
+    }else if(!record?.flat&&hasPitch(b)&&ring.length===4&&rs.length===1){
       let corners=ring.slice(),length=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
       if(length(corners[0],corners[1])<length(corners[1],corners[2]))corners.push(corners.shift());
       const [a,b1,c,d]=corners.map(p=>[p[0],y,p[1]]),rise=Math.min(2.7,length(corners[1],corners[2])*.28);
       const aTop=[(a[0]+d[0])/2,y+rise,(a[2]+d[2])/2],bTop=[(b1[0]+c[0])/2,y+rise,(b1[2]+c[2])/2];
       for(const pts of [[a,b1,bTop],[a,bTop,aTop],[d,aTop,bTop],[d,bTop,c],[a,aTop,d],[b1,c,bTop]])tri(roofs,pts,flatUV,roofColor);
     }else for(const face of faces){let [a,c,d]=face.map(i=>[verts[i].x,y,verts[i].y]);tri(roofs,[a,d,c],flatUV,roofColor);}
+    if(shell)continue;
+    const layout=bayLayout(look,style),opening=layout?[layout[1],256-layout[2]-layout[4],layout[3],layout[4]]:[0,0,0,0];
+    const value=parseInt(look?.wall?.slice(1)??'0',16);
+    const paint=[value>>16,(value>>8)&255,value&255,look?.wall?(look.secondary?114:226):0];
     for(const r of rs)for(let j=0;j<r.length;j++){
       const a=r[j],d=r[(j+1)%r.length],len=Math.hypot(d[0]-a[0],d[1]-a[1]);
       const bottom=canopy?y-.5:base;
       const l=[a[0],bottom,a[1]],m=[d[0],bottom,d[1]],n=[d[0],y,d[1]],o=[a[0],y,a[1]];
-      const u=Math.max(1,Math.round(len/3.85))/4,v=floorCount(b,style)/3,data=canopy?edge:batches[style];
+      const u=bayCount(len,layout)/4,v=floorCount(b,style)/3,data=canopy?edge:batches[style];
       tri(data,[l,n,m],[[0,0],[u,v],[u,0]],color);tri(data,[l,o,n],[[0,0],[0,v],[u,v]],color);
+      if(!canopy)for(let k=0;k<6;k++){data.paint.push(...paint);data.aperture.push(...opening)}
       const ledge=new T.Color('#9b9b8e');const op=[a[0],y-.36,a[1]],np=[d[0],y-.36,d[1]];
       tri(edge,[op,n,np],flatUV,ledge);tri(edge,[op,o,n],flatUV,ledge);
     }

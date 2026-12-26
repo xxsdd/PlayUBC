@@ -1,6 +1,7 @@
 import {world,bounds,canWalk,onLand,inside,dist,clamp} from './simulation.js';
 import {at as gardenPoint} from './rose-levels.js';
 import {xy as campusPoint} from './boulevard-plan.js';
+import {surveyedFootprint} from './survey-footprint.js';
 
 // A spatial index keeps local map and street lookups independent of campus size.
 const cellSize=120,cells=new Map(),streetPlaces=new Map(),streetLabels=[];
@@ -101,7 +102,10 @@ const saltwaterHouses=new Map([
   ['VBL10384','Sea Otter House'],['VBL10378','Sturgeon House']
 ]);
 export function buildingLabel(row){return saltwaterHouses.get(row[6])??row[0];}
-for(const row of world.buildings){
+// The proposed Lot 40 footprint covers the existing Carey Hall. Keep the
+// source record available, but don't offer a second destination on top of it.
+export const mappedBuildings=world.buildings.filter(row=>row[6]!=='VBL10449'||!surveyedFootprint(row));
+for(const row of mappedBuildings){
   const name=buildingLabel(row),rings=row[3];
   if(name!==row[0])aliases.set(name,row[0]);
   index('buildings',{name,rings},bounds(rings[0]));

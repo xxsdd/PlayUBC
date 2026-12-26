@@ -8,6 +8,7 @@ import artsViews from './buchanan-views.json';
 import towerViews from './tower-views.json';
 import eastViews from './east-views.json';
 import lightingViews from './lighting-views.json';
+import surveyViews from './survey-views.json';
 import ringsRoute from './rings-route.cjs';
 import ringsViews from './rings-views.json';
 import southRoute from './south-route.cjs';
@@ -16,6 +17,7 @@ import commonsViews from './commons-views.json';
 import exchangeViews from './exchange-views.json';
 const commonsRide={x:-173.725,z:154.663,bearing:332,pitch:6,hfov:86,mode:'bike',cloud:.16};
 export const streetViews={
+  ...surveyViews,
   ...ringsViews,...ringsRoute.entries,
   'south-ride':southRoute.ride(-23,false),'south-ride-night':southRoute.ride(-23,true),
   'south-tour':southRoute.ride(-23,false,true),'south-tour-night':southRoute.ride(-23,true,true),

@@ -5,26 +5,18 @@ import path from 'node:path';
 import {gzipSync} from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 import {prepare} from './catalog.cjs';
-import {partBytes,bundleBudget} from './limits.mjs';
+import {pack} from './pack.mjs';
 
 const dir=path.dirname(fileURLToPath(import.meta.url));
 export async function build(sources,deps,output){
   fs.mkdirSync(output,{recursive:true});
   const parts={src:JSON.stringify(sources)};
   for(const target of ['desktop','mobile'])parts[target]=await compile(esbuild,sources,deps,target==='mobile');
-  // Reserve room for the multipart fields under Studio's request cap.
-  // Recompress only when needed. The worker still receives plain gzip.
-  const packed=Object.entries(parts).map(([name,data])=>[name,gzipSync(data,{level:9})]);
-  const total=()=>packed.reduce((sum,[,bytes])=>sum+bytes.length,0);
-  for(const part of packed){
-    if(total()<=bundleBudget&&part[1].length<=partBytes)continue;
+  const packed=await pack(parts,data=>gzipSync(data,{level:9}),async data=>{
     const {gzipAsync}=await import('@gfx/zopfli');
-    const small=await gzipAsync(Buffer.from(parts[part[0]]),{numiterations:5});
-    if(small.length<part[1].length)part[1]=small;
-  }
-  if(total()>bundleBudget)throw Error('Combined Studio upload exceeds the request budget');
+    return gzipAsync(Buffer.from(data),{numiterations:5});
+  });
   for(const [name,bytes] of packed){
-    if(bytes.length>partBytes)throw Error('Release part too large: '+name);
     fs.writeFileSync(path.join(output,name+'.gz'),bytes);
   }
 }

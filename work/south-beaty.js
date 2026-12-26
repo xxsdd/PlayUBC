@@ -361,7 +361,7 @@ function research(m){
   B(-334.4,110.57,317.35,12.3,2.34,35.73,nickel,'metal');
   B(-364.94,110.65,318.27,33.43,2.69,12.55,nickel,'metal');
   for(let i=0;i<12;i++)B(-364.94,109.36+i*.213,311.94,33.43,.092,.126,plaster,'metal');
-  // Six storeys at Fairview Grove, in the newer surveyed return. 
+  // Six storeys at Fairview Grove, in the newer surveyed return.
   const stone='#f1e8d4',warmgrey='#b9b5a9',black='#313837';
   B(-389.73,108.05,338.06,19.43,24.98,21.95,stone);
   B(-393.42,108.62,352.84,12.23,24.13,7.45,warmgrey);
@@ -452,4 +452,3 @@ function garden(m){
     for(let j=0;j<n;j++)Q(edge(j/n,1.16),edge(j/n,-1.16),edge((j+1)/n,-1.16),edge((j+1)/n,1.16),'#b9b8ac','pavers');
   }
 }
-
