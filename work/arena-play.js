@@ -2,6 +2,7 @@ import * as T from 'three';
 import {CENTER,WATCH,RANGE,COST,COOLDOWN,edgePoint,edgeDistance,radial,walkArena,floorAt,outsidePoint,wallRange} from './arena-rules.js';
 import {arenaWorld} from './arena-world.js';
 import {instruments} from './arena-instruments.js';
+import {skillBar} from './arena-hud.js';
 
 export const stadium='⚔ PvP Arena';
 export const approach=edgePoint(Math.PI,2);
@@ -26,12 +27,13 @@ export function aimRay(camera,origin,targets){
   const delta=p.map((v,i)=>v-origin[i]);
   return delta.reduce((a,v,i)=>a+v*dir[i],0)>.01?unit(delta):dir;
 }
-export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView,invalidate,land,sound,jump}){
+export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView,invalidate,land,sound,jump,jadeArt,deck}){
   let bundle=null,displays=null,me=null,id=null,fighters={},prompt=null,seq=0,clock=0;
   let savedView=false,near=false,skip=false,guard=false,shoot=false,score=false;
   let previousGuard=false;
   let packet=null,waiting=null,last=-Infinity,pending=null;
   const next={},casts=new Map(),roots=new Map();
+  let bar,deadlines={};
   function drop(){
     guard=shoot=score=false;pending=null;
     if(packet&&packet.action!=='join'&&packet.action!=='leave')packet=null;
@@ -55,7 +57,7 @@ export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView
     if(!me&&!waiting)return;
     drop();stop();land();setView(savedView);
     player.p=outsidePoint(...player.p);player.pitch=0;player.speed=0;
-    me=null;packet=waiting=null;skip=true;resume();
+    me=null;deadlines={};packet=waiting=null;skip=true;resume();
   }
   function disconnect(){
     leave();
@@ -100,11 +102,13 @@ export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView
           casts.delete(id);
         }
       }
-      if(!self.hp)drop();
+      if(!self.hp){drop();deadlines={}}
       me=self;
     }
-    if(!bundle)return;
     for(const event of data.events){
+      if(me?.hp&&event.owner===id&&!event.echo&&COOLDOWN[event.kind])
+        deadlines[event.kind]=event.time+COOLDOWN[event.kind];
+      if(!bundle)continue;
       if(event.kind==='hit'&&(event.target===id||event.owner===id))displays?.flash(event.target===id);
       if(!event.echo&&['bolt','flame','clone','burst'].includes(event.kind))casts.set(event.owner,event);
       bundle.effect(event);
@@ -179,9 +183,9 @@ export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView
     else cast(id);
   }
   const skills=[
-    ['bolt','Bolt','LMB'],['guard','Shield','RMB'],['dodge','Dodge','Shift'],
-    ['jump','Jump','Space'],['flame','Flame','Q'],['clone','Clone','F'],['burst','Burst','R'],
-    ['view','View','C'],['score','Score','Tab'],['exit','Exit','Esc']
+    ['view','View','C'],['score','Score','Tab'],['bolt','Bolt','LMB'],['guard','Guard','RMB'],
+    ['flame','Flame','Q'],['clone','Echo','F'],['burst','Lotus','R'],
+    ['dodge','Dodge','Shift'],['jump','Jump','Space'],['exit','Exit','Esc']
   ].map(([skill,label,key])=>({id:'arena-'+skill,label,key,run:()=>action(skill),
     hold:['bolt','guard'].includes(skill)?on=>press(skill,on):null}));
   const short=skills.filter(s=>!['arena-view','arena-score'].includes(s.id));
@@ -257,11 +261,16 @@ export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView
     for(const [key,event] of casts)if(clockNow()-event.time>2)casts.delete(key);
     bundle.draw({time:clockNow(),camera,fighters,id,active:!!me,third:view(),map:false,roots});
     if(me){
+      bar?.(me,clockNow(),deadlines);
       displays??=instruments(scene);
       displays.draw(camera,clockNow(),id,fighters,peers,score,prompt,guard);
     }else displays?.clear();
   }
   return {receive,take,disconnect,tick,step,follow,draw,pose,drop,press,inputs,escape,
+    bindSkills:deck?nav=>{
+      bar=nav?skillBar(nav,jadeArt,deck):null;
+      if(me)bar?.(me,clockNow(),deadlines);
+    }:null,
     fighter:key=>fighters[key],get fast(){return !!(me||waiting)},
     get urgent(){return !!packet||guard!==previousGuard},
     get active(){return !!me},get prompt(){return prompt},
@@ -271,6 +280,8 @@ export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView
       if(waiting)return 'Connecting…';
       if(prompt==='join')return 'Thunderbird Stadium · Free-for-all';
       if(prompt==='leave')return 'Leave the arena?';
+      // An older cached Studio frame can still display the room's vitals.
+      if(me&&!deck)return 'HP '+me.hp+' · MP '+me.mp+' · STA '+me.st;
       if(!me&&near&&id&&edgeDistance(...player.p)<5)return 'Step back and approach to join';
       return '';
     },

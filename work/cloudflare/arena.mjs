@@ -1,4 +1,4 @@
-import {CENTER,RANGE,COST,COOLDOWN,radial,walkArena,floorAt,outsidePoint,wallRange,
+import {CENTER,RANGE,COST,GUARD_DRAIN,COOLDOWN,radial,walkArena,floorAt,outsidePoint,wallRange,
   ECHO_COST,ECHO_TIME,echoOrigins,WATCH,AMMO,RELOAD,RESPAWN,disk,edgeDistance,edgePoint} from '../arena-rules.js';
 
 // All times use the room clock. No timers, per-frame broadcasts, or database writes.
@@ -74,7 +74,7 @@ function tick(f,now){
   const dt=now-f.t;
   f.mp=Math.min(100,f.mp+9*Math.max(0,now-Math.max(f.t,f.regenMp)));
   if(f.shield){
-    f.st=Math.max(0,f.st-9*dt);
+    f.st=Math.max(0,f.st-GUARD_DRAIN*dt);
     f.regenSt=now+.5;
     if(!f.st){f.shield=false;f.guardBreak=true}
   }else{

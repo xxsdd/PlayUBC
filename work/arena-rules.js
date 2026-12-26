@@ -2,6 +2,7 @@
 export const CENTER=[165,1445],WATCH=205,AMMO=8,RELOAD=1.6,RESPAWN=3;
 export const RANGE={bolt:76,flame:15,burst:12};
 export const COST={bolt:0,flame:25,clone:25,burst:60,dodge:25};
+export const GUARD_DRAIN=9;
 export const ECHO_TIME=5,ECHO_COST={bolt:3,flame:7,burst:10};
 export const COOLDOWN={bolt:.25,flame:1.3,clone:7,burst:6,dodge:.5};
 // Paired flanks leave the centre lane open. Gaps in each L let players

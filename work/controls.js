@@ -43,7 +43,7 @@ export function controls(nav,buttons,select,settingsIds){
   dest.append(icon('pin'),places,count,select);nav.append(dest);
   const gameplay=Array.from(nav.children);
   let current=null;
-  return ({mode,mapMode,editing,choices=null,commands=null,speed:kmh,count:n,total,tip:msg,settingsOpen,tier,audio,online,boost})=>{
+  return ({mode,mapMode,editing,choices=null,commands=null,bindSkills,speed:kmh,count:n,total,tip:msg,settingsOpen,tier,audio,online,boost})=>{
     const options=choices||commands;
     if(current!==options){
       current=options;
@@ -65,9 +65,12 @@ export function controls(nav,buttons,select,settingsIds){
         button.onclick=e=>{if(!hold||!e.detail)run();button.blur()};
         return button;
       }));
+      const combat=!!(commands&&!choices&&bindSkills);
+      nav.classList.toggle('duel',combat);
+      bindSkills?.(combat?nav:null);
     }
     if(options){
-      if(!choices)for(const button of nav.children)button.lastElementChild.hidden=innerWidth<990;
+      if(!choices&&!bindSkills)for(const button of nav.children)button.lastElementChild.hidden=innerWidth<990;
       if(!editing){write(speed,'');write(tip,msg);}
       return;
     }

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {AMMO,RELOAD,RESPAWN,RANGE,wallRange} from './arena-rules.js';
+import {RESPAWN,RANGE,wallRange} from './arena-rules.js';
 
 // Camera-space sprites keep the same sight line in WebGL and the mobile renderer.
 // Only upload textures when their displayed values actually change.
@@ -51,19 +51,6 @@ function sweep(c,x,y,w,h,color,tilt=-.02){
   }
   c.restore();
 }
-function circle(c,x,y,r,col,start=1,end=6.87){
-  c.save();c.translate(x,y);c.strokeStyle=col;
-  for(let k=0;k<14;k++){
-    c.beginPath();c.lineWidth=k===0?r*.18:.4+(k%3)*.4;
-    for(let i=0;i<=54;i++){
-      const u=i/54,a=start+(end-start)*u-.019*k;
-      const v=r*(1+.043*Math.sin(a*2+k*.17)+(k/13-.5)*(.31-.18*u)+.014*Math.sin(a*23+k));
-      c.lineTo(v*Math.cos(a),v*Math.sin(a));
-    }
-    c.stroke();
-  }
-  c.restore();
-}
 function gauge(c,x,y,w,h,n,col){
   sweep(c,x,y,w,h,'#586061');
   if(n>0){
@@ -74,67 +61,31 @@ function gauge(c,x,y,w,h,n,col){
   }
 }
 export function instruments(scene){
-  const tags=new Map(),vitals=instrument(scene,316,114),reticle=instrument(scene,56,56),
+  const tags=new Map(),reticle=instrument(scene,56,56),
     board=instrument(scene,320,252),notice=instrument(scene,280,36);
   let hitUntil=0,hurtUntil=0;
   function flash(own){if(own)hurtUntil=performance.now()+185;else hitUntil=performance.now()+140}
   function clear(){
-    for(const v of [vitals,reticle,board,notice])v.sprite.visible=false;
+    for(const v of [reticle,board,notice])v.sprite.visible=false;
     for(const tag of tags.values())tag.dispose();tags.clear();
   }
   function draw(camera,time,id,fighters,peers,showBoard,prompt,guard){
     const self=fighters[id];
     if(!self){clear();return}
-    const hp=Math.ceil(self.hp),mp=Math.floor(self.mp),st=Math.floor(self.st),width=innerWidth,height=innerHeight;
+    const width=innerWidth,height=innerHeight;
     const hurt=performance.now()<hurtUntil,hit=performance.now()<hitUntil;
     const respawn=Math.min(RESPAWN,Math.ceil(self.respawn-time)),protect=Math.ceil(self.protect-time);
-    const scale=Math.min(height<480?.73:1,Math.max(.69,width/800)),compact=width<620;
-    const bottom=(compact?96:height<420?90:94)+51*scale;
-    const echo=hp>0?Math.max(0,Math.ceil((self.cloneUntil-time)*10)||0):0;
-    vitals.screen(camera,-width/2+9+158*scale,-height/2+bottom,scale);
-    const ammo=self.ammo??AMMO,wait=Math.max(0,Math.ceil((self.reloadUntil-time)*10)||0);
-    vitals.paint([hp,mp,st,hurt,guard,echo,ammo,wait].join(),c=>{
-      sweep(c,38,65,270,78,'#e9dbac');
-      sweep(c,35,65,276,76,ink);
-      c.beginPath();c.arc(53,64,41,0,7);c.fillStyle=ink;c.fill();
-      circle(c,53,64,41,paper,1.8,7.5);circle(c,53,64,36,hurt?paper:guard?jade:red);
-      circle(c,53,64,32,gold,2.8,5.1);
-      text(c,hp,53,57,27,paper,'center',true);
-      text(c,guard?'SHIELD':'HP',53,80,10,guard?jade:gold,'center');
-      gauge(c,95,43,197,14,hp,hurt?paper:red);
-      for(const [label,n,y,col] of [['MP',mp,63,jade],['STA',st,82,gold]]){
-        text(c,label,98,y,11,col);gauge(c,126,y,123,8,n,col);text(c,n,277,y-2,13,paper,'right');
-      }
-      if(echo){
-        sweep(c,89,17,130,23,ink);
-        text(c,'F',103,17,12,gold);
-        text(c,'× 2',118,17,12,paper);
-        text(c,(echo/10).toFixed(1)+' s',191,16,13,paper,'right');
-        sweep(c,99,26,98*echo/50,2,gold);
-      }
-      if(hp>0){
-        sweep(c,200,17,114,24,ink);
-        if(wait){
-          text(c,'0 / '+AMMO,210,16,13,gold);
-          text(c,(wait/10).toFixed(1)+' s',299,16,13,paper,'right');
-          sweep(c,209,25,91*(1-wait/(10*RELOAD)),3,gold);
-        }else for(let i=0;i<AMMO;i++){
-          const x=209+i*92/AMMO;
-          c.fillStyle=i<ammo?ammo<=2?'#ff8061':gold:'#5a6261';
-          c.beginPath();c.moveTo(x+5,10);c.lineTo(x+8,16);c.lineTo(x+3,23);c.lineTo(x,17);c.fill();
-        }
-      }
-    });
+    const scale=Math.min(height<480?.73:1,Math.max(.69,width/800));
     reticle.sprite.visible=!prompt&&self.hp>0;
     if(reticle.sprite.visible){
       reticle.screen(camera,0,0);
-      reticle.paint(hit+':'+guard,c=>{
+      reticle.paint(hit+':'+hurt+':'+guard,c=>{
         c.translate(28,28);
         if(hit)c.rotate(Math.PI/4);
         for(let i=0;i<4;i++){
           c.rotate(Math.PI/2);const w=hit?15:7;
           sweep(c,5,0,w+1,4.5,ink,0);
-          sweep(c,5,0,w,2.2,hit?red:guard?jade:paper,0);
+          sweep(c,5,0,w,2.2,hurt?red:hit?gold:guard?jade:paper,0);
         }
         c.beginPath();c.arc(0,0,1.5,0,7);c.fillStyle=paper;c.fill();
       });

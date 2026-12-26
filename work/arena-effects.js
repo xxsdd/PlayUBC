@@ -1,11 +1,12 @@
 import * as T from 'three';
+import {lotus} from './arena-lotus.js';
 import {fireJets} from './arena-jet.js';
 import {DEM,floorAt,RANGE,WALLS,echoOrigins} from './arena-rules.js';
 
 // All impacts, sparks and tracers share one depth-tested billboard batch.
 const tau=Math.PI*2,fade=x=>Math.max(0,Math.min(1,x));
 const aqua=[.06,.8,.68],ink=[.003,.007,.01],white=[1,.94,.8];
-const sun=[1,.27,.016],gold=[1,.64,.18],rose=[.85,.034,.011];
+const gold=[1,.64,.18],rose=[.85,.034,.011];
 function grain(){
   // Fixed turbulence tile. The seed is visual only and shared across clients.
   let n=12345;
@@ -149,7 +150,7 @@ function brushBatch(parent,noiseTex,lite){
       }`
   });
   material.forceSinglePass=true;
-  const mesh=new T.Mesh(geo,material);mesh.frustumCulled=false;mesh.renderOrder=15;
+  const mesh=new T.Mesh(geo,material);mesh.frustumCulled=false;mesh.renderOrder=12;
   mesh.userData.noAutoCast=true;parent.add(mesh);
   let n=0;
   function path(col,opacity,r,segments,fn){
@@ -273,57 +274,40 @@ export function arenaEffects(parent){
       return [x+cos(a)*l,y+rise*u+.06*sin(a*2),z+sin(a)*l];
     });
   }
+  const flower=lotus(parent,material.uniforms.noiseTex,lite);
   function nova(x,y,z,t,side){
-    const f=fade((1.61-t)*1.32),open=1-(1-fade(t*1.62))**3;
-    const front=RANGE.burst*(1-(1-fade(t*1.58))**3);
-    const base=side?.66:1;
-    if(!side){
-      floor.seal(x,z,front,f);
-      floor.add(x,z,6+3*open,sun,.44*f);
-      for(let i=0;i<3;i++){
-        const a=i*tau/3+t*2.6;
-        path(ink,f,.44,26,u=>{
-          const b=a+2.4*u,r=front*(1-.1*u);
-          const X=x+r*cos(b),Z=z+r*sin(b);
-          return [X,floorAt(X,Z)+.21+u*u*f,Z];
-        });
-        whirl(x,y+.35,z,front,a,.77*f,.11,gold,f,2.9);
-      }
-      splatter(x,y+.45,z,3,t,43,12,gold);
+    const f=fade((1.6-t)*1.53),open=1-(1-fade(t*1.8))**3;
+    const ground=floorAt(x,z);
+    // Echoes add a short flick of gold and their own reflection instead
+    // of piling three full blooms over the player's sight line.
+    if(side){
+      const k=fade(1-t*1.33);
+      floor.add(x,z,1.42,aqua,k*.47);
+      whirl(x,ground+.1,z,.94*open,side*.91+t*4,.69*k,.052,gold,k);
+      return;
     }
-    // Paired concave brush strokes grow from a common calyx. The outside
-    // tips open later, then their gold leaf lifts off as the ink dissolves.
-    const n=side?4:8;
-    for(let i=0;i<n;i++){
-      const a=i*tau/n+side*.49+.19*t,odd=i%2;
-      const rise=fade((t-.044*odd)*3.6);
-      const h=(odd?3.65:5.35)*base*rise*(1-.44*open+.22*t);
-      const len=(odd?9.6:6.75)*open*base;
-      for(const sign of [-1,1]){
-        const petal=(u,edge)=>{
-          const v=sin(Math.PI*u),b=a+sign*(.38*v+.085*edge*v)+.32*u*u;
-          const r=.71+len*(.28*u+.72*u*u);
-          const X=x+cos(b)*r,Z=z+sin(b)*r;
-          return [X,y+.12+h*(u**1.54-.145*sin(3*u))+.18*v*edge+t*t*u*.26,Z];
-        };
-        path(side||odd?ink:rose,f*(side?.45:.82),base*.42,21,u=>petal(u,0));
-        path(gold,f,base*.095,21,u=>petal(u,1));
-        if(!side)path(odd?gold:white,f*.82,.038,19,u=>petal(u,-1.25));
-      }
-      const X=x+cos(a+.32)*(.71+len),Z=z+sin(a+.32)*(.71+len);
-      const Y=y+.12+h+t*t*.26;
-      dot(X,Y,Z,1.82,gold,f*.96);
-      if(!side){
-        line(X-.42,Y,Z,X+.42,Y,Z,.029,white,f);line(X,Y-.7,Z,X,Y+.7,Z,.043,white,f);
-        dot(X,Y,Z,.088,white,f,2);
-      }
-      for(let j=0;j<(side?3:8);j++){
-        const k=i*19+j*3.63,v=(.52*t+.79*j)%1,b=a+.32+.44*sin(k)+v*.31;
-        const r=len*(.52+.5*sin(k*6)**2),xx=x+r*cos(b),zz=z+r*sin(b);
-        const yy=y+.14+v*(h+1.9),w=sin(v*Math.PI)*f;
-        line(xx,yy,zz,xx-.06,yy-.19-j%3*.19,zz+.08,.022,j%3?gold:white,w);
-        dot(xx,yy,zz,.062,j%4?gold:ink,w,2);
-      }
+    flower.open(x,z,t);
+    const front=RANGE.burst*open;
+    floor.seal(x,z,front,f*.72);
+    floor.add(x,z,7*open,aqua,.43*f);
+    floor.add(x,z,2.6*open,gold,.36*f);
+    for(let j=0;j<3;j++){
+      const a=tau*j/3+t*.88;
+      for(const rim of [0,1])path(rim?gold:ink,f,rim?.054:.195,30,u=>{
+        const b=a+u*2.39,r=front-(rim?0:.14+.12*sin(4*b));
+        const X=x+cos(b)*r,Z=z+sin(b)*r;
+        return [X,floorAt(X,Z)+.12+rim*.04,Z];
+      });
+    }
+    // The stamens unfurl outwards, releasing gold leaf on ballistic arcs.
+    for(let i=0;i<(lite?28:46);i++){
+      const a=i*2.39996,q=.5+.5*sin(9.17*i),k=fade(t*4-q*.27);
+      const age=Math.max(0,t-.31-q*.26),r=(.45+.61*q)*k+age*(1.5+3.9*q);
+      const X=x+cos(a)*r,Z=z+sin(a)*r,Y=ground+.22+(.72+.58*q)*k+age*(2.5-2.2*age);
+      const light=f*k*fade(1.35-age);
+      if(age<.2)line(x+.22*cos(a),ground+.22,z+.22*sin(a),X,Y,Z,.012,gold,light*(1-age*5));
+      dot(X,Y,Z,.032+.026*q,i%3?gold:white,light,2);
+      dot(X,Y,Z,.26+.18*q,gold,light*.56);
     }
   }
   function event(e,t,self){
@@ -345,8 +329,13 @@ export function arenaEffects(parent){
     if(e.kind==='clone'){
       if(t<.7){
         const f=fade(1-t/.7);
-        for(let j=0;j<4;j++)whirl(x,y,z,.45+t*3,j*2+t*7,1.65,j%2?.13:.45,j%2?gold:ink,f);
-        splatter(x,y+.5,z,seed,t,27,5,gold);
+        const d=1.68*(1-(1-f)**3);
+        for(const sign of [-1,1]){
+          const a=Math.atan2(-dx,dz)+(sign>0?0:Math.PI);
+          const px=x+cos(a)*d,pz=z+sin(a)*d;
+          floor.add(px,pz,1.6,aqua,f*.67);
+          for(let j=0;j<2;j++)whirl(px,y,pz,.51,a+t*6+j*.17,1.44,j?.029:.105,j?gold:aqua,f*.81,3.82);
+        }
       }
       return;
     }
@@ -381,32 +370,25 @@ export function arenaEffects(parent){
       return;
     }
     if(e.kind!=='flame'||reach<.1)return;
-    const f=fade((1.04-t)*2.2),tip=fade(t*5.6),width=side?.68:1;
-    jets.jet([ox,oy,oz],e.to,t,width);
-    for(let i=0;i<(side?3:6);i++){
-      const a=seed+i*2.4+sin(t*8+i)*.35;
-      path([ink,gold,rose][i%3],f*.91,[.14,.038,.066][i%3]*width,25,v=>{
-        const u=tip*v,k=a+v*3.8+.34*sin(v*11-t*13+i);
-        const r=(.1+Math.min(2.25,u*reach*.177))*width;
-        return arc(u,r,k,r*u*.91);
-      });
+    const f=fade((1.02-t)*2.5),tip=fade(t*5),width=side?.48:1;
+    jets.jet([ox,oy,oz],e.to,t,side);
+    // Airborne flecks drift away from the direction of travel. Keep the
+    // centre clear for following a moving target through an echo cast.
+    for(let j=1;j<=4;j++){
+      const u=tip*j/4,[px,py,pz]=arc(u,0,0),r=width*(.25+reach*u*.12);
+      floor.add(px,pz,1.66+r,aqua,width*f*.51);
+      dot(px,py+.27*r,pz,1.94*r,aqua,f*.54);
     }
-    for(let j=1;j<=6;j++){
-      const u=tip*j/6,[px,py,pz]=arc(u,0,0),r=width*(.18+reach*u*.14);
-      if(j%2===0)floor.add(px,pz,1.8+r,sun,(side?.2:.44)*f);
-      dot(px,py+.4*r,pz,2.32*r,sun,f*.69);
+    for(let i=0;i<(side?10:38);i++){
+      const u=tip*((t*1.38+i*.618)%1),a=seed+2.4*i+.95*u;
+      const r=(.09+Math.min(2.55,u*reach*(.197+.08*sin(i))))*width;
+      const p=arc(u,r,a,1.98*u*u),col=i%4?gold:white;
+      line(...p,...arc(u*.92,r*.96,a-.12,1.96*u*u),.014,col,f);
+      dot(...p,.024+.021*u,col,f,2);
     }
-    for(let i=0;i<(side?18:46);i++){
-      const u=tip*((t*1.73+i*.618)%1),a=seed+2.4*i+3*u;
-      const r=(.09+Math.min(2.78,u*reach*(.168+.091*sin(i))))*width;
-      const p=arc(u,r,a,2.12*u*u),col=i%4?gold:ink;
-      line(...p,...arc(u*.931,r*.89,a-.16,2.05*u*u),.023,col,f);
-      dot(...p,.032+.035*u,col,f,2);
-    }
-    if(t>.16)splatter(X,Y,Z,seed,t-.16,side?9:27,7,gold);
   }
   return (events,time,id,third,fighters)=>{
-    count=0;floor.begin();brush.begin();jets.begin();
+    count=0;floor.begin();brush.begin();jets.begin();flower.begin();
     for(let i=events.length-1;i>=0&&count<max;i--){
       const e=events[i];
       if(time>=e.time)event(e,time-e.time,e.owner===id&&!third&&!e.echo);
@@ -419,15 +401,16 @@ export function arenaEffects(parent){
         floor.shadow(x,z);
         const v=fade((f.cloneUntil-time)*4);
         const a=(time%100)*3*side;
-        whirl(x,y+.09,z,.43,a,1.15,.088,ink,v*.86);
-        whirl(x,y+.1,z,.42,a+.04,1.15,.018,gold,v*.89);
+        floor.add(x,z,.86,aqua,v*.43);
+        whirl(x,y+.1,z,.46,a,.66,.037,aqua,v*.68,3.6);
+        whirl(x,y+.1,z,.47,a+.08,.6,.014,gold,v*.91,3.5);
         for(let j=0;j<12;j++){
           const u=(time*.48+j*.618)%1,b=u*6+j*3;
-          dot(x+.44*cos(b),y+1.9*u,z+.45*sin(b),.024+.018*cos(b),j%3?ink:gold,v*sin(u*Math.PI),2);
+          dot(x+.44*cos(b),y+1.9*u,z+.45*sin(b),.018+.012*cos(b),j%3?white:gold,v*sin(u*Math.PI),2);
         }
       }
     }
-    jets.end();brush.end();floor.end();batch.visible=count>0;geo.instanceCount=count;
+    flower.end();jets.end();brush.end();floor.end();batch.visible=count>0;geo.instanceCount=count;
     if(count)for(const attr of attrs){
       attr.clearUpdateRanges();attr.addUpdateRange(0,count*4);attr.needsUpdate=true;
     }

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {CENTER,WATCH,edgePoint,WALLS,floorAt,echoOrigins} from './arena-rules.js';
+import {CENTER,WATCH,ECHO_TIME,edgePoint,WALLS,floorAt,echoOrigins} from './arena-rules.js';
 import {arenaEffects} from './arena-effects.js';
 
 const tau=2*Math.PI,[cx,cz]=CENTER;
@@ -17,14 +17,16 @@ function paper(){
 }
 const surf=`
   varying vec2 st;
-  varying vec3 world,normalW;
+  varying vec3 world,normalW,wash;
   void main(){
     st=uv;
     vec4 p=vec4(position,1.);
     vec3 n=normal;
-    #ifdef USE_INSTANCING
+    #ifdef USE_INSTANCING_COLOR
       p=instanceMatrix*p;
-      n=mat3(instanceMatrix)*n;
+      mat3 m=mat3(instanceMatrix);
+      n=m*(n/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2])));
+      wash=vec3(p.y-instanceColor.x,p.x+.77*p.z-instanceColor.y,instanceColor.z);
     #endif
     normalW=mat3(modelMatrix)*n;
     world=(modelMatrix*p).xyz;
@@ -134,9 +136,9 @@ function scroll(index){
     g.strokeStyle=colour;g.lineWidth=width;g.stroke(path);
   }
   const disk=new Path2D();disk.arc(sun,sky,51,0,tau);
-  const vermilion=g.createLinearGradient(0,sky-51,0,sky+51);
-  vermilion.addColorStop(0,'#bd3829');vermilion.addColorStop(1,'#ed7c43');
-  g.fillStyle=vermilion;g.fill(disk);
+  const gilding=g.createLinearGradient(0,sky-51,0,sky+51);
+  gilding.addColorStop(0,'#c48d32');gilding.addColorStop(1,'#ffde83');
+  g.fillStyle=gilding;g.fill(disk);
   const arc=new Path2D();arc.arc(sun,sky,64,-2.87,.52);
   stroke(arc,'#c9a668',1.6);
   for(let j=0;j<5;j++){
@@ -154,9 +156,9 @@ function scroll(index){
         +peak(sun>500?sun:1000-sun,170)*52;
       heights.push(y);path.lineTo(x,y);
     }
-    const colour=['#b6bbb0','#85938c','#48635e','#2b4241','#122629'][j];
+    const colour=['#a8d1ba','#69b7a7','#298c86','#136269','#0b384a'][j];
     const wash=g.createLinearGradient(0,101+72*j,0,316+54*j);
-    wash.addColorStop(0,colour);wash.addColorStop(1,j===4?'#122123':'#f5eedb');
+    wash.addColorStop(0,colour);wash.addColorStop(1,j===4?'#092132':'#e1f0dc');
     g.fillStyle=wash;path.lineTo(1000,500);path.lineTo(0,500);g.fill(path);
     g.save();g.clip(path);
     // Receding rock folds, interrupted by the ridgeline. Ochre seams on lit faces.
@@ -176,6 +178,7 @@ function scroll(index){
       g.fillStyle=k?'#fff3cf3d':'#0a24233b';g.fill(marks);
     }
     g.restore();
+    if(j===2||j===4)stroke(path,'#e8c275',2);
     if(near){
       const pines=new Path2D();
       for(let i=10;i<490;i+=2+Math.floor(random()*9)){
@@ -254,7 +257,7 @@ function bunkers(parent,clock){
       for(const side of [-1,1]){
         const z=side*(thickness/2+.015);
         part(x,0,z,.021,h-.22,.012,0xb59960);
-        part(x,h/2-.31,z*1.06,.15,.145,.016,0xb23722);
+        part(x,h/2-.31,z*1.06,.15,.145,.016,0x26af9c);
       }
     }
     return mat.uniforms.strike.value;
@@ -294,7 +297,7 @@ function guards(parent,clock){
             float arc=stripe(r-.286-.07*cos(a*3.+.56),.006)*pressure;
             float wave=shock();
             float rim=max(smoothstep(.45,.498,edge),pow(fres,3.));
-            vec3 col=mix(jade,band.rgb,band.a);
+            vec3 col=mix(jade,mix(jade*.49,band.rgb,.54),band.a);
             col=mix(col,mix(gold,silk,ward),max(rim,arc))+gold*wave;
             float alpha=.075+.9*band.a*(.37+.63*pressure)+rim+.67*arc+.36*wave;
             gl_FragColor=vec4(col,min(.96,alpha)*view);
@@ -320,31 +323,55 @@ function guards(parent,clock){
 // across active decoys. No copied textures, skeletons, nametags or shadows.
 function doubles(parent,clock){
   const parts=new Map(),pose=new T.Object3D(),inverse=new T.Matrix4(),matrix=new T.Matrix4();
+  const anchor=new T.Color();
+  const frustum=new T.Frustum(),bounds=new T.Sphere(point(),1.45);
   const mat=screen(clock,`
+    varying vec3 wash;
     void main(){
-      float rim=1.-abs(dot(normalize(cameraPosition-world),normalize(normalW)));
-      float run=world.x+world.z*.77;
-      float h=world.y+sin(run*4.-clock*3.)*.055;
-      float dry=grain(vec2(run*.17,h*.66-clock*.46));
-      float fold=grain(vec2(run*.24,h*.14+clock*.096));
-      float edge=smoothstep(.53,.99,rim+.31*fold+.18*dry);
-      vec3 col=mix(ink,jade*.72,smoothstep(.24,.53,fold+.25*dry));
-      gl_FragColor=vec4(mix(col,mix(jade,silk,.68+dry),edge),.92-.25*fold);
+      vec3 n=normalize(normalW);
+      float rim=1.-abs(dot(normalize(cameraPosition-world),n));
+      float h=wash.x,u=wash.y,t=wash.z;
+      float w=h-.14*sin(4.*u+clock*1.4)-clock*.34;
+      float tide=grain(vec2(.026*u,w*.037))+.32*grain(vec2(.067*u,w*.09));
+      float wet=h+.39*tide;
+      float bloom=min((${ECHO_TIME.toFixed(2)}-t)*10.-wet,wet+t*5.-2.);
+      float cover=smoothstep(-.18,.19,bloom);
+      if(cover<.01)discard;
+      float light=.5+.36*n.y-.12*n.x+.24*tide;
+      vec3 col=mix(vec3(.022,.165,.192),vec3(.29,.86,.61),smoothstep(.13,.94,light));
+      float gloss=smoothstep(.21,.84,rim+.13*light);
+      col=mix(col,vec3(.67,1.04,.79),gloss);
+      col=mix(col,gold,max(smoothstep(.72,.97,rim+.23*n.y),1.-cover));
+      gl_FragColor=vec4(col,cover*(.27+.36*smoothstep(.03,.84,wet)+.27*gloss));
     `,{},false);
   const limit=globalThis.__ubcMobile?4:10;
-  return (roots,fighters,id)=>{
+  return (roots,fighters,id,camera)=>{
     for(const mesh of parts.values())mesh.count=0;
-    let used=0;
+    let used=0,ready=false;
     // Keep the local pair visible when several players summon at once.
     for(const key of [id,...Object.keys(fighters).filter(key=>key!==id)]){
       if(!fighters[key])continue;
       const f=fighters[key],left=f.cloneUntil-clock.value;
       if(!f.hp||!(left>0)||used>=limit)continue;
       const root=roots?.get(key);if(!root)continue;
-      root.updateWorldMatrix(true,true);inverse.copy(root.matrixWorld).invert();
+      // Cull each remote body before packing parts into shared batches.
+      if(key!==id&&!ready){
+        camera.updateWorldMatrix(true,false);
+        frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+        ready=true;
+      }
+      let posed=false;
       for(const {x,y,z} of echoOrigins(f,clock.value)){
+        bounds.center.set(x,y+.94,z);
+        if(key!==id&&!frustum.intersectsSphere(bounds))continue;
+        if(!posed){
+          root.updateWorldMatrix(true,true);inverse.copy(root.matrixWorld).invert();
+          posed=true;
+        }
         pose.position.set(x,y,z);
-        pose.rotation.y=f.yaw;pose.scale.setScalar(Math.min(1,left*10));pose.updateMatrix();
+        pose.rotation.y=f.yaw;pose.updateMatrix();
+        // Pack height, lateral brush coordinate and lifetime in the instance attribute.
+        anchor.setRGB(y,x+.77*z,left);
         root.traverse(child=>{
           if(!child.isMesh||!child.name||child.isInstancedMesh)return;
           const geo=child.geometry;
@@ -357,6 +384,7 @@ function doubles(parent,clock){
           }
           if(mesh.count<mesh.instanceMatrix.count){
             matrix.multiplyMatrices(inverse,child.matrixWorld).premultiply(pose.matrix);
+            mesh.setColorAt(mesh.count,anchor);
             mesh.setMatrixAt(mesh.count++,matrix);
           }
         });
@@ -365,7 +393,10 @@ function doubles(parent,clock){
     }
     for(const mesh of parts.values()){
       mesh.visible=mesh.count>0;
-      if(mesh.visible)mesh.instanceMatrix.needsUpdate=true;
+      if(mesh.visible){
+        mesh.instanceColor.needsUpdate=true;
+        mesh.instanceMatrix.needsUpdate=true;
+      }
     }
   };
 }
@@ -404,7 +435,17 @@ export function arenaWorld(scene){
       if(age>life[e.kind]||age<-.6){events.splice(i--,1);continue}
       if(e.kind==='bolt'||e.kind==='flame')wallImpact(e.to,e.time);
     }
-    shields(fighters,id,third,events,roots);decoys(roots,fighters,id);
+    // Smooth the echo body and foot trails together. Impacts keep room coordinates.
+    let poses;
+    for(const [key,root] of roots||[]){
+      const f=fighters[key],p=root.position;
+      if(f?.cloneUntil>time&&Math.hypot(p.x-f.x,p.z-f.z)<2){
+        poses??={...fighters};
+        poses[key]={...f,x:p.x,y:p.y,z:p.z,yaw:root.rotation.y};
+      }
+    }
+    if(poses)fighters=poses;
+    shields(fighters,id,third,events,roots);decoys(roots,fighters,id,camera);
     fx(events,time,id,third,fighters);
   }
   return {draw,effect,clear};

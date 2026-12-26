@@ -50,6 +50,7 @@ import {addExchangeRoute} from './exchange-scene.js';
 import {ladnerClock} from './ladner-clock.js';
 import {localMapPainter} from './campus-map-tile.js';
 import {arenaPlay,stadium,approach} from './arena-play.js';
+import jadeArt from './arena-jade.jpg';
 import {CENTER,edgeDistance,outsidePoint} from './arena-rules.js';
 import {mapAround,nearestStreet,indexLandmark,streetLabels as campusStreetLabels,streetDestinations,transitPlaces,searchCatalog,landingPoint,relocate,buildingLabel,mappedBuildings,campusViews,districtLookup,mapSelection} from './campus-navigation.js';
 
@@ -506,7 +507,7 @@ function stepWalk(dt){
   const distance=Math.hypot(p[0]-oldX,p[1]-oldZ);bob+=distance*2.8;return distance;
 }
 let lastStatusTick=-1;
-const arena=arenaPlay({scene,player,camera,walker,app,held,sound,land,view:thirdPerson,
+const arena=arenaPlay({scene,player,camera,walker,app,held,sound,land,jadeArt,deck:document.getElementById('jade-deck'),view:thirdPerson,
   stop:leaveGame,setView:v=>{walkChase=v},invalidate:()=>{lastStatusTick=-Infinity;arrivalUntil=0},
   jump:()=>jump.start('walk')});
 const fireworks=campusFireworks(scene,sound);
@@ -675,7 +676,7 @@ function frame(now){
   camera.lookAt(camera.position.x+sin*Math.cos(player.pitch),camera.position.y+Math.sin(player.pitch),camera.position.z+cos*Math.cos(player.pitch));
   walkWeight=T.MathUtils.damp(walkWeight,walking?1:0,17,dt);
   walker.group.visible=thirdPerson()&&player.mode==='walk'&&!mapMode;
-  if(walker.group.visible){
+  if(walker.group.visible||arena.active&&!mapMode){
     walker.group.position.set(player.p[0],support(...player.p)+player.jumpHeight,player.p[1]);
     walker.group.rotation.y=player.yaw;walker.step(bob,walkWeight,arena.active||boosting(),dt,arena.pose());
   }
@@ -734,7 +735,7 @@ function frame(now){
     const announcing=playing&&!arena.active&&!arena.prompt&&now<arrivalUntil;
     arrival.classList.toggle('show',announcing);
     const hint=chat.status(now<noticeUntil&&notice!==currentName?notice:guidance.split('  |  ')[0]);
-    hud({mode:player.mode,mapMode,editing:chat.naming,choices:chat.choices||arena.choices,commands:arena.commands,settingsOpen,
+    hud({mode:player.mode,mapMode,editing:chat.naming,choices:chat.choices||arena.choices,commands:arena.commands,bindSkills:arena.bindSkills,settingsOpen,
       tier:quality.active==='ultra'?'high':quality.active,audio:sound.enabled,online:room.online!==null,
       boost:boostPointer!==null||boosting()&&(held.has('KeyW')||held.has('ArrowUp')||stick.forward>.1),
       speed:Math.round(Math.abs(player.speed)*3.6),count:visited.size,total:featuredPlaces.size,
