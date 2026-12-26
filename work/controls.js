@@ -43,22 +43,34 @@ export function controls(nav,buttons,select,settingsIds){
   dest.append(icon('pin'),places,count,select);nav.append(dest);
   const gameplay=Array.from(nav.children);
   let current=null;
-  return ({mode,mapMode,editing,choices=null,speed:kmh,count:n,total,tip:msg,settingsOpen,tier,audio,online,boost})=>{
-    if(current!==choices){
-      current=choices;
+  return ({mode,mapMode,editing,choices=null,commands=null,bindSkills,speed:kmh,count:n,total,tip:msg,settingsOpen,tier,audio,online,boost})=>{
+    const options=choices||commands;
+    if(current!==options){
+      current=options;
       nav.closest('.console').classList.toggle('joining',!!choices);
-      if(!choices)nav.replaceChildren(...gameplay);
-      else nav.replaceChildren(...choices.map(({id,label,key,run},i)=>{
+      if(!options)nav.replaceChildren(...gameplay);
+      else nav.replaceChildren(...options.map(({id,label,key,run,hold},i)=>{
         const button=document.createElement('button'),kbd=document.createElement('kbd');
         button.type='button';button.dataset.id=id;
-        button.setAttribute('aria-pressed',String(i===0));
-        kbd.textContent=key;button.append(label,kbd);
+        if(choices)button.setAttribute('aria-pressed',String(i===0));
+        kbd.textContent=key;kbd.hidden=!choices&&innerWidth<990;button.append(label,kbd);
         button.onmousedown=e=>e.preventDefault();
-        button.onclick=run;
+        if(hold){
+          button.onpointerdown=e=>{
+            if(e.button!==0)return;
+            button.setPointerCapture(e.pointerId);hold(true);
+          };
+          button.onpointercancel=button.onlostpointercapture=button.onpointerup=()=>hold(false);
+        }
+        button.onclick=e=>{if(!hold||!e.detail)run();button.blur()};
         return button;
       }));
+      const combat=!!(commands&&!choices&&bindSkills);
+      nav.classList.toggle('duel',combat);
+      bindSkills?.(combat?nav:null);
     }
-    if(choices){
+    if(options){
+      if(!choices&&!bindSkills)for(const button of nav.children)button.lastElementChild.hidden=innerWidth<990;
       if(!editing){write(speed,'');write(tip,msg);}
       return;
     }

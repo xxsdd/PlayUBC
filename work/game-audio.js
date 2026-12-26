@@ -3,6 +3,8 @@ import {bicycleAudio} from './bicycle-audio.js';
 import {shoePlayer} from './footsteps.js';
 import {campusMusic} from './campus-music.js';
 import {campusAmbience} from './campus-ambience.js';
+import {arenaAudio} from './arena-audio.js';
+import {CENTER,WATCH} from './arena-rules.js';
 
 async function loadAudio(name){
   const url=globalThis.__playUBCAudio?.[name];
@@ -15,7 +17,7 @@ async function loadAudio(name){
 }
 export function gameAudio(storage){
   const key='ubc.muted.v1';
-  let selectMusic,environment;
+  let selectMusic,environment,duel;
   let muted=false,ctx,master,noise,bicycle,onMap=false,burstAt=0,motors,walk,lastMode='walk',startPending=false;
   try{muted=storage?.getItem(key)==='1'}catch{}
   function unlock(){
@@ -110,6 +112,7 @@ export function gameAudio(storage){
       if(muted||document.hidden||onMap)startPending=false;
       return;
     }
+    if(!duel&&Math.hypot(player.p[0]-CENTER[0],player.p[1]-CENTER[1])<WATCH)duel=arenaAudio(ctx,master,loadAudio);
     walk?.(mode==='walk'&&!player.jumpHeight&&!player.ride?distance:0,dt);
     if(mode!=='bike')bicycle.stop();
     if(powered){
@@ -125,5 +128,10 @@ export function gameAudio(storage){
   function ambience(player,buses,night,people,inside){
     environment?.(player,buses,night,people,inside||muted||document.hidden||onMap||ctx.state!=='running');
   }
-  return {update,music,ambience,firework,toggle,get enabled(){return !muted}};
+  function combat(event,eye,yaw){
+    if(!ctx||ctx.state!=='running'||muted||document.hidden||onMap)return;
+    duel??=arenaAudio(ctx,master,loadAudio);
+    duel(event,eye,yaw);
+  }
+  return {update,music,ambience,firework,combat,toggle,get enabled(){return !muted}};
 }

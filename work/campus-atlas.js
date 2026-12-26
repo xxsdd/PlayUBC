@@ -1,4 +1,5 @@
 import {world} from './simulation.js';
+import {paintArena} from './arena-map.js';
 
 // Geometry stays in survey metres. Only rasterize when the viewport changes.
 export function campusAtlas(game,labels,route){
@@ -53,6 +54,7 @@ export function campusAtlas(game,labels,route){
     function stroke(p,color,width){c.lineWidth=width;c.strokeStyle=color;c.stroke(p)}
     for(const [size,p] of paths)stroke(p,size>=5?'#fffef7':'#f7f5e9',Math.max(.65*mpp,size));
     c.fillStyle='#879fa4';c.fill(blocks,'evenodd');
+    paintArena(c,mpp);
     for(const p of routes)stroke(p,'#b86a46',1.35*mpp);
     if(guide)stroke(guide,'#007a9b',3*mpp);
     for(const {p} of world.docks){
@@ -63,9 +65,11 @@ export function campusAtlas(game,labels,route){
     const occupied=[[u,v,14]];
     for(const l of labels){
       if(l.minZoom>zoom)continue;
-      const a=x+l.p[0]/mpp,b=y+l.p[1]/mpp;
+      const a=x+l.p[0]/mpp;
+      let b=y+l.p[1]/mpp;
       if(a<0||a>w||b<8||b>h-8)continue;
       const half=(l.width??=c.measureText(l.name).width)/2;
+      if(l.ring&&Math.abs(a-u)<half+20&&Math.abs(b-v)<19)b=v+(b>=v?22:-22);
       if(occupied.some(([i,j,k])=>Math.abs(i-a)<half+k+6&&Math.abs(j-b)<19))continue;
       c.strokeStyle='#fffef8';c.lineWidth=3.5;c.strokeText(l.name,a,b);
       c.fillStyle='#213b45';c.fillText(l.name,a,b);occupied.push([a,b,half]);

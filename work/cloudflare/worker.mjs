@@ -1,6 +1,7 @@
 import {DurableObject} from 'cloudflare:workers';
 import {assignName,roomChat} from './social.mjs';
 import {Presence} from './presence.mjs';
+import {Arena} from './arena.mjs';
 
 export default {
   fetch(request,env){
@@ -24,7 +25,7 @@ export function parsePose(raw){
   if(![x,y,z,yaw].every(n=>Number.isFinite(n)&&Math.abs(n)<100000))return null;
   if(flare!==undefined&&(!Number.isSafeInteger(flare?.seq)||flare.seq<1||
       !Number.isFinite(flare.pitch)||Math.abs(flare.pitch)>1.05))return null;
-  return {pose:{x,y,z,yaw,mode},flare,nickname:p.nickname,chat:p.chat,delta:p.delta===true,loading:p.loading===true};
+  return {pose:{x,y,z,yaw,mode},arena:p.arena,flare,nickname:p.nickname,chat:p.chat,delta:p.delta===true,loading:p.loading===true};
 }
 
 export class Campus extends DurableObject {
@@ -34,6 +35,7 @@ export class Campus extends DurableObject {
     this.members=new Map(ctx.getWebSockets().map(ws=>[ws,ws.deserializeAttachment()]));
     this.epoch=this.members.values().next().value?.epoch??Date.now();
     this.presence=new Presence();
+    this.arena=new Arena();
     this.cursors=new WeakMap();
     this.effects=new Set();
     this.nextPrune=0;
@@ -46,6 +48,7 @@ export class Campus extends DurableObject {
     const m=this.members.get(ws);
     if(!m)return;
     this.members.delete(ws);
+    this.arena.remove(m.id);
     this.presence.update(m.id,null);
     this.effects.delete(m);
     this.cursors.delete(ws);
@@ -77,10 +80,11 @@ export class Campus extends DurableObject {
     if(!m)return;
     const packet=parsePose(raw);
     if(!packet){ws.close(1008,'invalid pose');this.leave(ws);return}
-    const {pose,flare,nickname,chat,delta}=packet;
+    const {flare,nickname,chat,delta}=packet;
     const time=(now-this.epoch)/1000;
     m.credit=Math.min(12,m.credit+(now-m.seen)/80)-1;
     if(m.credit<0){ws.close(1008,'too fast');this.leave(ws);return}
+    const {pose,arena}=this.arena.update(m.id,packet.pose,packet.arena,time);
     if(!m.pose?.nickname||m.preferred!==nickname){
       const taken=new Set();
       for(const other of this.members.values()){
@@ -92,7 +96,7 @@ export class Campus extends DurableObject {
     m.pose=pose;m.seen=now;m.loading=packet.loading;
     this.presence.update(m.id,pose);
     m.events=m.events.filter(f=>time-f.time<2.2);
-    if(flare&&flare.seq>m.seq&&(m.last===null||now-m.last>=550)){
+    if(flare&&!arena?.fighters[m.id]&&flare.seq>m.seq&&(m.last===null||now-m.last>=550)){
       m.seq=flare.seq;m.last=now;
       m.events.push({id:m.id,seq:m.seq,time,...pose,pitch:flare.pitch});
       this.effects.add(m);
@@ -108,7 +112,7 @@ export class Campus extends DurableObject {
       for(const f of other.events)if(time-f.time<2.2)flares.push(f);
     }
     const update=this.presence.snapshot(m.id,delta?this.cursors.get(ws):undefined);
-    ws.send(JSON.stringify({...update,flares,time,...social}));
+    ws.send(JSON.stringify({...update,flares,time,arena,...social}));
     this.cursors.set(ws,this.presence.version);
   }
   webSocketClose(ws){this.leave(ws);ws.close(1000)}

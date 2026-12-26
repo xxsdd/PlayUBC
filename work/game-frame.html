@@ -129,7 +129,107 @@ body:has(.map-panel:not([hidden])) #arrival,body:has(canvas[aria-busy]) #arrival
 #sources{margin:auto;width:min(90vw,420px);background:#102733;color:#fff;padding:18px;border-radius:14px;border:none}
 @supports not selector(:popover-open){#sources{display:none}}
 .status #tip[contenteditable]{min-width:6em;max-height:4em;overflow:auto;overflow-wrap:anywhere;text-align:left;font-size:16px}
+/* Stadium controls only. The three illustrations share a lazily used atlas. */
+.console:has(nav.duel){bottom:max(12px,env(safe-area-inset-bottom))}
+nav.duel{
+  --size:clamp(52px,min(8.6dvh,8.45vw),78px);--gold:#f4cd84;
+  --slot:calc(1.29 * var(--size));--side:calc(1.02 * var(--size));
+  display:grid;isolation:isolate;grid-template-columns:var(--side) repeat(7,var(--slot)) var(--side);
+  gap:0;padding:8px 10px 11px;align-items:center;border:0;border-radius:0;box-shadow:none;
+  font:600 clamp(12px,1.5dvh,15px)/1.14 "Segoe UI",system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #00131d;color:#fffaed;
+  background:radial-gradient(ellipse 56% 53% at 50% 47%,#113c42 1%,#061b28f7 61%,transparent 100%);
+  user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent
+}
+nav.duel:before,nav.duel:after{content:"";position:absolute;z-index:-1;pointer-events:none}
+nav.duel:before{inset:13% -5% -18%;background:linear-gradient(transparent,#041925e8 34%,#041925f0 84%,#041925cf);
+  mask-image:linear-gradient(90deg,transparent,#000 17% 83%,transparent)}
+nav.duel:after{height:1px;left:2%;right:2%;top:calc(5px + var(--size)*.85);
+  background:linear-gradient(90deg,transparent,#e1a14d 18%,#ffe29b 50%,#e1a14d 82%,transparent)}
+nav.duel button{position:relative;grid-row:1/3;display:flex;flex-direction:column;gap:0;padding:0;min-width:0;
+  height:auto;min-height:44px;align-self:stretch;border-radius:6px;touch-action:none;font:inherit;
+  text-shadow:inherit;background:none;color:inherit;outline-color:var(--gold)}
+nav.duel button:nth-of-type(1){grid-area:1/1/2/2}
+nav.duel button:nth-of-type(2){grid-area:2/1/3/2}
+nav.duel button:last-of-type{grid-column:-2/-1}
+nav.duel i{--tile:calc(var(--size)*.78);position:relative;display:grid;place-items:center;isolation:isolate;
+  margin:calc((var(--size) - var(--tile))/2) auto calc((var(--size) - var(--tile))/2 + 10px);
+  width:var(--tile);height:var(--tile);border-radius:50%;border:1.7px solid var(--gold);
+  box-shadow:0 0 0 1px #252520,0 3px 9px #0009,inset 0 0 7px #001428;
+  background:radial-gradient(ellipse at 29% 23%,#107e7c,#07384a 60%,#021929);
+  color:#fff1c9;font:inherit;transition:box-shadow .15s,transform .14s}
+nav.duel :is(i.flame,i.clone,i.burst){--tile:var(--size);border-radius:10%;
+  background-size:368% auto;background-position:var(--x) 52.9%;background-color:#0b2734;
+  background-repeat:no-repeat;border-width:2px}
+.duel .flame{--x:5.3%}.duel .clone{--x:50%}.duel .burst{--x:95.2%;outline:1px solid #f5c368;outline-offset:2px}
+nav.duel svg{width:68%;height:68%;fill:currentColor;stroke:none;filter:drop-shadow(0 1px 1px #04202f)}
+nav.duel kbd{display:block;position:absolute;z-index:2;bottom:-8px;line-height:1.25;min-width:1.9em;
+  font-size:.91em;color:#fff1cd;padding:0 .34em;border:1px solid #dfb774;border-radius:4px;
+  background:linear-gradient(#113747,#041421);box-shadow:0 1px 3px #0009}
+.duel button small{font-size:.96em;margin-top:3px;color:#83dfff;font-weight:700;height:1.14em}
+.duel :is(.guard,.dodge,.bolt)~small{color:var(--gold)}
+.duel button.lit small{color:#7cffe2}
+.duel button.low small{color:#ff9f88}
+.duel i:before{content:"";position:absolute;inset:0;z-index:1;border-radius:inherit;
+  background:conic-gradient(#00121dcc var(--wait,0%),transparent 0%)}
+.duel button.low i:before{background-color:#04142194}
+.duel i b{position:absolute;z-index:2;font-size:1.46em;color:#fff;text-shadow:0 1px 4px #000,0 0 9px #00121d}
+.duel button.lit i{border-color:#b5ffe8;box-shadow:0 0 12px #35eac78c,inset 0 0 5px #73ffef}
+.duel .lit i.clone b{color:#97ffe4;font-size:1.23em}
+@media(hover:hover){nav.duel button:hover i{transform:translateY(-3px);box-shadow:0 0 12px #ffe3a980}}
+nav.duel button:active i{transform:scale(.93);border-color:white}
+nav.duel i:is(.view,.score,.exit){--tile:calc(var(--size)*.61);margin:0 auto 5px;
+  background:linear-gradient(150deg,#113541,#061623);border-color:#bbaf85a6;color:#f1d7a9}
+nav.duel :is(.view,.score,.exit)~*{display:none}
+nav.duel .gauges{grid-column:2/-2;grid-row:3;display:grid;grid-template-columns:repeat(3,1fr);margin:7px 3px 0;
+  column-gap:4.4%;font-size:.96em;pointer-events:none}
+.gauges div{--tone:#88edd1;display:flex;align-items:baseline;position:relative;color:var(--tone);padding-bottom:11px}
+.gauges div:nth-child(2){--tone:#77daff}.gauges div:nth-child(3){--tone:#ffcf82}
+.gauges b{margin-left:auto;color:ivory}.gauges span{margin-left:.3em;color:#bee0dc;font-weight:500}
+.gauges div:before,.gauges div:after{content:"";position:absolute;bottom:0;left:0;height:7px;width:100%;background:#02131e;transform:skewX(-13deg);box-shadow:0 0 0 1px #badbd333}
+.gauges div:after{background:linear-gradient(90deg,#16354262,transparent),var(--tone);width:var(--level);box-shadow:inset 0 1px 0 #fff4;transition:width .14s}
+@media(max-height:540px),(max-width:710px){
+  .console:has(nav.duel){bottom:max(6px,env(safe-area-inset-bottom))}
+  nav.duel{--size:clamp(38px,min(7.6vw,10.6dvh),50px);--side:46px;--slot:min(11vw,66px);font-size:11px;padding:4px 1px 10px}
+  nav.duel button span{display:none}
+  nav.duel button small{font-size:1em;margin-top:1px}
+  nav.duel i{margin-bottom:calc((var(--size) - var(--tile))/2 + 7px)}
+  nav.duel i:is(.view,.score,.exit){--tile:32px;margin:0}
+  nav.duel button:nth-of-type(-n+2){min-height:36px}
+  nav.duel .gauges{margin-top:3px}.gauges div{padding-bottom:7px}.gauges div:before,.gauges div:after{height:5px}
+  nav.duel :is(.view,.score,.exit) kbd{display:none}
+}
+@media(max-width:599px){
+  nav.duel{--size:min(10.65vw,53px);--slot:calc((100vw - 20px)/8);grid-template-columns:repeat(8,var(--slot));
+    font-size:clamp(9px,2.55vw,12px);padding:7px 0 12px}
+  nav.duel button:nth-of-type(-n+2){grid-area:1/auto/3/auto;min-height:44px}
+  nav.duel .gauges{grid-column:1/-1;margin:6px 8px 0;font-size:11px}
+  nav.duel i.exit{--tile:calc(var(--size)*.75);margin-bottom:8px}
+  nav.duel .bolt~small{font-size:.94em;letter-spacing:-.03em;word-spacing:-.12em}
+  nav.duel :is(.flame,.clone,.burst){border-width:1px}.duel .burst{outline-offset:1px}
+  nav.duel button small{min-height:1.15em;letter-spacing:-.025em}
+}
+@media(max-width:360px){
+  nav.duel button small{white-space:normal;width:3.2em;height:2.12em;line-height:1.05}
+  nav.duel .bolt~small{word-spacing:normal}
+  nav.duel button{justify-content:flex-start}
+}
 </style></head><body>
+<template id="jade-deck">
+  <i class="bolt"><svg viewBox="0 0 40 40"><path fill-rule="evenodd" d="M4 28 12 17 7 19C15 10 24 4 36 4c-1 12-5 20-17 27l3-6-17 11 10-13Zm12-5 9-5 6-9-9 5Z"/><path d="m4 32 5-7 3 1ZM11 38l8-9 3 1Z"/></svg></i>
+  <i class="guard"><svg viewBox="0 0 40 40"><path fill-rule="evenodd" d="M20 3Q28 8 36 9 35 28 20 37 5 28 4 9 12 8 20 3Zm0 5Q14 11 8 12 10 26 20 32 30 26 32 12 26 11 20 8ZM20 12l5 9-5 6-5-6Z"/></svg></i>
+  <i class="flame"></i><i class="clone"></i><i class="burst"></i>
+  <i class="dodge"><svg viewBox="0 0 40 40"><path d="m10 5 17 6-11 8 6 2L3 35l8-12-8-2 13-10Zm16 2 12 5L14 36l12-15-4-2 8-7ZM2 12l8 1-4 3Z"/></svg></i>
+  <i class="jump"><svg viewBox="0 0 40 40"><path d="M3 23 20 5l17 18-17-9Zm5 5 12-10 12 10-12-4Zm5 5 7-5 7 5-7-1Z"/></svg></i>
+  <i class="view"><svg viewBox="0 0 40 40"><path fill-rule="evenodd" d="M3 10h9l3-4h10l3 4h9v23H3Zm17 2a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 4a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z"/></svg></i>
+  <i class="score"><svg viewBox="0 0 40 40"><path d="M4 14h8v18H4Zm12-8h8v26h-8Zm12 13h8v13h-8Z"/></svg></i>
+  <i class="exit"><svg viewBox="0 0 40 40"><path d="M4 5h18v4H8v22h14v4H4Zm12 13h14l-5-6 3-2 10 10-10 10-3-3 5-5H16Z"/></svg></i>
+  <div class="gauges">
+    <div data-stat="hp" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100">HP<b></b><span>/ 100</span></div>
+    <div data-stat="mp" role="meter" aria-label="Mana" aria-valuemin="0" aria-valuemax="100">MP<b></b><span>/ 100</span></div>
+    <div data-stat="st" role="meter" aria-label="Stamina" aria-valuemin="0" aria-valuemax="100">STA<b></b><span>/ 100</span></div>
+  </div>
+</template>
 <main class="world"><canvas tabindex="0" aria-label="{{game}}"></canvas>
 <div class="readouts">
 <button class="online" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 20v-1a6 6 0 0 1 6-5h2a6 6 0 0 1 6 5v1M16 4a4 4 0 0 1 0 8M18 15q4 1 4 5"/></svg><span data-ubc-online></span></button>

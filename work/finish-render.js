@@ -23,15 +23,19 @@ uniform vec3 upView,solar;
 uniform mat4 proj,inv;
 uniform float night,seconds,tier,brilliance;
 float lum(vec3 rgb){return dot(rgb,vec3(.2126,.7152,.0722));}
+// At half resolution a lighting pixel lies on a full-resolution texel edge.
+// Anchor its whole normal stencil to one depth texel, or rounding can pick
+// the centre row twice and invent a horizon across an otherwise flat field.
+vec2 receiverUV(vec2 pixel){return (floor(pixel*(halfStep/px))+.5)*px;}
 vec3 pos(vec2 uv){
   float d=texture2D(depth,uv).r;
   vec4 p=inv*vec4(uv*2.-1.,d*2.-1.,1.);
   return p.xyz/p.w;
 }
 vec3 inward(vec3 a,vec3 b){return abs(a.z)<abs(b.z)?a:b;}
-vec3 norm(vec3 p){
-  vec3 dx=inward(pos(tap+vec2(px.x,0.))-p,p-pos(tap-vec2(px.x,0.)));
-  vec3 dy=inward(pos(tap+vec2(0.,px.y))-p,p-pos(tap-vec2(0.,px.y)));
+vec3 norm(vec3 p,vec2 uv){
+  vec3 dx=inward(pos(uv+vec2(px.x,0.))-p,p-pos(uv-vec2(px.x,0.)));
+  vec3 dy=inward(pos(uv+vec2(0.,px.y))-p,p-pos(uv-vec2(0.,px.y)));
   vec3 n=cross(dx,dy);
   return n*inversesqrt(max(dot(n,n),1e-18));
 }
@@ -39,7 +43,7 @@ vec3 norm(vec3 p){
 const geometryPass=shared+`
 // Horizon-weighted spiral in view space. Distances use metres, so the
 // occlusion radius does not inflate at distant silhouettes.
-float obscurance(vec3 p,vec3 n){
+float obscurance(vec3 p,vec3 n,vec2 uv){
   float steps=tier>2.5?16.:tier>2.?12.:tier>1.5?10.:6.;
   vec2 dir=vec2(.92388,.38268);
   if(mod(gl_FragCoord.x,2.)<1.)dir=vec2(-dir.y,dir.x);
@@ -48,7 +52,7 @@ float obscurance(vec3 p,vec3 n){
   float size=min(.08,.73*proj[1][1]*.5/(-p.z));
   for(int i=0;i<int(steps);i++){
     float r=(float(i)+.58)/steps;
-    vec3 v=pos(tap+dir*vec2(px.x/px.y,1.)*(size*r*r+1.7*px.y))-p;
+    vec3 v=pos(uv+dir*vec2(px.x/px.y,1.)*(size*r*r+1.7*px.y))-p;
     float d2=dot(v,v);
     float angle=max(0.,(dot(n,v)-.009)*inversesqrt(d2+.00002)-.055);
     total+=angle*max(0.,1.-1.85*d2);
@@ -100,7 +104,7 @@ vec3 reflected(vec3 p,vec3 n,vec3 base,float mask){
 // Add the diffuse radiance of nearby, visible surfaces. The probe bake handles
 // off-camera and large-scale occlusion. Use metre-scale bounds, cosine
 // weighting and a smooth compact kernel to avoid halos across depth edges.
-vec3 diffuseTransfer(vec3 p,vec3 n,vec3 base){
+vec3 diffuseTransfer(vec3 p,vec3 n,vec3 base,vec2 uv){
   float amount=1.-smoothstep(13.,35.,-p.z);
   if(amount<=0.||tier<=2.)return vec3(0.);
   float samples=tier>2.5?20.:10.;
@@ -110,7 +114,7 @@ vec3 diffuseTransfer(vec3 p,vec3 n,vec3 base){
   float weights=0.;
   for(int i=0;i<int(samples);i++){
     float t=(float(i)+.42)/samples;
-    vec2 st=tap+dir*rad*(.12+.88*t)*sqrt(t);
+    vec2 st=uv+dir*rad*(.12+.88*t)*sqrt(t);
     dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
     vec3 delta=pos(st)-p;
     float d2=dot(delta,delta);
@@ -190,17 +194,18 @@ vec3 airColumn(vec3 p){
   return tint*radiance*sunPower*angular*distanceToSurface*(.00132/taps);
 }
 void main(){
-  vec4 sample0=texture2D(colour,tap);
-  vec3 p=pos(tap),change=vec3(0.);
+  vec2 uv=receiverUV(gl_FragCoord.xy);
+  vec4 sample0=texture2D(colour,uv);
+  vec3 p=pos(uv),change=vec3(0.);
   float ao=0.;
   if(p.z> -54.){
-    vec3 n=norm(p);
-    ao=obscurance(p,n);
+    vec3 n=norm(p,uv);
+    ao=obscurance(p,n,uv);
     if(tier>1.5&&sample0.a<-.012){
       vec3 r=reflected(p,n,sample0.rgb,clamp(-sample0.a,0.,.72));
       change=r-sample0.rgb;
     }
-    change+=diffuseTransfer(p,n,sample0.rgb);
+    change+=diffuseTransfer(p,n,sample0.rgb,uv);
   }
   gl_FragColor=vec4(change+airColumn(p)+lampScatter(p),ao);
 }`;
@@ -236,7 +241,7 @@ vec4 resolveLight(vec3 eye){
   for(int j=0;j<2;j++){
     for(int i=0;i<2;i++){
       ivec2 id=clamp(ij+ivec2(i,j),ivec2(0),corner);
-      vec2 uv=(vec2(id)+.5)*halfStep;
+      vec2 uv=receiverUV(vec2(id)+.5);
       vec2 k=mix(1.-t,t,vec2(i,j));
       float dz=(pos(uv).z-eye.z)/(.041-.016*eye.z);
       float w=k.x*k.y/(1.+dz*dz);
@@ -257,7 +262,7 @@ void main(){
     c*=1.-dark*vec3(1.,.96,.89);
     c+=f.rgb;
   }
-  if(grid.z>.5&&z> -124.)c=outsideFill(c,eye,norm(eye),contact);
+  if(grid.z>.5&&z> -124.)c=outsideFill(c,eye,norm(eye,tap),contact);
   // Forward scatter in the distant air only. Avoid the sky (no depth)
   // and preserve the near-field shadow integration under roofs and trees.
   if(z < -5. && z > -920. && skyState.y>.02){
