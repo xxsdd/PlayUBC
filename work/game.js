@@ -49,6 +49,8 @@ import {route,routeStatus,directionAt} from './exchange-navigation.js';
 import {addExchangeRoute} from './exchange-scene.js';
 import {ladnerClock} from './ladner-clock.js';
 import {localMapPainter} from './campus-map-tile.js';
+import {arenaPlay,stadium,approach} from './arena-play.js';
+import {CENTER,RADIUS,radial,outsidePoint} from './arena-rules.js';
 import {mapAround,nearestStreet,indexLandmark,streetLabels as campusStreetLabels,streetDestinations,transitPlaces,searchCatalog,landingPoint,relocate,buildingLabel,mappedBuildings,campusViews,districtLookup,mapSelection} from './campus-navigation.js';
 
 const app=document.querySelector('.world > canvas[tabindex]'),actions=document.querySelector('nav');
@@ -157,6 +159,7 @@ function overview(){
 }
 function act(id){
   if(room.choosing||loadingQuality)return;
+  if(arena.prompt||arena.active&&!['camera','sound','chat'].includes(id))return;
   if(mapMode&&(id==='settings'||id==='chat'))overview();
   if(id==='settings'||id==='return'){toggleSettings();return}
   if(id==='sound'){sound.toggle();lastStatusTick=-Infinity;return}
@@ -256,6 +259,8 @@ function resetArrival(selection){
   picker.selectedIndex=0;lastStatusTick=-Infinity;
 }
 function travelTo(p,lookAt,name,selection=name,onFoot=false){
+  if(arena.active||arena.prompt)return false;
+  if(radial(...p)<RADIUS+.35){p=outsidePoint(...p);lookAt=CENTER;onFoot=true;}
   interiors.leave();
   if(!relocate(player,p,lookAt))return false;
   // A walking viewpoint has no vehicle footprint. Running parkingSpace()
@@ -298,6 +303,7 @@ if(west){
   landmarks.set('Ponderosa Commons',{pos:west,center:westPoint(-702,42)});
   places.add(new Option('Ponderosa Commons','Ponderosa Commons'));
 }
+places.add(new Option(stadium,stadium));landmarks.set(stadium,{pos:approach,center:CENTER});
 for(const [name,{pos}] of landmarks)indexLandmark(name,pos);
 let visited=new Set();try{visited=new Set(JSON.parse(localStorage.getItem('ubc.visits.v1')||'[]'));}catch{}
 const more=document.createElement('optgroup');more.label=ui.buildings;
@@ -320,6 +326,7 @@ const mapNames=exchangeRide?[{name:'Wesbrook Mall × Thunderbird Blvd',p:[route.
 if(exchangeRide){
   for(const i of [1,3,7]){const m=route.marks[i];mapNames.push({name:m.name,p:[m.p[0]+(i===7?-42:55),m.p[1]-12],minZoom:2});}
 }
+mapNames.unshift({name:stadium,p:CENTER,minZoom:1});
 for(const name of featuredPlaces){const target=landmarks.get(name);if(!mapNames.some(m=>m.name===name))mapNames.push({name,p:target.center,minZoom:1});}
 mapNames.push({name:'Hawthorn Place',p:[-83,1000],minZoom:1},{name:'Starbucks · UBC Bookstore',p:cafePoint(12,3.5),minZoom:4});
 for(const label of campusStreetLabels)if(!mapNames.some(m=>m.name===label.name))mapNames.push(label);
@@ -358,6 +365,7 @@ function mapAnchor(anchor,x,y,zoom){
 }
 function stopInput(){
   boostPointer=null;
+  arena.drop();
   held.clear();pointers.clear();stick.end();mapTouches.clear();mapGesture=null;
 }
 resize();window.addEventListener('resize',()=>{stopInput();resize()});
@@ -375,12 +383,14 @@ addEventListener('keydown',e=>{
   if(room.choosing||loadingQuality||firstCampusFrame)return;
   if(e.code==='Escape'){
     if(e.repeat||e.isComposing||panelOpen()||mouse.justEscaped())return;
+    if(arena.escape()){e.preventDefault();return}
     if(mapMode)overview();
     else toggleSettings();
     return;
   }
   if(e.target.closest?.('select,input,textarea,[contenteditable=true]'))return;
   if(settingsOpen&&e.code!=='KeyK')return;
+  if(arena.inputs(e)){e.preventDefault();return}
   if(e.code==='Space'||e.key===' '){
     if(interiors.busy||mapMode||player.ride||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||
        e.target.closest?.('button,select,[contenteditable]'))return;
@@ -398,7 +408,7 @@ addEventListener('keydown',e=>{
     if(!e.repeat&&!e.code.startsWith('Shift')&&!e.ctrlKey&&!e.altKey&&!e.metaKey)mouse.request();
     app.classList.remove("pointer");wake();e.preventDefault();held.add(e.code);
   }
-});addEventListener('keyup',e=>held.delete(e.code));
+});addEventListener('keyup',e=>{held.delete(e.code);if(e.code==='Tab')arena.press('score',false)});
 function look(dx,dy){
   if(powered(player.mode))rotateMotor(player,-dx*.003);
   else player.yaw-=dx*.003;
@@ -406,12 +416,12 @@ function look(dx,dy){
 }
 app.addEventListener('contextmenu',e=>e.preventDefault());
 const mouse=mouseLook(app,{
-  enabled:!phone,turn:look,onEscape:toggleSettings,
-  playing:()=>!mapMode&&!room.choosing&&!chat.editing&&!settingsOpen&&!loadingQuality&&
+  enabled:!phone,turn:look,onEscape:()=>{if(!arena.escape())toggleSettings()},
+  playing:()=>!arena.prompt&&!mapMode&&!room.choosing&&!chat.editing&&!settingsOpen&&!loadingQuality&&
     !app.hasAttribute('aria-busy')&&!panelOpen()
 });
 app.addEventListener('pointerdown',e=>{
-  if(room.choosing||chat.editing||settingsOpen||app.hasAttribute('aria-busy'))return;
+  if(room.choosing||arena.prompt||chat.editing||settingsOpen||app.hasAttribute('aria-busy'))return;
   app.classList.remove("pointer");wake();app.focus();
   if(mapMode){
     if(e.button!==0)return;
@@ -424,6 +434,7 @@ app.addEventListener('pointerdown',e=>{
   if(e.pointerType==='mouse'&&e.button!==0&&e.button!==2)return;
   if(e.pointerType==='mouse'){
     mouse.track(e);
+    if(arena.active)arena.press(e.button===2?'guard':'bolt',true);
     if(e.button===0)mouse.request();
     return;
   }
@@ -447,7 +458,9 @@ app.addEventListener('pointermove',e=>{
   if(stick.move(e.pointerId,e.clientX,e.clientY))return;
   const p=pointers.get(e.pointerId);if(!p)return;look(e.clientX-p.x,e.clientY-p.y);p.x=e.clientX;p.y=e.clientY;
 });
+addEventListener('mouseup',e=>{if(arena.active)arena.press(e.button===2?'guard':'bolt',false)});
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])app.addEventListener(ev,e=>{
+  if(arena.active&&e.pointerType==='mouse'&&ev==='pointercancel')arena.drop();
   stick.end(e.pointerId);pointers.delete(e.pointerId);
   if(!mapTouches.delete(e.pointerId))return;
   if(ev==='pointercancel')mapGesture=null;
@@ -459,12 +472,18 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture'])app.addEventL
 let driveInput=0,motorImpact=0;
 function stepWalk(dt){
   driveInput=motorImpact=0;
-  if(mapMode||settingsOpen||loadingQuality)return false;
+  if(mapMode||settingsOpen||loadingQuality||arena.prompt)return false;
   const arrows=Number(held.has('ArrowLeft'))-Number(held.has('ArrowRight'));
   if(!powered(player.mode))player.yaw+=arrows*dt*1.75;
   let forward=Number(held.has('KeyW')||held.has('ArrowUp')||boostPointer!==null)-Number(held.has('KeyS')||held.has('ArrowDown'));
   let left=Number(held.has('KeyA'))-Number(held.has('KeyD'));
   const sprint=boosting();
+  if(arena.active){
+    if(stick.active){left=stick.left;forward=stick.forward}
+    const v=(arena.guarding?3.1:6.2)*dt/Math.max(1,Math.hypot(left,forward)),s=Math.sin(player.yaw),c=Math.cos(player.yaw);
+    const distance=arena.step((s*forward+c*left)*v,(c*forward-s*left)*v);
+    bob+=distance*2.8;return distance;
+  }
   if(stick.active&&player.mode!=='walk'){
     left=stick.left;forward=stick.forward;
     if(Math.abs(forward)<.09)forward=0;
@@ -487,6 +506,9 @@ function stepWalk(dt){
   const distance=Math.hypot(p[0]-oldX,p[1]-oldZ);bob+=distance*2.8;return distance;
 }
 let lastStatusTick=-1;
+const arena=arenaPlay({scene,player,camera,walker,app,held,sound,land,view:thirdPerson,
+  stop:leaveGame,setView:v=>{walkChase=v},invalidate:()=>{lastStatusTick=-Infinity;arrivalUntil=0},
+  jump:()=>jump.start('walk')});
 const fireworks=campusFireworks(scene,sound);
 const room=campusRoom(scene,bikes,()=>({
   x:player.p[0],y:support(...player.p)+player.jumpHeight,z:player.p[1],
@@ -495,10 +517,10 @@ const room=campusRoom(scene,bikes,()=>({
   if(offset===null){network=false;return;}
   clockOffset=!network||Math.abs(offset-clockOffset)>1?offset:clockOffset+(offset-clockOffset)*.18;
   network=true;
-});
+},arena);
 let skyReadout='',street='',streetOrigin=null;
 function snapshot(){
-  return {...room.snapshot(),jumpHeight:player.jumpHeight,position:player.p.slice(),heading:player.yaw,viewHeading:viewHeading(),mode:player.mode,ride:player.ride,clock:skyReadout.split(' ')[0],
+  return {...room.snapshot(),arena:arena.snapshot(),jumpHeight:player.jumpHeight,position:player.p.slice(),heading:player.yaw,viewHeading:viewHeading(),mode:player.mode,ride:player.ride,clock:skyReadout.split(' ')[0],
     phase:skyReadout.split(' ')[1],preview:nightRide,street,mapOpen:mapMode,
     mapZoom:atlasZoom,mapCenter:[atlas.position.x,atlas.position.z],speed:player.speed,cameraMode:thirdPerson()?'third':'first'};
 }
@@ -538,7 +560,7 @@ const clockSlot=document.querySelector('[data-ubc-clock]');
 const clockSummary=clockSlot?.parentElement.querySelector('small');
 const onlineSlot=document.querySelector('[data-ubc-online]');
 onlineSlot.parentElement.addEventListener('click',()=>clockSummary.click());
-const chat=roomInput(room,app,clockSummary,()=>mapMode||settingsOpen||loadingQuality||firstCampusFrame,leaveGame,mouse.request);
+const chat=roomInput(room,app,clockSummary,()=>arena.prompt||mapMode||settingsOpen||loadingQuality||firstCampusFrame,leaveGame,mouse.request);
 if(room.choosing)app.classList.add('pointer');
 const roomLabel=count=>count===null?'':ui.online(count);
 const miniSlot=document.querySelector('canvas[data-ubc-minimap]');
@@ -636,6 +658,7 @@ function frame(now){
   if(studyView){currentBuses=fleet.map(v=>busAt(v,time));currentBuses.forEach((b,i)=>models[i].update(b));}
   else currentBuses=westTime.tick(now);
   const distance=stepWalk(dt)||0,walking=distance>0;
+  arena.tick(!firstCampusFrame&&!mapMode&&!room.choosing&&!chat.editing&&!settingsOpen&&!loadingQuality&&!interiors.busy);
   if(overviewPosition&&(dist(overviewPosition,player.p)>.01||player.mode!=='walk'))overviewPosition=null;
   community.step(now/1000,!room.choosing&&!firstCampusFrame&&!loadingQuality&&!settingsOpen&&!chat.editing,mapMode,message);
   player.jumpHeight=jump.step(dt);
@@ -654,7 +677,7 @@ function frame(now){
   walker.group.visible=thirdPerson()&&player.mode==='walk'&&!mapMode;
   if(walker.group.visible){
     walker.group.position.set(player.p[0],support(...player.p)+player.jumpHeight,player.p[1]);
-    walker.group.rotation.y=player.yaw;walker.step(bob,walkWeight,boosting(),dt);
+    walker.group.rotation.y=player.yaw;walker.step(bob,walkWeight,arena.active||boosting(),dt,arena.pose());
   }
   if(thirdPerson()&&!mapMode){
     const [px,pz]=player.p;
@@ -669,6 +692,7 @@ function frame(now){
     trackCanopyView(camera,px,ground(px,pz)+1.1,pz);
   }else trackCanopyView(null);
   camera.position.y+=player.jumpHeight*(thirdPerson()?.5:1);
+  if(arena.active)arena.follow();
   // Publish the new phase before windows, vegetation and vehicles sample it.
   localSky=updateSun(westTime.date,mapMode,camera.position,now/1000);
   for(const s of stationSigns){s.visible=!mapMode&&s.position.distanceToSquared(camera.position)<150*150;if(s.visible)s.rotation.y=Math.atan2(camera.position.x-s.position.x,camera.position.z-s.position.z);}
@@ -687,6 +711,7 @@ function frame(now){
   if(!firstCampusFrame&&!room.choosing)sound.music(nightUniform.value===1);
   if(!firstCampusFrame)room.poll(performance.now());
   room.animate(dt,camera,thirdPerson()&&!mapMode,app.clientHeight);
+  arena.draw(mapMode,room.peers);
   fireworks.draw(now/1000,camera,renderer.domElement.height);
   if(!mapMode){
   updateLadner(localSky.split(' ')[0],nightUniform.value);
@@ -701,15 +726,19 @@ function frame(now){
     const guidance=exchangeRide?routeStatus(player.p)+'  |  ':'';
     if(!streetOrigin||dist(streetOrigin,player.p)>3){street=nearestStreet(player.p);streetOrigin=player.p.slice();}
     const playing=!room.choosing&&!firstCampusFrame&&!loadingQuality&&!mapMode&&!settingsOpen&&!chat.editing;
-    if(playing)showLocation(now);
-    const announcing=playing&&now<arrivalUntil;
+    // Campus viewpoint and shuttle destinations cannot be used during combat.
+    if(arena.active&&nav.isConnected)nav.remove();
+    else if(!arena.active&&!nav.isConnected)app.parentElement.append(nav);
+    arrival.hidden=arena.active||!!arena.prompt;
+    if(playing&&!arrival.hidden)showLocation(now);
+    const announcing=playing&&!arena.active&&!arena.prompt&&now<arrivalUntil;
     arrival.classList.toggle('show',announcing);
     const hint=chat.status(now<noticeUntil&&notice!==currentName?notice:guidance.split('  |  ')[0]);
-    hud({mode:player.mode,mapMode,editing:chat.naming,choices:chat.choices,settingsOpen,
+    hud({mode:player.mode,mapMode,editing:chat.naming,choices:chat.choices||arena.choices,commands:arena.commands,settingsOpen,
       tier:quality.active==='ultra'?'high':quality.active,audio:sound.enabled,online:room.online!==null,
       boost:boostPointer!==null||boosting()&&(held.has('KeyW')||held.has('ArrowUp')||stick.forward>.1),
       speed:Math.round(Math.abs(player.speed)*3.6),count:visited.size,total:featuredPlaces.size,
-      tip:announcing?'':hint});
+      tip:arena.hint||(announcing||arena.active&&!chat.editing?'':hint)});
     const state=snapshot();syncHUD(state);window.dispatchEvent(new CustomEvent('ubc:state',{detail:state}));
   }
   if(mapMode)paper.draw(atlas.position,metresPerPixel,atlasZoom,player);
@@ -811,6 +840,7 @@ if(display.stats.mobile)stage(92,ui.rendering);
   window.addEventListener('keydown',e=>{if(!room.choosing&&!chat.editing&&!settingsOpen&&!mapMode&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.target.closest?.('input,textarea,select')&&/^Digit[0-9]$/.test(e.code))window.marineView(+e.key)});
   // Only a deliberate viewpoint selection may override the Exchange / deep-link spawn.
   picker.selectedIndex=0;
+  if(new URLSearchParams(location.search).get('arena')==='1')travelTo(approach,CENTER,null,stadium,true);
   style.textContent+='body:has(.console.joining,canvas[aria-busy],.map-panel:not([hidden])) #marine-trial{display:none} @media(max-width:1350px){#marine-trial{top:76px}}';
 requestAnimationFrame(frame);
 }

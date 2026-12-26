@@ -1,5 +1,17 @@
 # UBC Simulator
 
+## Thunderbird Stadium free-for-all v1
+
+The campus stays in one world. The arena is a 28 metre radius disk at (172,1444). Approaching from outside or selecting the arena on the map never grants combat rights. Players explicitly join at the perimeter and leave by confirmation at the boundary or with Escape. Spawn as a walker in third person, C toggles first person. Aim is manual. Primary fires a bolt, secondary holds a directional shield, Shift dodges, Space jumps once, Q casts flame, F creates decoys and R uses a burst. No lock-on or vehicle controls in combat. Only active contenders can deal or receive damage. Screen and overhead health indicators are fed by authoritative room state.
+
+The existing /room/live pose can include an optional arena object. It has shield (boolean), and for one action, seq (increasing positive safe integer per connection), action (join, leave, bolt, dodge, flame, clone, burst), and optionally aim (normalised [dx,dy,dz]) or move (normalised [dx,dz] for dodge). Poses never specify damage, targets, score or resources. A joining client sends the outside pose, then follows the server placement. No additional HTTP routes. Older clients remain spectators. Time values below are in room seconds.
+
+The reply for nearby players may include arena: {id, fighters, events}. id identifies this client. fighters maps active connection IDs to {x,y,z,yaw,hp,mp,st,shield,kills,deaths,streak,respawn,protect,warp}. Positions are foot positions. warp is an increasing placement counter on spawn, server correction and dodge. respawn and protect are absolute deadlines or zero. Events are short-lived {id,owner,seq,kind,time,from,to,target?,damage?} with unique event id, owner connection id, action sequence, kind (bolt, flame, clone, burst, dodge, block or hit), and world-space [x,y,z] endpoints. Only the room computes cover, hits, energy, health and cooldowns. All life, score, clone and ability state is ephemeral and removed on leaving or disconnect. Older or offline rooms never simulate a successful multiplayer join.
+
+F summons two echoes for 5 seconds at a cost of 25 MP. Fighters include cloneUntil (room seconds, zero if absent). A live echo pair mirrors a manually aimed bolt, flame or burst on the same server tick, with echo events tagged echo (-1 or 1), sharing the owner's seq. Base MP costs are 0, 25 and 60 respectively, plus 3, 7 or 10 for the pair. Low MP never cancels an affordable base attack. Echoes use their own origins and cover tests, deal reduced damage and cannot summon echoes. Death, exit, disconnect and expiry end the effect. No additional inputs or target selection are accepted from clients.
+
+?arena=1 opens at the spectator edge. ubcCampus.snapshot().arena reports available, active, prompt, id, self, fighters. Arena-specific actions suspend when menu or chat is open. Existing noncombat controls, landing rules outside the ring, audio preferences and indoor rooms are unchanged.
+
 ## Invited publishing v1
 
 - A friend signs in with their own GitHub account. After local preview and explicit publication consent, `npm run ship -- --confirm` submits a single commit from the staged browser module changes on top of current main. `npm run scene -- submit <id> --confirm` uses the same publishing path for an invited writer's previewed scene. A public fork continues to require human review.

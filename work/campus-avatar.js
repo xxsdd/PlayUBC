@@ -422,7 +422,7 @@ export function student(cycling=false){
   const grounded=new T.Vector3(),grip=new T.Vector3(),sole=new T.Vector3(),pedalPos=new T.Vector3();
   // Blend targets, not bone matrices. The knees and elbows stay articulated
   // while the pelvis travels over the saddle or comes down onto the trail.
-  function pose(pedal,seat,effort=0,steering=0,transfer=0,motor=false){
+  function pose(pedal,seat,effort=0,steering=0,transfer=0,motor=false,combat=null){
     const sway=Math.sin(phase),passing=Math.cos(phase),stroke=Math.sin(pedal);
     const stride=sway*(1-.1*run)+.1*run*Math.asin(sway*.97)/Math.asin(.97);
     const bounce=weight*stride*stride;
@@ -450,6 +450,14 @@ export function student(cycling=false){
       grip.set(side*.29,1.14,.251);
       wrist.lerpVectors(grounded,grip,seat);
       wrist.y+=.063*transfer;
+      if(combat){
+        // Retain the shoulder and elbow constraints during the palm strike.
+        const reach=side<0?combat.cast:combat.guard;
+        const aim=combat.pitch*.5;
+        wrist.x=mix(wrist.x,side*(.215-.095*reach),.92);
+        wrist.y=mix(wrist.y,shoulder.y-.16+reach*(.17+Math.sin(aim)*.53),.94);
+        wrist.z=mix(wrist.z,shoulder.z+(.29+.258*reach)*Math.cos(aim),.96);
+      }
       solveElbow(side,shoulder,wrist,elbow);
       link(upper,shoulder,elbow);link(fore,elbow,wrist);hand.position.copy(wrist);
       hand.rotation.set(mix(forward*.23-armPump*.52,-.55,seat),.16*side*(1-seat),-.074*side*(1-seat));
@@ -476,7 +484,7 @@ export function student(cycling=false){
       shoe.rotation.x=-lift*side*sway*(.48+.38*run)*(1-seat)+transfer*.19;
     }
   }
-  function step(bob,motion=0,running=false,dt=0){
+  function step(bob,motion=0,running=false,dt=0,combat=null){
     // Keep deterministic absolute phase for static studies. During play,
     // rescale distance-driven cadence independently of the camera bob,
     // and ease changes in stride when Shift is pressed or released.
@@ -492,7 +500,7 @@ export function student(cycling=false){
       else phase+=delta*mix(1.50,.85,run);
     }
     lastBob=bob;
-    pose(0,0);
+    pose(0,0,0,0,0,false,combat);
   }
   function transfer(pedal,seat,effort,steering){
     pose(pedal,seat,effort,steering,4*seat*(1-seat));

@@ -125,5 +125,24 @@ export function gameAudio(storage){
   function ambience(player,buses,night,people,inside){
     environment?.(player,buses,night,people,inside||muted||document.hidden||onMap||ctx.state!=='running');
   }
-  return {update,music,ambience,firework,toggle,get enabled(){return !muted}};
+  let lastCombat=-1;
+  function combat(event,eye,yaw){
+    if(!ctx||ctx.state!=='running'||muted||document.hidden||onMap)return;
+    const now=ctx.currentTime;
+    if(now-lastCombat<.034)return;
+    const [x,,z]=event.from,dx=x-eye.x,dz=z-eye.z,d=Math.hypot(dx,dz);
+    if(d>90)return;
+    lastCombat=now;
+    const gain=.12/(1+(d/19)**2),pan=(dz*Math.sin(yaw)-dx*Math.cos(yaw))/Math.max(d,1);
+    const layer=(type,duration,v,a,b)=>hit(type,now,duration,v*gain,a,b,pan);
+    switch(event.kind){
+      case 'bolt':layer('sine',.155,.95,820,136);layer('noise',.098,.76,4600,1600);break;
+      case 'flame':layer('noise',.85,2,1500,215);layer('sine',.35,.8,130,52);break;
+      case 'burst':layer('sine',.8,1.85,110,31);layer('noise',1,1.9,2300,105);break;
+      case 'hit':layer('noise',.18,1.5,1200,180);layer('sine',.13,.9,160,42);break;
+      case 'block':layer('triangle',.21,.9,780,400);layer('noise',.08,1,4500,900);break;
+      default:layer('noise',.36,.9,410,3300);layer('sine',.22,.45,240,680);
+    }
+  }
+  return {update,music,ambience,firework,combat,toggle,get enabled(){return !muted}};
 }

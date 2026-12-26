@@ -6,7 +6,7 @@ import {playerLabel} from './player-label.js';
 import {cleanText} from './cloudflare/social.mjs';
 
 // One id for each open game, including multiple windows on the same machine.
-export function campusRoom(scene,bikes,readPose,fireworks,onClock){
+export function campusRoom(scene,bikes,readPose,fireworks,onClock,arena){
   const http=/^https?:$/.test(location.protocol)&&!document.documentElement.hasAttribute('data-trial');
   const live=http&&document.documentElement.hasAttribute('data-live-room');
   const id=crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
@@ -95,7 +95,7 @@ export function campusRoom(scene,bikes,readPose,fireworks,onClock){
     const now=performance.now();
     const own=readPose();
     self.sprite.visible=false;
-    if(third&&online!==null){
+    if(third&&online!==null&&!arena?.active){
       const p=own;
       const d=Math.hypot(camera.position.x-p.x,camera.position.z-p.z);
       if(d>1){
@@ -105,7 +105,7 @@ export function campusRoom(scene,bikes,readPose,fireworks,onClock){
       }
     }
     const blend=1-Math.exp(-16*dt);
-    for(const peer of peers.values()){
+    for(const [key,peer] of peers){
       const {root,pose:p}=peer,pos=root.position;
       const distance=Math.hypot(p.x-pos.x,p.y-pos.y,p.z-pos.z);
       const jump=distance>6;
@@ -122,7 +122,8 @@ export function campusRoom(scene,bikes,readPose,fireworks,onClock){
       // Shared spawn and teleport points can put two guests in the same seat.
       const stacked=(motor||powered(own.mode))&&Math.abs(own.y-pos.y)<1.6&&
         Math.hypot(pos.x-own.x,pos.z-own.z)<(own.mode==='ferrari'||p.mode==='ferrari'?1.17:.5);
-      root.visible=range2<160*160&&!overlap&&!stacked;
+      const fighter=arena?.fighter(key);
+      root.visible=range2<160*160&&!overlap&&!stacked&&!fighter?.respawn;
       if(!root.visible)continue;
       const far=motor&&range2>((globalThis.__ubcMobile?30:55)+(peer.far?0:7))**2;
       if(peer.mode!==p.mode||peer.far!==far){
@@ -150,8 +151,9 @@ export function campusRoom(scene,bikes,readPose,fireworks,onClock){
       if(motor&&!far){
         const distance=travel*Math.sign((p.x-pos.x)*Math.sin(p.yaw)+(p.z-pos.z)*Math.cos(p.yaw));
         peer.motor.animate(distance,T.MathUtils.clamp(Math.sin(turn)*5,-1,1),distance/Math.max(.001,dt),false,false,dt);
-      }else if(!motor)peer.avatar.step(peer.phase,p.mode==='bus'?0:Math.min(1,travel/Math.max(.01,dt)),false,dt);
+      }else if(!motor)peer.avatar.step(peer.phase,p.mode==='bus'?0:Math.min(1,travel/Math.max(.01,dt)),false,dt,arena?.pose(key));
       peer.label.update(p.nickname,peer.bubble?.until>now?peer.bubble.text:'',pos.distanceTo(eye),viewHeight,camera,bike);
+      if(fighter&&arena.active)peer.label.sprite.visible=false;
     }
   }
   function receive(data,at){
@@ -160,6 +162,7 @@ export function campusRoom(scene,bikes,readPose,fireworks,onClock){
     online=data.online??peers.size+1;
     chatUpdate(data,end);
     onClock(data.time+lag-end/1000);
+    arena?.receive(data.arena,data.time+lag);
     for(const [key,expiry] of seen)if(expiry<end)seen.delete(key);
     for(const f of data.flares||[]){
       const key=f.id+':'+f.seq;
@@ -174,9 +177,9 @@ export function campusRoom(scene,bikes,readPose,fireworks,onClock){
     pending=null;
     const chat=outgoing;
     outgoing=null;
-    return {...packet,nickname:preferred,chat:chat||undefined};
+    return {...packet,nickname:preferred,chat:chat||undefined,arena:live?arena?.take():undefined};
   }
-  let socket=null,sent=null,backoff=1200,loading=false,announced=false;
+  let socket=null,sent=null,backoff=1200,loading=false,announced=false,transmitted=-Infinity;
   function setLoading(value){
     if(!live)return;
     loading=value;
@@ -186,6 +189,7 @@ export function campusRoom(scene,bikes,readPose,fireworks,onClock){
   function disconnect(){
     const previous=socket;
     socket=null;sent=null;online=null;pending=null;outgoing=null;sync({});onClock(null);
+    arena?.disconnect();
     next=performance.now()+backoff+Math.random()*400;
     backoff=Math.min(15000,backoff*2);
     previous?.close();
@@ -212,13 +216,14 @@ export function campusRoom(scene,bikes,readPose,fireworks,onClock){
       ws.onclose=ws.onerror=()=>{if(socket===ws)disconnect();};
       return;
     }
-    sent=now;
+    sent=transmitted=now;
     announced=loading;
     socket.send(JSON.stringify({...takePose(now),delta:true,loading:loading||undefined}));
-    next=now+(document.hidden?850:online===1?700:140);
+    next=now+(document.hidden?850:arena?.fast?95:online===1?700:140);
   }
   async function poll(now){
-    if(!http||identityMode==='choose'||closed||busy||now<next)return;
+    if(!http||identityMode==='choose'||closed||busy)return;
+    if(now<next&&!(live&&socket&&arena?.urgent&&now-transmitted>=84))return;
     if(live){
       try{livePoll(now);}catch{disconnect();}
       return;
@@ -264,7 +269,7 @@ export function campusRoom(scene,bikes,readPose,fireworks,onClock){
   });
   addEventListener('pageshow',()=>{closed=false;next=0;});
   if(http)setInterval(()=>{if(document.hidden)poll(performance.now());},900);
-  return {poll,setLoading,animate,celebrate,joinGuest,savedName,setNickname,sendChat,chatHistory,mute,get online(){return online;},
+  return {poll,setLoading,animate,celebrate,joinGuest,savedName,setNickname,sendChat,chatHistory,mute,peers,get online(){return online;},
     get choosing(){return identityMode==='choose';},
     get nickname(){return online===null?preferred:nickname;},
     snapshot:()=>({online,identityMode,nickname:online===null?preferred:nickname,peers:Array.from(peers.values(),p=>({...p.pose})),activeFlares:fireworks.count})};
