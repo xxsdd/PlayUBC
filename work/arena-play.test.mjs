@@ -91,6 +91,26 @@ test('holding fire waits for the room to refill the magazine, with one reload cu
   assert.equal(arena.snapshot().self.ammo,AMMO);
   assert.deepEqual(cues,['reload']);
 });
+test('a buffered F after the eighth bolt respects the room lockout from transmission',t=>{
+  let now=1000;
+  t.mock.method(performance,'now',()=>now);
+  const {arena,join,ready}=client();join();
+  ready({ammo:1});
+  arena.press('bolt',true);
+  now+=75; // A recent movement packet delayed the shot.
+  assert.equal(arena.take().action,'bolt');
+  now+=18;
+  ready({ammo:0,reloadUntil:100+RELOAD});
+  arena.inputs({code:'KeyF'});
+  now+=75;
+  arena.tick(true);
+  assert.equal(arena.take().action,undefined);
+  now+=65;
+  arena.tick(true);
+  assert.equal(arena.take().action,'clone');
+  arena.tick(true);
+  assert.equal(arena.take().action,undefined);
+});
 test('empty magazine blocks only primary shots, not shield, skills or retreat',()=>{
   for(const [code,action] of [['KeyQ','flame'],['KeyF','clone'],['KeyR','burst'],['ShiftLeft','dodge']]){
     const {arena,join,ready}=client();join();

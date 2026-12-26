@@ -1,12 +1,13 @@
 import * as T from 'three';
-import {lotus} from './arena-lotus.js';
+import {winterInk} from './arena-lotus.js';
+import {plumMap} from './arena-plum.js';
 import {fireJets} from './arena-jet.js';
 import {DEM,floorAt,RANGE,WALLS,echoOrigins} from './arena-rules.js';
 
 // All impacts, sparks and tracers share one depth-tested billboard batch.
 const tau=Math.PI*2,fade=x=>Math.max(0,Math.min(1,x));
-const aqua=[.06,.8,.68],ink=[.003,.007,.01],white=[1,.94,.8];
-const gold=[1,.64,.18],rose=[.85,.034,.011];
+const frost=[.62,.85,1],ink=[.003,.005,.012],white=[1,.995,.98];
+const ember=[1,.24,.023],rose=[.96,.009,.037];
 function grain(){
   // Fixed turbulence tile. The seed is visual only and shared across clients.
   let n=12345;
@@ -20,7 +21,7 @@ function grain(){
 
 // Local light spill follows the same height triangles as the playing surface.
 // A single batch costs nothing off-field and adds no lights to campus shaders.
-function floorLight(parent){
+function floorLight(parent,noiseTex){
   const plane=new T.PlaneGeometry(2,2,14,14);
   const geo=new T.InstancedBufferGeometry();
   geo.setAttribute('position',plane.attributes.position);geo.setIndex(plane.index);
@@ -30,7 +31,7 @@ function floorLight(parent){
   geo.setAttribute('stamp',stamp);geo.setAttribute('shine',color);
   const heights=new Float32Array(DEM.h);
   const material=new T.ShaderMaterial({
-    transparent:true,depthWrite:false,uniforms:{heightField:{value:heights}},
+    transparent:true,depthWrite:false,uniforms:{noiseTex,branches:{value:plumMap()},heightField:{value:heights}},
     vertexShader:`
       uniform float heightField[${DEM.h.length}];
       attribute vec4 stamp,shine;
@@ -38,7 +39,9 @@ function floorLight(parent){
       varying vec2 st;
       void main(){
         st=position.xy;tint=shine;
-        vec2 xz=stamp.xy+stamp.zw*vec2(st.x,-st.y);
+        vec2 span=stamp.zw*vec2(st.x,-st.y);
+        if(shine.a< -3.)span=mat2(shine.g,shine.b,-shine.b,shine.g)*span;
+        vec2 xz=stamp.xy+span;
         vec2 grid=clamp((xz-vec2(${DEM.x}.,${DEM.z}.))/${DEM.step}.,vec2(0.),vec2(${DEM.nx-1}.,${DEM.nz-1}.)-.001);
         int i=int(grid.x)+int(grid.y)*${DEM.nx};
         vec2 k=fract(grid);
@@ -49,23 +52,19 @@ function floorLight(parent){
     fragmentShader:`
       varying vec4 tint;
       varying vec2 st;
+      ${winterInk}
       void main(){
         float r=dot(st,st);
-        if(tint.a< -3.){
-          float d=sqrt(r),a=atan(st.y,st.x);
-          float petal=.59+.26*cos(8.*a);
-          float edge=min(abs(d-.95),min(abs(d-.89),min(abs(d-petal),abs(d-.76+.11*cos(8.*a)))));
-          float w=max(.002,fwidth(d));
-          float k=1.-smoothstep(.004,.004+w,edge);
-          float shade=(.17+.32*exp(-14.*abs(d-.91)))*(1.-smoothstep(.935,1.,d));
-          gl_FragColor=vec4(mix(vec3(.004,.013,.018),tint.rgb,k),(-tint.a-4.)*(shade+.67*k));
-        }else if(tint.a< -1.){
+        if(tint.a< -5.5)gl_FragColor=flower(st,tint.r);
+        else if(tint.a< -4.5)gl_FragColor=trail(st,tint.r);
+        else if(tint.a< -3.)gl_FragColor=blizzard(st,tint.r);
+        else if(tint.a< -1.){
           gl_FragColor=vec4(tint.rgb,.78*exp(-4.2*r)*(1.-smoothstep(.52,1.,r)));
         }else if(tint.a<0.){
-          float k=max(abs(st.x),abs(st.y));
-          float d=min(abs(st.x),abs(st.y));
-          float spread=(1.-smoothstep(.56,1.,k))*exp(-3.8*d);
-          gl_FragColor=vec4(mix(vec3(.003,.022,.052),tint.rgb,.71*smoothstep(.09,.4,d)),.92*spread);
+          vec2 p=abs(st);
+          if(tint.r>.5)p=p.yx;
+          float spread=(1.-smoothstep(.73,1.,p.x))*exp(-3.7*p.y*p.y);
+          gl_FragColor=vec4(coal,.82*spread);
         }else gl_FragColor=vec4(tint.rgb,tint.a*max(0.,1.-r)*exp(-2.6*r));
         #include <colorspace_fragment>
       }`
@@ -78,12 +77,23 @@ function floorLight(parent){
     stamp.setXYZW(n,x,z,w,d);
     color.setXYZW(n++,col[0],col[1],col[2],alpha);
   }
-  for(const b of WALLS)add(b.x,b.z,b.w/2+.84,b.d/2+.84,gold,-1);
+  for(const b of WALLS)add(b.x,b.z,b.w/2+.84,b.d/2+.84,b.d>b.w?white:ink,-1);
   const base=n;
   return {
     begin(){n=base},
     shadow(x,z){add(x,z,.64,.58,ink,-2)},
-    seal(x,z,r,f){add(x,z,r,r,gold,-4-f)},
+    seal(x,z,t,seed){
+      const axes=[t,Math.cos(seed),Math.sin(seed)];
+      if(t>.105)add(x,z,RANGE.burst,RANGE.burst,axes,-4);
+      if(t<.49){
+        const r=2.44*(.63+.37*fade(t*10));
+        add(x,z,r,r,axes,-6);
+      }
+    },
+    trail(x,z,dx,dz,t){
+      const len=Math.hypot(dx,dz);
+      if(len>.6)add(x+dx/2,z+dz/2,len*.5,len*.2,[t,dx/len,dz/len],-5);
+    },
     add(x,z,r,tint,amount){if(amount>0)add(x,z,r,r,tint,amount)},
     end(){
       geo.instanceCount=n;
@@ -144,7 +154,7 @@ function brushBatch(parent,noiseTex,lite){
         float a=(1.-smoothstep(.77,.89,d))*(1.-smoothstep(.83,1.,abs(p.y)));
         vec3 ink=vec3(.003,.007,.009);
         vec3 col=mix(colorB.rgb,ink,.88*smoothstep(.52,.73,d));
-        col=mix(col,vec3(.99,.70,.31),.88*smoothstep(.89,.99,grain));
+        col=mix(col,vec3(.91,.09,.16),.88*smoothstep(.89,.99,grain));
         gl_FragColor=vec4(col,a*colorB.a*(1.-.77*smoothstep(.62,.85,grain))*(.19+.81*smoothstep(.31,1.08,length(centre))));
         #include <colorspace_fragment>
       }`
@@ -178,7 +188,7 @@ function brushBatch(parent,noiseTex,lite){
 }
 
 export function arenaEffects(parent){
-  const floor=floorLight(parent);
+  const noiseTex={value:grain()},floor=floorLight(parent,noiseTex);
   const lite=!!globalThis.__ubcMobile,max=lite?1100:3000;
   const geo=new T.InstancedBufferGeometry();
   geo.setIndex([0,1,2,0,2,3]);
@@ -189,20 +199,22 @@ export function arenaEffects(parent){
   });
   const [start,end,color]=attrs;
   const material=new T.ShaderMaterial({
-    uniforms:{noiseTex:{value:grain()}},
+    uniforms:{noiseTex},
     transparent:true,depthWrite:false,side:T.DoubleSide,
     blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
     vertexShader:`
       attribute vec4 aStart,aEnd,aColor;
       varying vec2 coord;
       varying vec4 tint;
-      varying float kind;
+      varying float kind,air;
       void main(){
         tint=aColor;kind=aEnd.w;coord=position.xy;
         vec4 a=viewMatrix*vec4(aStart.xyz,1.);
         vec4 b=viewMatrix*vec4(aEnd.xyz,1.);
         float r=aStart.w;
         vec4 p=a;
+        // Height over the local turf at this corner of a rising cloud.
+        air=aStart.y-aEnd.y+position.y*r*viewMatrix[1][1];
         if(kind==1.){
           // A camera-facing ribbon, including rays that graze the view plane.
           vec2 d=b.xy-a.xy;
@@ -217,7 +229,7 @@ export function arenaEffects(parent){
       uniform sampler2D noiseTex;
       varying vec2 coord;
       varying vec4 tint;
-      varying float kind;
+      varying float kind,air;
       void main(){
         vec2 uv=coord;
         float d=dot(uv,uv),a=tint.a;
@@ -230,11 +242,22 @@ export function arenaEffects(parent){
         }else if(mode==0.){
           a*=.26*(1.-d)*exp(-4.*d);
           gl_FragColor=vec4(tint.rgb,0.);
+        }else if(mode==4.){
+          float angle=fract(kind)*15.708;
+          vec2 v=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*uv;
+          v.x*=1.38+1.51*abs(sin(2.4*angle));
+          v.y+=.19*abs(v.x)-.1;
+          a*=1.-smoothstep(.43,.89,dot(v,v)+.22*v.y-.3*abs(v.x));
+          gl_FragColor=vec4(tint.rgb*(.65+.49*v.y)+vec3(.17,.046,.033)*smoothstep(.0,.5,v.x),1.);
         }else{
           vec2 p=uv*.068+vec2(kind*.227,kind*.659);
           float n=texture2D(noiseTex,p).r*.56+texture2D(noiseTex,p*2.2).r*.28+texture2D(noiseTex,p*5.76).r*.16;
           float v=1.-d+(n-.5)*1.22;
-          a*=smoothstep(.38,.55,v);
+          if(mode==3.){
+            float lift=smoothstep(.04,.3,air+.19*(n-.5));
+            a*=smoothstep(.12,.94,v)*(.55+.44*n)*lift;
+          }
+          else a*=smoothstep(.38,.55,v);
           gl_FragColor=vec4(tint.rgb,1.);
           a*=1.-smoothstep(.76,1.,d);
         }
@@ -252,7 +275,9 @@ export function arenaEffects(parent){
     start.setXYZW(count,x,y,z,size);end.setXYZW(count,X,Y,Z,kind);
     color.setXYZW(count++,col[0],col[1],col[2],a);
   }
-  function dot(x,y,z,r,col,a,kind=0){quad(x,y,z,x,y,z,r,col,a,kind)}
+  function dot(x,y,z,r,col,a,kind=0){
+    quad(x,y,z,x,kind>=3&&kind<3.5?floorAt(x,z):y,z,r,col,a,kind);
+  }
   function line(x,y,z,X,Y,Z,r,col,a){quad(x,y,z,X,Y,Z,r,col,a,1)}
   const {sin,cos}=Math;
   const brush=brushBatch(parent,material.uniforms.noiseTex,lite),path=brush.path;
@@ -263,62 +288,68 @@ export function arenaEffects(parent){
       if(f<=0)continue;
       const dx=v*cos(a),dy=v*(.51+sin(7*a)),dz=v*sin(a),s=t*(1-.54*t);
       const X=x+s*dx,Y=y+s*dy-4.9*t*t,Z=z+s*dz,k=Math.min(.06,t)*f;
-      const color=[ink,col,ink,gold,white][i%5];
+      const color=[ink,col,ink,rose,white][i%5];
       line(X,Y,Z,X-k*dx,Y-k*(dy-9.8*t),Z-k*dz,.025+.031*q,color,f);
       dot(X,Y,Z,(.052+.057*sin(a)**2)*f,color,f,2);
     }
   }
-  function whirl(x,y,z,r,angle,rise,w,col,f,sweep=4.9){
-    path(col,f,w,30,u=>{
-      const a=angle+sweep*u,l=r*(1-.17*u+.035*sin(a*4));
-      return [x+cos(a)*l,y+rise*u+.06*sin(a*2),z+sin(a)*l];
-    });
+  function petal(x,y,z,r,a,spin){
+    dot(x,y,z,r,rose,a,4+.4*((spin/tau%1+1)%1));
   }
-  const flower=lotus(parent,material.uniforms.noiseTex,lite);
-  function nova(x,y,z,t,side){
-    const f=fade((1.6-t)*1.53),open=1-(1-fade(t*1.8))**3;
-    const ground=floorAt(x,z);
-    // Echoes add a short flick of gold and their own reflection instead
-    // of piling three full blooms over the player's sight line.
-    if(side){
-      const k=fade(1-t*1.33);
-      floor.add(x,z,1.42,aqua,k*.47);
-      whirl(x,ground+.1,z,.94*open,side*.91+t*4,.69*k,.052,gold,k);
-      return;
+  function nova(x,y,z,t,side,seed){
+    const ground=floorAt(x,z),age=t-.165;
+    if(!side){
+      floor.seal(x,z,t,seed);
+      const flash=fade(1-Math.abs(age)*5.4);
+      floor.add(x,z,3.2,rose,flash*.33);
+      dot(x,ground+.26,z,2.48,rose,flash*.89);
+      dot(x,ground+.14,z,1.06,white,flash);
     }
-    flower.open(x,z,t);
-    const front=RANGE.burst*open;
-    floor.seal(x,z,front,f*.72);
-    floor.add(x,z,7*open,aqua,.43*f);
-    floor.add(x,z,2.6*open,gold,.36*f);
-    for(let j=0;j<3;j++){
-      const a=tau*j/3+t*.88;
-      for(const rim of [0,1])path(rim?gold:ink,f,rim?.054:.195,30,u=>{
-        const b=a+u*2.39,r=front-(rim?0:.14+.12*sin(4*b));
-        const X=x+cos(b)*r,Z=z+sin(b)*r;
-        return [X,floorAt(X,Z)+.12+rim*.04,Z];
-      });
+    if(t<.43)for(let i=0;i<(side?6:18);i++){
+      const a=seed+2.4*i,s=fade((t-(i%5)*.009)*4.7),r=(.5+.99*sin(i)**2)*s;
+      const X=x+r*cos(a),Z=z+r*sin(a),Y=ground+.14+s*(.25+1.41*cos(i)**2);
+      const f=fade(1-t*2.42);
+      line(X,Y,Z,X-.07*cos(a),Y-.32*s,Z-.07*sin(a),.021,i%3?white:rose,f);
+      dot(X,Y,Z,.092*f,white,f,2);
     }
-    // The stamens unfurl outwards, releasing gold leaf on ballistic arcs.
-    for(let i=0;i<(lite?28:46);i++){
-      const a=i*2.39996,q=.5+.5*sin(9.17*i),k=fade(t*4-q*.27);
-      const age=Math.max(0,t-.31-q*.26),r=(.45+.61*q)*k+age*(1.5+3.9*q);
-      const X=x+cos(a)*r,Z=z+sin(a)*r,Y=ground+.22+(.72+.58*q)*k+age*(2.5-2.2*age);
-      const light=f*k*fade(1.35-age);
-      if(age<.2)line(x+.22*cos(a),ground+.22,z+.22*sin(a),X,Y,Z,.012,gold,light*(1-age*5));
-      dot(X,Y,Z,.032+.026*q,i%3?gold:white,light,2);
-      dot(X,Y,Z,.26+.18*q,gold,light*.56);
+    if(age<=0)return;
+    // Carry a ragged bank of wet pigment along the front. Break it into
+    // smaller plumes so the feet and the far side stay visible through gaps.
+    if(!side&&age<.93)for(let i=0;i<(lite?54:108);i++){
+      const a=seed+i*2.39996,h=.5+.5*sin(9.17*i),q=.5+.5*sin(a*19.);
+      const v=fade((age-h*.135)/(.4+.39*q)),k=1-(1-v)**3;
+      if(v<=0||v>=1)continue;
+      const r=RANGE.burst*k*(.57+.36*q),X=x+r*cos(a),Z=z+r*sin(a);
+      const f=sin(v*Math.PI),Y=floorAt(X,Z)+.03+f*(.07+.42*h*h);
+      const col=i%7===0?rose:i%2?white:ink;
+      dot(X,Y,Z,(.39+.92*h)*(.61+.64*v),col,.56*f,3+.33*q);
+      dot(X,Y+.24*f,Z,.17+.15*q,col,.47*f,2+.26*h);
+    }
+    // The darker ink settles first. Small snowflakes and plum petals lag
+    // behind in the air, leaving a readable footprint even from overhead.
+    for(let i=0;i<(side?32:lite?174:418);i++){
+      const a=i*2.39996+seed,q=.5+.5*cos(i*19.27),h=.5+.5*sin(i*5.37+seed);
+      const v=fade((age-h*.23)/(.43+.86*q));
+      if(v<=0||v>=1)continue;
+      const r=(side?3.1:RANGE.burst)*(.17+.83*h)*(1-(1-v)**4);
+      const X=x+cos(a)*r+v*v*.61,Z=z+sin(a)*r;
+      const f=fade(7*v)*fade(3.4*(1-v)),Y=floorAt(X,Z)+.084+v*(1-v)*(.78+6.6*q*q);
+      if(i%7===0){petal(X,Y,Z,.04+.083*h,f,a+v*7);continue}
+      const col=i%6?white:ink;
+      dot(X,Y,Z,.011+.041*h,col,f,2);
+      if(i%4===1)dot(X,Y,Z,.135+.26*q,white,f*.76);
+      if(v<.32)line(X,Y,Z,X-cos(a)*.41*h,Y-.06,Z-sin(a)*.41*h,.011,col,f*(1-3*v));
     }
   }
   function event(e,t,self){
     const [x,y,z]=e.from,[X,Y,Z]=e.to,side=e.echo||0,seed=(e.seq||0)*1.863+side;
     const dx=X-x,dy=Y-y,dz=Z-z;
-    if(e.kind==='burst'){nova(x,y,z,t,side);return}
+    if(e.kind==='burst'){nova(x,y,z,t,side,seed);return}
     if(e.kind==='dodge'){
       const f=fade(1-t/.43);
       for(let i=0;i<9;i++){
         const a=seed+i*1.4;
-        path([ink,ink,white,gold][i%4],f,i%4<2?.27:.078,14,u=>{
+        path([ink,ink,white,rose][i%4],f,i%4<2?.27:.078,14,u=>{
           const v=t+(1-t)*u,k=a+u*3;
           return [x+dx*v+.38*cos(k),y+.28+i*.15+.22*sin(k)+.24*sin(u*4),z+dz*v+.38*sin(k)];
         });
@@ -333,14 +364,19 @@ export function arenaEffects(parent){
         for(const sign of [-1,1]){
           const a=Math.atan2(-dx,dz)+(sign>0?0:Math.PI);
           const px=x+cos(a)*d,pz=z+sin(a)*d;
-          floor.add(px,pz,1.6,aqua,f*.67);
-          for(let j=0;j<2;j++)whirl(px,y,pz,.51,a+t*6+j*.17,1.44,j?.029:.105,j?gold:aqua,f*.81,3.82);
+          floor.add(px,pz,1.5,ink,f*.84);
+          for(let j=0;j<17;j++){
+            const b=a+j*2.4,q=.5+.5*sin(j*7),h=t*(2.1+q*2.38);
+            const X=px+cos(b)*(.27+.27*t),Z=pz+sin(b)*(.21+.36*t);
+            dot(X,y+h,Z,(.31+.29*q)*f,j%4?ink:frost,.83*f,3+q*.3);
+            if(j%3===0)petal(X,y+h+.08,Z,.109,f,b+t*6);
+          }
         }
       }
       return;
     }
     if(e.kind==='block'||e.kind==='hit'){
-      const col=e.kind==='block'?aqua:rose,f=fade(1-t/.42);
+      const col=e.kind==='block'?frost:rose,f=fade(1-t/.42);
       floor.add(X,Z,2,col,f*.61);
       dot(X,Y,Z,1.36,col,f);
       splatter(X,Y,Z,seed,t,side?10:30,7,col);
@@ -353,12 +389,12 @@ export function arenaEffects(parent){
     if(e.kind==='bolt'){
       const flight=.083+Math.min(.105,reach*.0035);
       const b=fade(t/flight),a=fade((t-.108)/flight),f=fade(1-t/.36),head=arc(b,0,0);
-      const color=side?gold:aqua;
+      const color=side?rose:frost;
       dot(...head,.97,color,f);
       if(b>a){
         for(let i=0;i<5;i++){
           const k=i*1.7+seed+t*19;
-          path([ink,white,ink,color,gold][i],f,[.16,.044,.21,.086,.038][i],22,u=>
+          path([ink,white,ink,color,rose][i],f,[.16,.044,.21,.086,.038][i],22,u=>
             arc(b-(b-a)*u,.23*sin(u*2.8)+.02,k+u*5.3));
         }
         dot(...head,.26,ink,f,2);dot(...head,.17,color,f,2);dot(...head,.095,white,f,2);
@@ -370,25 +406,27 @@ export function arenaEffects(parent){
       return;
     }
     if(e.kind!=='flame'||reach<.1)return;
+    if(!side&&Math.abs(dy)<span*.34)floor.trail(x,z,dx,dz,t);
+    if(t>=1.03)return;
     const f=fade((1.02-t)*2.5),tip=fade(t*5),width=side?.48:1;
     jets.jet([ox,oy,oz],e.to,t,side);
     // Airborne flecks drift away from the direction of travel. Keep the
     // centre clear for following a moving target through an echo cast.
     for(let j=1;j<=4;j++){
       const u=tip*j/4,[px,py,pz]=arc(u,0,0),r=width*(.25+reach*u*.12);
-      floor.add(px,pz,1.66+r,aqua,width*f*.51);
-      dot(px,py+.27*r,pz,1.94*r,aqua,f*.54);
+      if(py<floorAt(px,pz)+3.2)floor.add(px,pz,1.66+r,ember,width*f*.46);
+      dot(px,py+.27*r,pz,1.94*r,ember,f*.51);
     }
     for(let i=0;i<(side?10:38);i++){
       const u=tip*((t*1.38+i*.618)%1),a=seed+2.4*i+.95*u;
       const r=(.09+Math.min(2.55,u*reach*(.197+.08*sin(i))))*width;
-      const p=arc(u,r,a,1.98*u*u),col=i%4?gold:white;
+      const p=arc(u,r,a,1.98*u*u),col=i%4?ember:white;
       line(...p,...arc(u*.92,r*.96,a-.12,1.96*u*u),.014,col,f);
       dot(...p,.024+.021*u,col,f,2);
     }
   }
   return (events,time,id,third,fighters)=>{
-    count=0;floor.begin();brush.begin();jets.begin();flower.begin();
+    count=0;floor.begin();brush.begin();jets.begin();
     for(let i=events.length-1;i>=0&&count<max;i--){
       const e=events[i];
       if(time>=e.time)event(e,time-e.time,e.owner===id&&!third&&!e.echo);
@@ -396,21 +434,21 @@ export function arenaEffects(parent){
     for(const key in fighters){
       const f=fighters[key];
       if(f.hp)floor.shadow(f.x,f.z);
-      if(f.shield)floor.add(f.x+sin(f.yaw)*.43,f.z+cos(f.yaw)*.43,1.6,aqua,.32);
+      if(f.shield)floor.add(f.x+sin(f.yaw)*.43,f.z+cos(f.yaw)*.43,1.6,frost,.32);
       if(f.cloneUntil>time)for(const {x,y,z,side} of echoOrigins(f,time)){
         floor.shadow(x,z);
         const v=fade((f.cloneUntil-time)*4);
-        const a=(time%100)*3*side;
-        floor.add(x,z,.86,aqua,v*.43);
-        whirl(x,y+.1,z,.46,a,.66,.037,aqua,v*.68,3.6);
-        whirl(x,y+.1,z,.47,a+.08,.6,.014,gold,v*.91,3.5);
-        for(let j=0;j<12;j++){
-          const u=(time*.48+j*.618)%1,b=u*6+j*3;
-          dot(x+.44*cos(b),y+1.9*u,z+.45*sin(b),.018+.012*cos(b),j%3?white:gold,v*sin(u*Math.PI),2);
+        floor.add(x,z,1.03,ink,v*.72);
+        for(let j=0;j<17;j++){
+          const u=(time*.59+j*.618)%1,b=side*(u*2.3+j*3);
+          const X=x+(.55-.23*u)*cos(b),Y=y+2.03*u,Z=z+.46*sin(b);
+          const k=v*sin(u*Math.PI);
+          if(j%5===0)petal(X,Y,Z,.085,k,b+u*6);
+          else dot(X,Y,Z,.016+.047*(1-u)*sin(j)**2,j%3?ink:white,k,2+.28*u);
         }
       }
     }
-    flower.end();jets.end();brush.end();floor.end();batch.visible=count>0;geo.instanceCount=count;
+    jets.end();brush.end();floor.end();batch.visible=count>0;geo.instanceCount=count;
     if(count)for(const attr of attrs){
       attr.clearUpdateRanges();attr.addUpdateRange(0,count*4);attr.needsUpdate=true;
     }

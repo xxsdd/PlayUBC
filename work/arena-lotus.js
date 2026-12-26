@@ -1,89 +1,92 @@
-import * as T from 'three';
-import {floorAt} from './arena-rules.js';
+// Ink is deposited on the terrain, not on the camera. A cast first makes a
+// small eight-fold ice flower, then breaks into snow and a tide of wet ink.
+// The attack radius and the ash left behind it have independent envelopes.
+export const winterInk=`
+  uniform sampler2D noiseTex,branches;
+  float n(vec2 p){return texture2D(noiseTex,p).r-.5;}
+  float wash(vec2 p){
+    return n(p)*.56+n(p*2.37+.6)*.29+n(p*6.1)*.15;
+  }
+  const vec3 coal=vec3(.003,.004,.01),snow=vec3(.89,.96,1.),carmine=vec3(.97,.012,.032);
 
-// Two whorls of cupped petals per cast. Bend the grid in the vertex stage
-// so silhouettes hold up from the flanks as well as the chase camera.
-export function lotus(parent,noiseTex,lite){
-  const plane=new T.PlaneGeometry(2,1,lite?8:12,lite?12:20);
-  const geo=new T.InstancedBufferGeometry(),max=14*(lite?6:12);
-  geo.setAttribute('position',plane.attributes.position);geo.setIndex(plane.index);
-  const [base,blade]=['origin','blade'].map(name=>{
-    const a=new T.InstancedBufferAttribute(new Float32Array(max*4),4).setUsage(T.DynamicDrawUsage);
-    geo.setAttribute(name,a);return a;
-  });
-  const mat=new T.ShaderMaterial({
-    uniforms:{noiseTex},transparent:true,side:T.DoubleSide,depthWrite:false,
-    vertexShader:`
-      attribute vec4 origin,blade;
-      varying vec4 leaf;
-      varying vec2 life;
-      void main(){
-        float u=position.y+.5,v=position.x,t=origin.w,inner=step(blade.z,0.);
-        float curve=sin(3.14159*u),rib=pow(max(.0,curve),.83);
-        float rise=smoothstep(.0,.26,t),spread=smoothstep(.02,.65,t);
-        float height=(1.53+.21*inner-spread*(.97-.58*inner))*rise;
-        float width=abs(blade.z)*(.39+.11*inner)*rib;
-        float lateral=width*(v+.15*u);
-        float reach=abs(blade.z)*(.74*u+.26*u*u*u);
-        vec2 offset=mat2(blade.x,blade.y,-blade.y,blade.x)*vec2(reach,lateral);
-        float fold=height*(u*u+.23*curve*v*v+.065*sin(6.*u+v)*curve);
-        vec3 p=origin.xyz+vec3(offset.x,fold+.14*inner*rise+reach*blade.w,offset.y);
-        vec4 eye=viewMatrix*vec4(p,1.);
-        leaf=vec4(v,u,inner,blade.x);
-        life=vec2(t,smoothstep(1.22,3.1,-eye.z)*rise);
-        gl_Position=projectionMatrix*eye;
-      }`,
-    fragmentShader:`
-      uniform sampler2D noiseTex;
-      varying vec4 leaf;
-      varying vec2 life;
-      void main(){
-        float u=leaf.y,v=abs(leaf.x),t=life.x;
-        vec2 uv=vec2(leaf.x+.16*sin(3.*u),u);
-        float wash=texture2D(noiseTex,uv*vec2(.19,.075)+leaf.w).r;
-        float fibres=texture2D(noiseTex,uv*vec2(1.2,.13)).r;
-        float ink=.69*wash+.31*fibres;
-        // Jade gathers at the roots and between petals. Leave a band of
-        // warm paper in each fold so overlapping petals retain a silhouette.
-        float root=1.-smoothstep(.14,.64,u);
-        float tone=.47*u+.52*v*v+.39*(ink-.5)+.56*root-.11*leaf.z;
-        vec3 col=mix(vec3(.97,.885,.655),vec3(.004,.164,.176),smoothstep(.21,.88,tone));
-        float vein=pow(.5+.5*cos(32.*leaf.x+2.6*sin(u*6.)+4.*fibres),5.);
-        col=mix(col,vec3(.94,.995,.87),(.29+.28*vein)*(1.-v)*smoothstep(.3,.83,u));
-        float w=clamp(fwidth(v),.003,.076);
-        float edge=smoothstep(.96-w,1.-w,v);
-        float gleam=pow(max(.0,cos(u*8.-t*10.+leaf.w*9.)),8.);
-        vec3 foil=mix(vec3(.91,.35,.041),vec3(1.,.976,.66),.27*ink+.72*gleam);
-        col=mix(col,foil,max(edge,.44*vein*smoothstep(.56,.89,ink)));
-        float veil=1.-smoothstep(.91,1.62,t+.22*(.5-ink)+.14*(1.-u));
-        gl_FragColor=vec4(col,life.y*veil*(.72+.19*edge+.08*leaf.z)*smoothstep(.03,.36,u));
-        #include <colorspace_fragment>
-      }`
-  });
-  mat.forceSinglePass=true;
-  const mesh=new T.Mesh(geo,mat);
-  mesh.frustumCulled=false;mesh.userData.noAutoCast=true;mesh.renderOrder=13;
-  parent.add(mesh);
-  let n=0;
-  return {
-    begin(){n=0},
-    open(x,z,t){
-      if(n+14>max)return;
-      const y=floorAt(x,z);
-      for(let i=0;i<14;i++){
-        const inner=+(i>=8),age=t-.047*inner;
-        const a=i*Math.PI/(4-inner)+.18*age+.49*inner;
-        const r=(3.58-1.63*inner+.16*Math.cos(i*9))*(1-(1-Math.min(1,Math.max(0,age)*1.58))**3);
-        // Sign selects a whorl. A single radial height probe keeps each
-        // petal above the sloping western field without a texture lookup.
-        const dx=Math.cos(a),dz=Math.sin(a),grade=(floorAt(x+3*dx,z+3*dz)-y)/3;
-        base.setXYZW(n,x,y+.225,z,age);
-        blade.setXYZW(n++,dx,dz,inner?-r:r,grade);
-      }
-    },
-    end(){
-      geo.instanceCount=n;mesh.visible=n>0;
-      if(n)for(const a of [base,blade]){a.clearUpdateRanges();a.addUpdateRange(0,n*4);a.needsUpdate=true}
-    }
-  };
-}
+  vec4 flower(vec2 p,float t){
+    float a=atan(p.y,p.x),d=length(p);
+    float fleck=wash(p*.17);
+    // Fold each octant into a single cut-crystal petal. Inner facets,
+    // separate outer points and the striated tips leave dark channels.
+    float wedge=mod(a+.392699, .785398)-.392699;
+    vec2 q=d*vec2(cos(wedge),abs(sin(wedge)));
+    q.x*=1.+.123*cos(4.*a);
+    q.y+=.022*fleck;
+    float vein=1.-smoothstep(.0,.018,q.y);
+    float w=.122-.258*abs(q.x-.36)-.03*pow(sin(9.*q.x),2.);
+    float side=q.y-w;
+    float edge=abs(side+.006*fleck);
+    float scale=1.-smoothstep(-.01,.015,side);
+    float tip=(1.-smoothstep(.57,.97,q.x))*(1.-smoothstep(.001,.021,q.y));
+    float glint=1.-smoothstep(.001,.019,edge);
+    float ice=max(.22*scale,glint)+.46*tip;
+    float seed=1.-smoothstep(.075,.225,d);
+    float red=clamp(seed+.67*vein+.33*cos(4.*a),0.,1.);
+    vec3 col=mix(coal,mix(snow,carmine,red),clamp(ice+.17*fleck,0.,1.));
+    col+=vec3(.96,.12,.14)*seed*.64+vec3(.64,.7,.84)*tip;
+    float light=.29*exp(-46.*edge)+.32*exp(-5.*d);
+    float alpha=max(max(scale,tip),seed)+light;
+    return vec4(col,min(1.,alpha)*(1.-smoothstep(.24,.5,t+.15*fleck)));
+  }
+
+  // A real branch imprint appears as the hot ash cools. The fine forked
+  // shoots have their own cover and never form a rectangular footprint.
+  vec4 trail(vec2 p,float t){
+    vec2 uv=p*.5+.5;
+    float w=wash(p*vec2(.068,.142)),dry=n(p*vec2(.4,2.2));
+    float front=uv.x+.13*w;
+    float burn=t-front*.23;
+    float edge=abs(p.y+.28*w+.11*dry)+.75*pow(abs(p.x),5.)+.12*w;
+    float opacity=1.-smoothstep(.39,.97,edge);
+    vec4 b=texture2D(branches,uv);
+    float heat=(1.-smoothstep(0.,.51,burn))*smoothstep(.23,.72,edge+w);
+    vec3 col=mix(coal,snow,smoothstep(.04,.31,w+.12*dry+.16*edge));
+    col+=vec3(1.,.089,.004)*heat;
+    float ink=b.a*smoothstep(.02,.26,burn);
+    col=mix(col,b.rgb,ink);
+    float a=max(.9*opacity,ink)*(1.-smoothstep(.93,1.,abs(p.x)))*smoothstep(-.02,.13,burn);
+    a*=1.-smoothstep(.90,1.46,burn+.43*w+.07*dry);
+    return vec4(col,a);
+  }
+
+  vec4 blizzard(vec2 p,float t){
+    float d=length(p),fall=max(0.,t-.165);
+    vec2 axis=p/max(.001,d);
+    float arc=wash(axis*.24),wet=wash(p*.21+axis*.026);
+    float wind=wash(p*.49-.06*fall*axis),salt=n(p*3.3);
+    float brush=.19*wet+.24*arc+.09*wind+.054*salt;
+    float radius=1.-pow(1.-clamp(fall*1.85,0.,1.),3.);
+    float dist=d*(1.07+brush);
+    float foam=dist-radius+.056*wind;
+    float edge=1.-smoothstep(.02,.14,abs(foam)+.061*salt);
+    float flash=1.-smoothstep(.18,.57,t);
+    float dry=smoothstep(.77,1.65,t+.58*wet+.19*wind+.14*salt);
+    float a=(1.-smoothstep(-.18,.016,foam))*(1.-dry);
+    // A broken dry edge, three broad brush masses and a scattering of
+    // sparkling snow. Points in the snow stay attached to the same turf.
+    float grain=wet+.63*wind+.19*salt+.24*arc;
+    float white=smoothstep(.013,.177,grain+.038*flash-.042*dry);
+    vec3 hue=mix(coal,vec3(.068,.097,.13),.45+.29*salt+.22*wind);
+    hue=mix(hue,snow,white*(.74+.45*wind+.23*salt));
+    float red=smoothstep(-.04,.19,wet-wind*.31+.24*salt)*edge;
+    float spray=smoothstep(.11,.38,arc+wind*.36+salt*.19)*smoothstep(.49,.81,d);
+    red=max(red,spray*.84);
+    hue=mix(hue,carmine,red);
+    hue+=edge*(.12+.72*flash)*mix(vec3(.79,.88,1.),vec3(1.,.07,.08),red);
+    vec2 q=vec2(p.x+.17,p.y+.09);
+    vec2 mark=vec2(q.x-.46*q.y,.46*q.x+q.y)*vec2(.55,1.22)+.5;
+    vec4 b=texture2D(branches,mark);
+    float paint=b.a*smoothstep(.22,.51,t);
+    hue=mix(hue,b.rgb,paint);
+    a*=clamp(.66+.38*wind+.39*salt+.39*paint+.18*flash,0.,1.);
+    a*=.39+.61*smoothstep(.04,.34,d+wet*.26);
+    a=max(a,edge*(1.-dry)*smoothstep(.02,.41,wind+.47*salt+.36*arc+.12));
+    return vec4(hue,a*smoothstep(.16,.25,t)*(1.-smoothstep(.90,1.,d)));
+  }
+`;

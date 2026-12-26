@@ -118,6 +118,10 @@ export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView
   function take(){
     previousGuard=guard;
     if(!me&&!packet)return;
+    // A pose tick may have held the previous action for up to 84 ms.
+    // The room's 125 ms lockout starts on receipt. Keep a buffered follow-up
+    // out of that window even when both keys land on adjacent pose ticks.
+    if(packet&&Object.hasOwn(COOLDOWN,packet.action))last=seconds();
     const out={shield:guard,...packet};packet=null;return out;
   }
   function pose(key=id){
@@ -142,8 +146,8 @@ export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView
     if(!me?.hp||prompt||waiting||guard&&action!=='dodge')return;
     if(action==='bolt'&&(me.ammo===0||me.reloadUntil>clockNow()))return;
     const t=seconds();
-    if(packet||t<last+.135||t<(next[action]||0)){
-      if(buffer)pending={action,until:t+.14};
+    if(packet||t<last+.145||t<(next[action]||0)){
+      if(buffer)pending={action,until:t+(packet?.25:.18)};
       return;
     }
     if((action==='dodge'?me.st:me.mp)<COST[action])return;
@@ -155,7 +159,7 @@ export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView
       const others=Object.entries(fighters).filter(([k])=>k!==id).map(([,f])=>f);
       packet.aim=aimRay(camera,origin,others);
     }
-    next[action]=t+COOLDOWN[action]+.012;last=t;pending=null;
+    next[action]=t+COOLDOWN[action]+.012;pending=null;
   }
   function press(which,on){
     if(!me?.hp||prompt)return;
