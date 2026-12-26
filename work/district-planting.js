@@ -1,6 +1,7 @@
 import {reservedStreet} from './boulevard-plan.js';
 import {gardenSite} from './rose-levels.js';
 import {inLaneCourt} from './commons-marine.js';
+import {inHomePath} from './survey-homes.js';
 import * as T from 'three';
 import {canWalk,ground} from './simulation.js';
 import {siteClass} from './site-surfaces.js';
@@ -10,7 +11,7 @@ import library from './library-site.json';
 import junction from './junction.json';
 const [ox,oz]=library.origin,[c,s]=library.axis;
 function reserved(x,z){
-  if(reservedStreet(x,z)||gardenSite(x,z)||inLaneCourt(x,z))return true;
+  if(reservedStreet(x,z)||gardenSite(x,z)||inLaneCourt(x,z)||inHomePath(x,z))return true;
   const U=x*.882948-z*.469472,V=x*.469472+z*.882948;
   if(U> -788&&U< -771&&V> -306&&V< -296)return true;
   if(U> -484&&U< -471&&V> -16&&V<68||U> -431&&U< -402&&V>264&&V<338||

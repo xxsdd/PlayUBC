@@ -1,0 +1,677 @@
+id,footprint,building,evidence,reference,credit,capture_date,image_license
+VBL10001,1001963925,Earth and Ocean Sciences,observed,https://commons.wikimedia.org/wiki/File:Earth_and_Ocean_Sciences_Building_UBC.jpg,,,
+VBL10002,1668894320,Totem Park Residence - Haida/Salish House,observed,https://planning.ubc.ca/sites/default/files/2019-12/DP15032%20Existing%20Photos.pdf,,,
+VBL10003,3221609679,UBC Botanical Garden - Garden Pavilion,observed,https://botanicalgarden.ubc.ca/venues/garden-pavillion/,,,
+VBL10004,3202148994,UBC Botanical Garden - Scholar's Retreat,historical,https://kartaview.org/details/464948/1831/track-info,S WOOLF,2017-06-07,CC BY-SA 4.0
+VBL10005,3198480435,UBC Botanical Garden - Workshop (Trailer),aerial,https://planning.ubc.ca/sites/default/files/2025-09/V_AddressMap_Aug2025.pdf#page=1,,,
+VBL10005,3198480435,UBC Botanical Garden - Workshop (Trailer),supplement,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10005,3198480435,UBC Botanical Garden - Workshop (Trailer),supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10006,1420994898,UBC Botanical Garden - Admin/Campbell Building,aerial,https://facilities.ubc.ca/resources/botanical-garden-centre-campbell-building/,,,
+VBL10006,1420994898,UBC Botanical Garden - Admin/Campbell Building,supplement,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10006,1420994898,UBC Botanical Garden - Admin/Campbell Building,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10007,606632707,UBC Botanical Garden - Ting Lookout,bespoke,https://botanicalgarden.ubc.ca/venues/reception-centre/,,,
+VBL10008,1804629361,UBC Botanical Garden - Reception Centre,observed,https://botanicalgarden.ubc.ca/venues/reception-centre/,,,
+VBL10009,226264618,UBC Farm - Greenhouse 1,bespoke,https://scoutmagazine.ca/places/ubc-farm/,,,
+VBL10009,3305235790,UBC Farm - Greenhouse 1,bespoke,https://scoutmagazine.ca/places/ubc-farm/,,,
+VBL10010,436896315,Greenwood Commons,group,https://ubcproperties.com/project/greenwood-commons/,,,
+VBL10010,449149450,Greenwood Commons,group,https://ubcproperties.com/project/greenwood-commons/,,,
+VBL10010,765622397,Greenwood Commons,group,https://ubcproperties.com/project/greenwood-commons/,,,
+VBL10010,2895238451,Greenwood Commons,group,https://ubcproperties.com/project/greenwood-commons/,,,
+VBL10010,3183648064,Greenwood Commons,group,https://ubcproperties.com/project/greenwood-commons/,,,
+VBL10010,4057998750,Greenwood Commons,group,https://ubcproperties.com/project/greenwood-commons/,,,
+VBL10010,4104575820,Greenwood Commons,group,https://ubcproperties.com/project/greenwood-commons/,,,
+VBL10012,1741247839,UBC Farm - Greenhouse 2,group,https://livinglabs.ubc.ca/programs/ubc-farm,,,
+VBL10013,1717252504,"Orchard Commons - Vantage College, Bartlett/Braeburn House",bespoke,https://ubcproperties.com/project/orchard-commons/,,,
+VBL10013,2065285680,"Orchard Commons - Vantage College, Bartlett/Braeburn House",bespoke,https://ubcproperties.com/project/orchard-commons/,,,
+VBL10014,62967426,UBC Farm - Farm Centre,estimate,https://github.com/UBCGeodata/ubc-geospatial-opendata/blob/master/ubcv/locations/geojson/ubcv_buildings.geojson,,,
+VBL10014,62967426,UBC Farm - Farm Centre,supplement,https://github.com/UBCGeodata/ubcv-buildings/blob/master/geojson/ubcv_subbuildings.geojson,,,
+VBL10014,62967426,UBC Farm - Farm Centre,supplement,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10014,62967426,UBC Farm - Farm Centre,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10014,62967426,UBC Farm - Farm Centre,supplement,https://www.flickr.com/photos/ubcfarm/36343106610,,,
+VBL10014,62967426,UBC Farm - Farm Centre,supplement,https://www.flickr.com/photos/ubcfarm/36569257412,,,
+VBL10014,2513962878,UBC Farm - Farm Centre,historic,https://www.bc.net/sites/default/files/bcnet/NewsEvents/ConferenceArchives/2017Conference/Presentations/2017Conference-Presentations-OutdoorWifi.pdf#page=35,,,
+VBL10015,1552640126,UBC Farm - Children's Greenhouse,observed,https://lfs-ubcfarm-clone-2018.sites.olt.ubc.ca/files/2025/05/Booking_Guidelines_2025_UBCFarm-2.pdf#page=4,,,
+VBL10016,887513856,Totem Park Residence - q̓ələχən House,group,https://www.mcw.com/project/ubc/,,,
+VBL10017,1456785957,Centre for Comparative Medicine,group,https://www.tradelineinc.com/reports/2013-4/animal-friendly-research-facilities-are-good-business-well-animals,,,
+VBL10017,2502976940,Centre for Comparative Medicine,group,https://www.tradelineinc.com/reports/2013-4/animal-friendly-research-facilities-are-good-business-well-animals,,,
+VBL10017,2954805102,Centre for Comparative Medicine,group,https://www.tradelineinc.com/reports/2013-4/animal-friendly-research-facilities-are-good-business-well-animals,,,
+VBL10017,3093227116,Centre for Comparative Medicine,group,https://www.tradelineinc.com/reports/2013-4/animal-friendly-research-facilities-are-good-business-well-animals,,,
+VBL10017,3807267520,Centre for Comparative Medicine,group,https://www.tradelineinc.com/reports/2013-4/animal-friendly-research-facilities-are-good-business-well-animals,,,
+VBL10018,625044141,Larkspur House,observed,https://ubcproperties.com/project/larkspur-house/,,,
+VBL10019,3034498606,Environmental Services Facility - Waste Processing & Storage,partial,https://blogs.ubc.ca/sustainabilityclub/2012/08/23/waste-management/,John Deppe / Engineers for a Sustainable World UBC,2012-07,
+VBL10019,3034498606,Environmental Services Facility - Waste Processing & Storage,supplement,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10019,3034498606,Environmental Services Facility - Waste Processing & Storage,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10020,3095835821,FERIC,historical,https://kartaview.org/details/1138737/452/track-info,eeko1,2018-03-20,CC BY-SA 4.0
+VBL10021,1728398092,FPInnovations,observed,https://farmer-ltd.com/project/fp-innovations-formerly-forintek/,,,
+VBL10022,2959610082,TRIUMF - Accelerator,bespoke,https://cycops.triumf.ca/homepage/TRIUMFA1.jpg,,,
+VBL10023,1607875275,TRIUMF - Accelerator Trailer,aerial,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10023,1607875275,TRIUMF - Accelerator Trailer,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10025,4128001987,TRIUMF - ARIEL,observed,https://www.bushbohlman.com/projects/triumf-ariel-advanced-rare-isotope-laboratory/,,,
+VBL10026,1188121609,TRIUMF - Badge Room,aerial,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10026,1188121609,TRIUMF - Badge Room,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10027,2331642690,TRIUMF - Compressor Building,observed,https://triumf.ca/wp-content/uploads/2025/01/TRIUMF-aerial_1.jpg,,,
+VBL10028,55964684,TRIUMF - Equipment Marque,historical,https://kartaview.org/details/984355/4558/track-info,eeko1,2017-12-11,CC BY-SA 4.0
+VBL10030,4024766861,TRIUMF - Hazardous Storage,aerial,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10030,4024766861,TRIUMF - Hazardous Storage,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10031,2004803129,TRIUMF - ISAC 1,bespoke,https://cycops.triumf.ca/homepage/TRIUMFA1.jpg,,,
+VBL10032,785858019,TRIUMF - ISAC 2,bespoke,https://cycops.triumf.ca/homepage/TRIUMFA1.jpg,,,
+VBL10033,3626558305,TRIUMF - Liquid Helium Storage,aerial,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10033,3626558305,TRIUMF - Liquid Helium Storage,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10034,2850710044,TRIUMF - Nina Storage Shelter,historical,https://kartaview.org/details/998557/3486/track-info,eeko1,2018-01-10,CC BY-SA 4.0
+VBL10035,4275566059,TRIUMF - Plant Storage,bespoke,https://planning.ubc.ca/sites/default/files/2025-09/Appendix%20D-%20Combined.pdf#page=3,,,
+VBL10037,517835577,TRIUMF - Stores Building,group,https://kartaview.org/details/998557/3488/track-info,eeko1,2018-01-10,CC BY-SA 4.0
+VBL10037,3512772793,TRIUMF - Stores Building,group,https://kartaview.org/details/998557/3488/track-info,eeko1,2018-01-10,CC BY-SA 4.0
+VBL10038,2542296196,TRIUMF - Trailer A,observed,https://cycops.triumf.ca/homepage/TRIUMFA1.jpg,,,
+VBL10039,3546683038,George Cunningham Building,observed,https://pharmsci.ubc.ca/news/people-and-place-beating-heart-ubc-pharmaceutical-sciences,,,
+VBL10040,2038931557,Keenleyside,observed,https://theuniversityhomes.ca/keenleyside.html,,,
+VBL10041,2268512226,Sumac House,protected,https://ubcproperties.com/project/sumac-house/,,,
+VBL10043,1803692895,Gerald McGavin Building,bespoke,https://www.spacelist.ca/listings/963216/bc/vancouver/for-lease/office/201-2386_e_mall,,,
+VBL10044,4183229698,Frank Forward Building,observed,https://commons.wikimedia.org/wiki/File:Frank_Forward_Building_UBC.jpg,,,
+VBL10045,4013184962,Pulp and Paper Centre,observed,https://mech.ubc.ca/news-events/tours/virtual-tour/featured-labs/pulp-and-paper-centre/,,,
+VBL10046,3065435146,Public Safety Building - RCMP + Fire,observed,https://planning.ubc.ca/public-safety-site-redevelopment-plan,,,
+VBL10049,975457783,TRIUMF - Trailer HH & FF,aerial,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10049,975457783,TRIUMF - Trailer HH & FF,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10049,3471245330,TRIUMF - Trailer HH & FF,aerial,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10049,3471245330,TRIUMF - Trailer HH & FF,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10050,2068880806,TRIUMF - Trailer LL,aerial,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10050,2068880806,TRIUMF - Trailer LL,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10053,871459802,TRIUMF - Trailer PP,aerial,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10053,871459802,TRIUMF - Trailer PP,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10055,1575227654,Rugby Pavilion,bespoke,https://brettryanstudios.com/engineering/ubc-athletics-fields,,,
+VBL10056,3549900781,TRIUMF - Trailer Q,aerial,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10056,3549900781,TRIUMF - Trailer Q,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10057,1197686034,TRIUMF - Trailer RR,aerial,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10057,1197686034,TRIUMF - Trailer RR,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10059,1055556195,TRIUMF - Shipping/Workshop,bespoke,https://cycops.triumf.ca/homepage/TRIUMFA1.jpg,,,
+VBL10060,4163714846,HR MacMillan Building,protected,https://lfsus.landfood.ubc.ca/the-macmill,,,
+VBL10061,2734468658,TRIUMF - Machine Shop Materials,observed,https://triumf.ca/wp-content/uploads/2025/01/TRIUMF-aerial_1.jpg,,,
+VBL10062,1054240968,Chemical and Biological Engineering Building,group,https://ubcproperties.com/project/chemical-biological-engineering-building-clean-energy-research-centre/,,,
+VBL10062,3482865197,Chemical and Biological Engineering Building,group,https://ubcproperties.com/project/chemical-biological-engineering-building-clean-energy-research-centre/,,,
+VBL10063,1542405961,TRIUMF - Trailer GG,group,https://cycops.triumf.ca/homepage/TRIUMFA1.jpg,,,
+VBL10064,4130699688,Wayne and William White Engineering Design Centre,observed,https://ubcproperties.com/project/wayne-william-white-engineering-design-centre/,,,
+VBL10066,1545447579,The Brimacombe Building,observed,https://commons.wikimedia.org/wiki/File:The_Brimacombe_Building_(UBC)_(8390817354).jpg,,,
+VBL10068,1590842634,Coal and Mineral Processing Laboratory,observed,https://ubcproperties.com/project/norman-b-keevil-institute-of-mining-engineering/,,,
+VBL10069,868479962,Bioenergy Research and Demonstration Facility,group,https://commons.wikimedia.org/wiki/File:UBC_Biomass_Research_and_Demonstration_Facility.JPG,,,
+VBL10069,3411381508,Bioenergy Research and Demonstration Facility,group,https://commons.wikimedia.org/wiki/File:UBC_Biomass_Research_and_Demonstration_Facility.JPG,,,
+VBL10072,1398873182,Earth Sciences Building,protected,https://ubcproperties.com/project/earth-science-building/,,,
+VBL10074,3773346412,Spirit Park Apartments,group,https://kartaview.org/details/1254293/1435/track-info,eeko1,2018-06-22,CC BY-SA 4.0
+VBL10075,3271025077,Sopron House,observed,https://thecampusresident.ca/elevators-getting-overhaul-after-years-of-complaints/,,,
+VBL10076,1627993117,The Wesbrook - Townhouses,group,https://condos.ca/vancouver/the-wesbrook-5838-berton-ave/unit-103-R2644710,,,
+VBL10077,3452310938,South Campus Warehouse,historical,https://kartaview.org/details/998557/3492/track-info,eeko1,2018-01-10,CC BY-SA 4.0
+VBL10078,3577662500,Institute for Computing Information and Cognitive Systems / Computer Science Building,protected,https://ubcproperties.com/project/institute-for-computing-information-and-cognitive-systems/,,,
+VBL10079,1853879372,Thunderbird Residence - Cassiar,group,https://kartaview.org/details/1326221/327/track-info,ian-palmer,2019-01-16,CC BY-SA 4.0
+VBL10079,3982555367,Thunderbird Residence - Cassiar,group,https://kartaview.org/details/1326221/327/track-info,ian-palmer,2019-01-16,CC BY-SA 4.0
+VBL10082,2235399406,"Food, Nutrition and Health Building",bespoke,"https://commons.wikimedia.org/wiki/File:Food,_Nutrition_and_Health_Building,_UBC_-_concrete_facade_on_East_Mall.jpg",Hellotravisss,2026-11-01,CC BY-SA 4.0
+VBL10082,2235399406,"Food, Nutrition and Health Building",supplement,"https://commons.wikimedia.org/wiki/File:Food,_Nutrition_and_Health_Building,_UBC_-_East_Mall_entrance.jpg",Hellotravisss,2026-11-01,CC BY-SA 4.0
+VBL10082,2235399406,"Food, Nutrition and Health Building",supplement,"https://commons.wikimedia.org/wiki/File:Food,_Nutrition_and_Health_Building,_UBC_-_courtyard_entrance_in_autumn.jpg",Hellotravisss,2026-11-01,CC BY-SA 4.0
+VBL10082,2235399406,"Food, Nutrition and Health Building",supplement,"https://commons.wikimedia.org/wiki/File:Food,_Nutrition_and_Health_Building,_UBC_-_courtyard_facade_with_Japanese_maples.jpg",Hellotravisss,2026-11-01,CC BY-SA 4.0
+VBL10082,2235399406,"Food, Nutrition and Health Building",supplement,"https://commons.wikimedia.org/wiki/File:Food,_Nutrition_and_Health_Building,_UBC_-_facade_with_building_sign.jpg",Hellotravisss,2026-11-01,CC BY-SA 4.0
+VBL10082,2235399406,"Food, Nutrition and Health Building",supplement,"https://commons.wikimedia.org/wiki/File:Food,_Nutrition_and_Health_Building,_UBC_-_glazed_connector_and_courtyard_entrance.jpg",Hellotravisss,2026-11-01,CC BY-SA 4.0
+VBL10082,2235399406,"Food, Nutrition and Health Building",supplement,"https://commons.wikimedia.org/wiki/File:Food,_Nutrition_and_Health_Building,_UBC_-_main_entrance_with_maples.jpg",Hellotravisss,2026-11-01,CC BY-SA 4.0
+VBL10082,2235399406,"Food, Nutrition and Health Building",supplement,"https://commons.wikimedia.org/wiki/File:Food,_Nutrition_and_Health_Building,_UBC_-_ribbon_windows_above_autumn_maples.jpg",Hellotravisss,2026-11-01,CC BY-SA 4.0
+VBL10082,2235399406,"Food, Nutrition and Health Building",supplement,"https://commons.wikimedia.org/wiki/File:Food,_Nutrition_and_Health_Building,_UBC_-_street_elevation_in_autumn.jpg",Hellotravisss,2026-11-01,CC BY-SA 4.0
+VBL10084,4289599977,Biomedical Research Centre,observed,https://brc.ubc.ca/about-3/,,,
+VBL10090,594579713,UBC Tennis Centre,group,https://sportfacilities.ubc.ca/tennis-centre/,,,
+VBL10090,3336545242,UBC Tennis Centre,group,https://sportfacilities.ubc.ca/tennis-centre/,,,
+VBL10091,4186086213,National Soccer Development Centre,observed,https://ubcproperties.com/project/national-soccer-development-centre/,,,
+VBL10094,2742915279,Medical Sciences Block C,bespoke,https://kartaview.org/details/50574/5768/track-info,eeko1,2017-03-02,CC BY-SA 4.0
+VBL10094,2742915279,Medical Sciences Block C,supplement,https://kartaview.org/details/50574/5712/track-info,eeko1,2017-03-02,CC BY-SA 4.0
+VBL10096,3994979477,Dahlia House,observed,https://ubcproperties.com/project/dahlia-house/,,,
+VBL10097,698167601,Lower Mall Header House,group,https://kartaview.org/details/472099/3144/track-info,eeko1,2017-06-21,CC BY-SA 4.0
+VBL10097,1102063965,Lower Mall Header House,group,https://kartaview.org/details/472099/3144/track-info,eeko1,2017-06-21,CC BY-SA 4.0
+VBL10097,3509289704,Lower Mall Header House,group,https://kartaview.org/details/472099/3144/track-info,eeko1,2017-06-21,CC BY-SA 4.0
+VBL10098,1064733652,Thunderbird Residence - Monashee,group,https://kartaview.org/details/1326221/332/track-info,ian-palmer,2019-01-16,CC BY-SA 4.0
+VBL10098,3246793740,Thunderbird Residence - Monashee,group,https://kartaview.org/details/1326221/332/track-info,ian-palmer,2019-01-16,CC BY-SA 4.0
+VBL10100,2133970139,Lower Mall Research Station,bespoke,https://sustain.ubc.ca/sites/sustain.ubc.ca/files/images/BRDF-AeriealView.jpg,,,
+VBL10102,3235018449,P. A. Woodward Instructional Resources Centre,historical,https://kartaview.org/details/998557/3224/track-info,eeko1,2018-01-10,CC BY-SA 4.0
+VBL10103,472012388,Djavad Mowafaghian Centre for Brain Health,observed,https://ubcproperties.com/project/djavad-mowafaghian-centre-for-brain-health/,,,
+VBL10105,3030978430,Totem Park Residence - c̓əsnaʔəm leləm̓,observed,https://ubcproperties.com/project/totem-in-fill-student-housing-commons-renovations/,,,
+VBL10106,175641856,Sandringham,group,https://theuniversityhomes.ca/sandringham.html,,,
+VBL10106,313633457,Sandringham,group,https://theuniversityhomes.ca/sandringham.html,,,
+VBL10106,870044429,Sandringham,group,https://theuniversityhomes.ca/sandringham.html,,,
+VBL10106,1277834865,Sandringham,group,https://theuniversityhomes.ca/sandringham.html,,,
+VBL10106,1773569797,Sandringham,group,https://theuniversityhomes.ca/sandringham.html,,,
+VBL10106,1830053458,Sandringham,group,https://theuniversityhomes.ca/sandringham.html,,,
+VBL10106,1921778111,Sandringham,group,https://theuniversityhomes.ca/sandringham.html,,,
+VBL10106,2235238228,Sandringham,group,https://theuniversityhomes.ca/sandringham.html,,,
+VBL10106,2786124784,Sandringham,group,https://theuniversityhomes.ca/sandringham.html,,,
+VBL10106,2940662694,Sandringham,group,https://theuniversityhomes.ca/sandringham.html,,,
+VBL10106,2966410076,Sandringham,group,https://theuniversityhomes.ca/sandringham.html,,,
+VBL10106,3090629281,Sandringham,group,https://theuniversityhomes.ca/sandringham.html,,,
+VBL10106,3242386981,Sandringham,group,https://theuniversityhomes.ca/sandringham.html,,,
+VBL10107,2131445275,School of Population & Public Health,observed,https://ubcproperties.com/project/school-of-population-and-public-health/,,,
+VBL10108,4270892635,Place Vanier Residence - Commonsblock,bespoke,https://www.flickr.com/photos/ubcpublicaffairs/9602683962,,,
+VBL10110,448087651,Pharmaceutical Sciences Building,bespoke,https://ubcproperties.com/project/pharmaceutical-sciences-centre-for-drug-research-and-development/,,,
+VBL10110,448087651,Pharmaceutical Sciences Building,supplement,https://planning.ubc.ca/pharmaceutical-sciences-building-centre-drug-research-and,,,
+VBL10111,1584059242,Life Sciences Centre,observed,https://ubcproperties.com/project/life-sciences-centre/,,,
+VBL10112,2580986975,Sitka,observed,https://theuniversityhomes.ca/sitka.html,,,
+VBL10114,2132056558,St. Andrew's Hall,observed,https://standrews.edu/housing/,,,
+VBL10115,1142110900,St. James House,observed,https://theuniversityhomes.ca/st-james-house.html,,,
+VBL10118,2401771925,St. Mark's College,group,https://stmarkscollege.ca/,,,
+VBL10118,3326624835,St. Mark's College,group,https://stmarkscollege.ca/,,,
+VBL10120,3835197360,Friedman Building,observed,https://languageanddevelopment.ca/directions-to-the-language-and-development-lab/,,,
+VBL10121,1873067187,Thunderbird Residence - Coast,group,https://kartaview.org/details/1518838/18/track-info,ian-palmer,2019-06-11,CC BY-SA 4.0
+VBL10121,3981842199,Thunderbird Residence - Coast,group,https://kartaview.org/details/1518838/18/track-info,ian-palmer,2019-06-11,CC BY-SA 4.0
+VBL10122,1353929284,Thunderbird Residence - Hazelton,group,https://kartaview.org/details/164269/2200/track-info,phantomc2,2017-04-25,CC BY-SA 4.0
+VBL10122,1354846648,Thunderbird Residence - Hazelton,group,https://kartaview.org/details/164269/2200/track-info,phantomc2,2017-04-25,CC BY-SA 4.0
+VBL10123,9369596,Staging Environmental Research Centre,aerial,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10123,9369596,Staging Environmental Research Centre,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10124,4025678039,Stores Road Annex,observed,https://commons.wikimedia.org/wiki/File:StoresAnnexUBC.JPG,,,
+VBL10125,218526174,Student Recreation Centre,observed,https://sportfacilities.ubc.ca/src/,,,
+VBL10126,2509195727,Totem Park Residence - Dene/Nootka House,group,https://planning.ubc.ca/sites/default/files/2019-12/DP15032%20Existing%20Photos.pdf,,,
+VBL10127,1056613956,Totem Park Residence - Kwakiutl/Shuswap House,group,https://planning.ubc.ca/sites/default/files/2019-12/DP15032%20Existing%20Photos.pdf,,,
+VBL10128,1479573414,Totem Park Residence - həm̓ləsəm̓ House,observed,https://planning.ubc.ca/sites/default/files/2019-12/DP15032%20Existing%20Photos.pdf,,,
+VBL10129,1595577090,Donald Rix Building,historical,https://kartaview.org/details/998557/3346/track-info,eeko1,2018-01-10,CC BY-SA 4.0
+VBL10132,2822275403,"TRIUMF - Offices, Laboratory & Workshops",historical,https://kartaview.org/details/1226899/298/track-info,rob-leslie,2018-06-06,CC BY-SA 4.0
+VBL10133,3512459224,Azalea House,observed,https://ubcproperties.com/project/azalea-house/,,,
+VBL10135,181097369,Eton - Highrise,group,https://theuniversityhomes.ca/eton.html,,,
+VBL10136,434554505,Eton - Apartment,observed,https://theuniversityhomes.ca/eton.html,,,
+VBL10137,3480679574,Tapestry at Wesbrook Village - Building 1,group,https://dysarchitecture.com/projects/tapestry-at-wesbrook-village/,,,
+VBL10138,2257991113,Old Administration Building,protected,https://commons.wikimedia.org/wiki/File:Old_Administration_Building_-_University_of_British_Columbia_Vancouver_-_DSC09299.jpg,,,
+VBL10140,2445324486,Child Care Services - Sitka/Discovery,historical,https://kartaview.org/details/889147/2197/track-info,eeko1,2017-09-21,CC BY-SA 4.0
+VBL10141,813940666,Child Care Services - Summer of 73/Lilliput,historical,https://kartaview.org/details/1254293/1416/track-info,eeko1,2018-06-22,CC BY-SA 4.0
+VBL10142,2320693415,Child Care Services - Tillicum/Canada Goose,observed,https://childcare.ubc.ca/settings/tillicum/,,,
+VBL10143,3325484713,Clement's Green,observed,https://theuniversityhomes.ca/clements-green.html,,,
+VBL10144,2822351340,Hawthorn Green,observed,https://theuniversityhomes.ca/hawthorn-green.html,,,
+VBL10145,2729813506,Point Grey Apartments,bespoke,https://kartaview.org/details/889147/2071/track-info,eeko1,2017-09-21,CC BY-SA 4.0
+VBL10147,16245125,Somerset,group,https://theuniversityhomes.ca/sommerset.html,,,
+VBL10147,126185809,Somerset,group,https://theuniversityhomes.ca/sommerset.html,,,
+VBL10147,422185066,Somerset,group,https://theuniversityhomes.ca/sommerset.html,,,
+VBL10147,470174898,Somerset,group,https://theuniversityhomes.ca/sommerset.html,,,
+VBL10147,526420399,Somerset,group,https://theuniversityhomes.ca/sommerset.html,,,
+VBL10147,679497426,Somerset,group,https://theuniversityhomes.ca/sommerset.html,,,
+VBL10147,3433544493,Somerset,group,https://theuniversityhomes.ca/sommerset.html,,,
+VBL10147,3478856209,Somerset,group,https://theuniversityhomes.ca/sommerset.html,,,
+VBL10147,3564866906,Somerset,group,https://theuniversityhomes.ca/sommerset.html,,,
+VBL10148,2066098496,Reflections,observed,https://theuniversityhomes.ca/reflections.html,,,
+VBL10149,1837578056,Promontory,observed,https://theuniversityhomes.ca/promontory.html,,,
+VBL10150,1030163140,University Services Building,historical,https://kartaview.org/details/1174533/450/track-info,eeko1,2018-05-01,CC BY-SA 4.0
+VBL10155,2581919981,Berwick Child Development Centre,historical,https://kartaview.org/details/1351209/409/track-info,ian-palmer,2019-03-12,CC BY-SA 4.0
+VBL10156,2732485611,St. John Hospice,observed,https://www.med.ubc.ca/news/new-hospice-opening-at-ubc-vancouver/,,,
+VBL10157,1066822189,Old Barn Community Centre,observed,https://ubcproperties.com/project/old-barn-community-centre/,,,
+VBL10158,1254738605,Nine on the Park,observed,https://theuniversityhomes.ca/nine-on-the-park.html,,,
+VBL10159,1903896979,Tamarack House,observed,https://ubcproperties.com/project/tamarak-house/,,,
+VBL10160,2262094375,Legacy,observed,https://theuniversityhomes.ca/legacy.html,,,
+VBL10162,3888447670,CIRS (Centre for Interactive Research on Sustainability),bespoke,https://ubcproperties.com/project/centre-for-interactive-research-in-sustainability-cirs/,,,
+VBL10164,2952804104,Granite Terrace,observed,https://ubcproperties.com/project/granite-terrace-1/,,,
+VBL10165,2522896784,The Mews,observed,https://ubcproperties.com/project/mews/,,,
+VBL10166,3562104461,Wesbrook Professional Centre,observed,https://ubcproperties.com/project/wesbrook-professional-centre/,,,
+VBL10167,4049874612,Yu,observed,https://theuniversityhomes.ca/yu.html,,,
+VBL10168,2086831553,Wesbrook Community Centre,observed,https://ubcproperties.com/project/wesbrook-community-centre/,,,
+VBL10169,302012819,Pacific,observed,https://theuniversityhomes.ca/pacific.html,,,
+VBL10170,665275014,Village Square,observed,https://ubcproperties.com/project/village-square/,,,
+VBL10171,1737483700,Webber House,observed,https://ubcproperties.com/project/webber-house/,,,
+VBL10172,3291100472,Sail - Building 1,group,https://theuniversityhomes.ca/sail.html,,,
+VBL10174,3669668728,Green College - B East,group,https://kartaview.org/details/464948/1683/track-info,S WOOLF,2017-06-07,CC BY-SA 4.0
+VBL10175,3979053731,The Balmoral,bespoke,https://theuniversityhomes.ca/the-balmoral.html,,,
+VBL10176,4102837665,Green College - D Coach House,observed,https://greencollege.ubc.ca/event-spaces-rent,,,
+VBL10179,1174050457,Telus Hub,site,https://facilities.ubc.ca/resources/telus-hub/,,,
+VBL10179,1174050457,Telus Hub,supplement,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10179,1174050457,Telus Hub,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10180,2036822232,Green College - Guest House,observed,https://greencollege.ubc.ca/guest-accommodations,,,
+VBL10181,4042233589,The Barn - Owl Child Care,protected,https://commons.wikimedia.org/wiki/File:The_Barn_UBC.jpg,,,
+VBL10182,3928071277,Tapestry at Wesbrook Village - Building 2,group,https://dysarchitecture.com/projects/tapestry-at-wesbrook-village/,,,
+VBL10183,2143179503,Academy - Highrise,observed,https://theuniversityhomes.ca/academy.html,,,
+VBL10184,2904726896,The Wesbrook - Highrise,observed,https://theuniversityhomes.ca/the-wesbrook.html,,,
+VBL10185,1763867970,Acadia Commonsblock,observed,https://vancouver.housing.ubc.ca/residences/acadia-park/,,,
+VBL10186,3291391732,Ambulance Station,aerial,https://facilities.ubc.ca/resources/ambulance-station/,,,
+VBL10186,3291391732,Ambulance Station,supplement,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10186,3291391732,Ambulance Station,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10187,402335877,Sage - Highrise,observed,https://theuniversityhomes.ca/sage.html,,,
+VBL10188,233614149,Sage - Townhouses,group,https://www.rew.ca/buildings/8700/sage-vancouver-bc,,,
+VBL10189,2803863921,Green College - D Graham House,observed,https://greencollege.ubc.ca/blog/gc-building-history-part-4-behind-graham-house,,,
+VBL10190,2317130325,Green College - Principal's Residence,group,https://kartaview.org/details/464948/1688/track-info,S WOOLF,2017-06-07,CC BY-SA 4.0
+VBL10191,2298784499,Magnolia House,observed,https://ubcproperties.com/project/magnolia-house/,,,
+VBL10192,864711043,Main Substation,aerial,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10192,864711043,Main Substation,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10193,1531491918,Fairview Crescent Residence - Building 1,group,https://uniscope.ca/university-of-british-columbia/residences/fairview-crescent,,,
+VBL10193,1768561048,Fairview Crescent Residence - Building 1,group,https://uniscope.ca/university-of-british-columbia/residences/fairview-crescent,,,
+VBL10194,1398451760,Green College - A North,observed,https://greencollege.ubc.ca/residential-grounds,,,
+VBL10195,339395565,UBC Botanical Garden Nursery - Workshop,aerial,https://plantcare.ubc.ca/our-locations,,,
+VBL10195,339395565,UBC Botanical Garden Nursery - Workshop,supplement,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10195,339395565,UBC Botanical Garden Nursery - Workshop,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10195,1195332264,UBC Botanical Garden Nursery - Workshop,aerial,https://botanicalgarden.ubc.ca/news-events/propagation-in-the-production-greenhouses/,,,
+VBL10195,1195332264,UBC Botanical Garden Nursery - Workshop,supplement,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10195,1195332264,UBC Botanical Garden Nursery - Workshop,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10195,2122260865,UBC Botanical Garden Nursery - Workshop,aerial,https://plantcare.ubc.ca/our-locations,,,
+VBL10195,2122260865,UBC Botanical Garden Nursery - Workshop,supplement,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10195,2122260865,UBC Botanical Garden Nursery - Workshop,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10196,1351364286,UBC Botanical Garden Nursery - Greenhouses,group,https://ubctoday.ubc.ca/stories/september-25-2023/planning-and-planting-ideas-more-sustainable-future,,,
+VBL10196,1788918969,UBC Botanical Garden Nursery - Greenhouses,group,https://ubctoday.ubc.ca/stories/september-25-2023/planning-and-planting-ideas-more-sustainable-future,,,
+VBL10198,1892562744,Fairview Crescent Residence - Building 2,group,https://uniscope.ca/university-of-british-columbia/residences/fairview-crescent,,,
+VBL10198,2637877036,Fairview Crescent Residence - Building 2,group,https://uniscope.ca/university-of-british-columbia/residences/fairview-crescent,,,
+VBL10198,3487046253,Fairview Crescent Residence - Building 2,group,https://uniscope.ca/university-of-british-columbia/residences/fairview-crescent,,,
+VBL10198,3558344114,Fairview Crescent Residence - Building 2,group,https://uniscope.ca/university-of-british-columbia/residences/fairview-crescent,,,
+VBL10199,241907618,Academy - Townhouses,group,https://www.pixilink.com/62903,,,
+VBL10199,2425341914,Academy - Townhouses,group,https://www.pixilink.com/62903,,,
+VBL10199,3292421682,Academy - Townhouses,group,https://www.pixilink.com/62903,,,
+VBL10200,3783911986,Green College - Admin,group,https://greencollege.ubc.ca/blog/gc-building-history-part-6-next-chapter,,,
+VBL10201,3108326772,Mary Bollert Hall,bespoke,https://kartaview.org/details/889037/2271/track-info,eeko1,2017-09-18,CC BY-SA 4.0
+VBL10201,3108326772,Mary Bollert Hall,supplement,https://kartaview.org/details/396601/4389/track-info,eeko1,2017-05-29,CC BY-SA 4.0
+VBL10201,3108326772,Mary Bollert Hall,supplement,https://kartaview.org/details/464948/1683/track-info,S WOOLF,2017-06-07,CC BY-SA 4.0
+VBL10203,1946158015,Materials Recovery Facility,aerial,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10203,1946158015,Materials Recovery Facility,supplement,https://planning.ubc.ca/sites/default/files/2025-09/Appendix%20D-%20Combined.pdf#page=1,,,
+VBL10203,1946158015,Materials Recovery Facility,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10204,4119176543,Anthropology and Sociology Building,observed,https://learningspaces.ubc.ca/buildings/anthropology-and-sociology-building-anso/?page=0,,,
+VBL10205,2139080207,The Pemberley,group,https://theuniversityhomes.ca/pemberley.html,,,
+VBL10205,3427634637,The Pemberley,group,https://theuniversityhomes.ca/pemberley.html,,,
+VBL10206,1504409030,The Stratford,observed,https://theuniversityhomes.ca/the-stratford.html,,,
+VBL10208,3899661645,Carey Hall,observed,https://planning.ubc.ca/sites/default/files/2022-09/Carey%20College%20-%20Re-Issue%20for%20DP_.pdf#page=12,,,
+VBL10210,4251382876,Binning Tower - Highrise,observed,https://theuniversityhomes.ca/binning-tower.html,,,
+VBL10212,2033656026,Brock Commons East - Tallwood House,bespoke,"https://commons.wikimedia.org/wiki/File:Brock_Commons_Tallwood_House,_UBC_-_long_elevation_with_stair_cores.jpg",Hellotravisss,2026-11-01,CC BY-SA 4.0
+VBL10212,2033656026,Brock Commons East - Tallwood House,supplement,"https://commons.wikimedia.org/wiki/File:Brock_Commons_Tallwood_House,_UBC_-_corner_against_the_sky.jpg",Hellotravisss,2026-11-01,CC BY-SA 4.0
+VBL10212,2033656026,Brock Commons East - Tallwood House,supplement,"https://commons.wikimedia.org/wiki/File:Brock_Commons_Tallwood_House,_UBC_-_corner_view_from_the_street.jpg",Hellotravisss,2026-11-01,CC BY-SA 4.0
+VBL10212,2033656026,Brock Commons East - Tallwood House,supplement,"https://commons.wikimedia.org/wiki/File:Brock_Commons_Tallwood_House,_UBC_-_end_elevation_from_the_lawn.jpg",Hellotravisss,2026-11-01,CC BY-SA 4.0
+VBL10212,2033656026,Brock Commons East - Tallwood House,supplement,"https://commons.wikimedia.org/wiki/File:Brock_Commons_Tallwood_House,_UBC_-_entrance_on_Walter_Gage_Road.jpg",Hellotravisss,2026-11-01,CC BY-SA 4.0
+VBL10212,2033656026,Brock Commons East - Tallwood House,supplement,"https://commons.wikimedia.org/wiki/File:Brock_Commons_Tallwood_House,_UBC_-_facade_above_the_parkade_ramp.jpg",Hellotravisss,2026-11-01,CC BY-SA 4.0
+VBL10212,2033656026,Brock Commons East - Tallwood House,supplement,"https://commons.wikimedia.org/wiki/File:Brock_Commons_Tallwood_House,_UBC_-_facade_panel_texture.jpg",Hellotravisss,2026-11-01,CC BY-SA 4.0
+VBL10212,2033656026,Brock Commons East - Tallwood House,supplement,"https://commons.wikimedia.org/wiki/File:Brock_Commons_Tallwood_House,_UBC_-_facade_panels_between_windows.jpg",Hellotravisss,2026-11-01,CC BY-SA 4.0
+VBL10212,2033656026,Brock Commons East - Tallwood House,supplement,"https://commons.wikimedia.org/wiki/File:Brock_Commons_Tallwood_House,_UBC_-_facade_with_tree_shadow.jpg",Hellotravisss,2026-11-01,CC BY-SA 4.0
+VBL10212,2033656026,Brock Commons East - Tallwood House,supplement,"https://commons.wikimedia.org/wiki/File:Brock_Commons_Tallwood_House,_UBC_-_framed_by_autumn_trees.jpg",Hellotravisss,2026-11-01,CC BY-SA 4.0
+VBL10212,2033656026,Brock Commons East - Tallwood House,supplement,"https://commons.wikimedia.org/wiki/File:Brock_Commons_Tallwood_House,_UBC_-_long_elevation_from_a_parkade_roof.jpg",Hellotravisss,2026-11-01,CC BY-SA 4.0
+VBL10212,2033656026,Brock Commons East - Tallwood House,supplement,"https://commons.wikimedia.org/wiki/File:Brock_Commons_Tallwood_House,_UBC_-_long_facade_looking_up.jpg",Hellotravisss,2026-11-01,CC BY-SA 4.0
+VBL10212,2033656026,Brock Commons East - Tallwood House,supplement,"https://commons.wikimedia.org/wiki/File:Brock_Commons_Tallwood_House,_UBC_-_looking_up_the_facade.jpg",Hellotravisss,2026-11-01,CC BY-SA 4.0
+VBL10212,2033656026,Brock Commons East - Tallwood House,supplement,"https://commons.wikimedia.org/wiki/File:Brock_Commons_Tallwood_House,_UBC_-_narrow_end_elevation.jpg",Hellotravisss,2026-11-01,CC BY-SA 4.0
+VBL10212,2033656026,Brock Commons East - Tallwood House,supplement,"https://commons.wikimedia.org/wiki/File:Brock_Commons_Tallwood_House,_UBC_-_upper_floors_against_blue_sky.jpg",Hellotravisss,2026-11-01,CC BY-SA 4.0
+VBL10212,2033656026,Brock Commons East - Tallwood House,supplement,"https://commons.wikimedia.org/wiki/File:Brock_Commons_Tallwood_House,_UBC_-_window_and_panel_detail.jpg",Hellotravisss,2026-11-01,CC BY-SA 4.0
+VBL10212,2033656026,Brock Commons East - Tallwood House,supplement,"https://commons.wikimedia.org/wiki/File:Brock_Commons_Tallwood_House,_UBC_-_window_detail.jpg",Hellotravisss,2026-11-01,CC BY-SA 4.0
+VBL10213,565058625,Mundell House,observed,https://ubcproperties.com/project/mundell-house/,,,
+VBL10214,189522557,Thunderbird Stadium,bespoke,https://sportfacilities.ubc.ca/thunderbird-stadium/,,,
+VBL10214,189522557,Thunderbird Stadium,supplement,https://aftn.ca/the-grounds-of-league1-bc-thunderbird-stadium-ubc-vancouver-home-of-varsity-fc/,,,
+VBL10215,1966561531,Thunderbird Residence - Selkirk,group,https://kartaview.org/details/561253/6147/track-info,eeko1,2017-09-01,CC BY-SA 4.0
+VBL10215,3920825286,Thunderbird Residence - Selkirk,protected,https://kartaview.org/details/561253/6147/track-info,eeko1,2017-09-01,CC BY-SA 4.0
+VBL10219,247372487,Crescent West,group,https://theuniversityhomes.ca/crescent-west.html,,,
+VBL10219,2797549553,Crescent West,group,https://theuniversityhomes.ca/crescent-west.html,,,
+VBL10219,2945971753,Crescent West,group,https://theuniversityhomes.ca/crescent-west.html,,,
+VBL10219,3383578099,Crescent West,group,https://theuniversityhomes.ca/crescent-west.html,,,
+VBL10219,4069212023,Crescent West,group,https://theuniversityhomes.ca/crescent-west.html,,,
+VBL10219,4217520027,Crescent West,group,https://theuniversityhomes.ca/crescent-west.html,,,
+VBL10219,4262600616,Crescent West,group,https://theuniversityhomes.ca/crescent-west.html,,,
+VBL10220,193853481,Westchester,group,https://theuniversityhomes.ca/westchester.html,,,
+VBL10220,566662751,Westchester,group,https://theuniversityhomes.ca/westchester.html,,,
+VBL10220,911809671,Westchester,group,https://theuniversityhomes.ca/westchester.html,,,
+VBL10220,2003561538,Westchester,group,https://theuniversityhomes.ca/westchester.html,,,
+VBL10220,2362908036,Westchester,group,https://theuniversityhomes.ca/westchester.html,,,
+VBL10220,2518879957,Westchester,group,https://theuniversityhomes.ca/westchester.html,,,
+VBL10220,3954079313,Westchester,group,https://theuniversityhomes.ca/westchester.html,,,
+VBL10221,3127041402,Michael Smith Laboratories,observed,https://ubcproperties.com/project/michael-smith-laboratories/,,,
+VBL10222,2092073676,UBC Research Ponds,aerial,https://facilities.ubc.ca/resources/ubc-research-ponds/,,,
+VBL10222,2092073676,UBC Research Ponds,supplement,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10222,2092073676,UBC Research Ponds,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10223,990217197,Totem Field Studios,historical,https://kartaview.org/details/49958/43/track-info,KaiRondio,2017-02-18,CC BY-SA 4.0
+VBL10224,4193742844,Gardenia House,protected,https://ubcproperties.com/project/gardenia-house/,,,
+VBL10225,2808492212,Journey,observed,https://theuniversityhomes.ca/journey.html,,,
+VBL10226,1066993117,Logan Lane,group,https://theuniversityhomes.ca/logan-lane.html,,,
+VBL10226,1167267420,Logan Lane,group,https://theuniversityhomes.ca/logan-lane.html,,,
+VBL10226,1840780781,Logan Lane,group,https://theuniversityhomes.ca/logan-lane.html,,,
+VBL10226,3059432122,Logan Lane,group,https://theuniversityhomes.ca/logan-lane.html,,,
+VBL10226,4076984887,Logan Lane,group,https://theuniversityhomes.ca/logan-lane.html,,,
+VBL10229,2803584256,Mathematics Building,bespoke,https://commons.wikimedia.org/wiki/File:Mathematics_Building_UBC.jpg,,,
+VBL10229,2803584256,Mathematics Building,supplement,https://kartaview.org/details/6137209/15/track-info,jeepjockey,2022-09-11,CC BY-SA 4.0
+VBL10229,2803584256,Mathematics Building,supplement,https://kartaview.org/details/6137209/17/track-info,jeepjockey,2022-09-11,CC BY-SA 4.0
+VBL10231,1762359534,Totem Park Residence - Commonsblock,observed,https://www.etroconstruction.com/case-studies/ubc-totem-park-commons,,,
+VBL10233,3931300641,Norman MacKenzie House,observed,https://globalnews.ca/news/2037197/ubc-president-gets-614000-in-upgrades-to-his-home/,,,
+VBL10234,3419679966,North Parkade,observed,https://thephotoshow.ca/big-yellow-taxi/,,,
+VBL10237,2314321959,UBC Baseball Rose Indoor Training Centre,observed,https://sportfacilities.ubc.ca/baseball-tc/,,,
+VBL10238,4151939503,Spirit,observed,https://theuniversityhomes.ca/spirit.html,,,
+VBL10239,2663543926,Pathways - East Building,group,https://theuniversityhomes.ca/pathways.html,,,
+VBL10240,3629147825,Pathways - West Building,group,https://theuniversityhomes.ca/pathways.html,,,
+VBL10241,660977974,The Laureates - Highrise,observed,https://theuniversityhomes.ca/the-laureates.html,,,
+VBL10242,4115839101,University Hill Secondary School,observed,https://www.thinkspace.ca/projects/university-hill-secondary-school/,,,
+VBL10243,2603732929,NRC Institute for Fuel Cell Innovation,observed,https://canada.constructconnect.com/dcn/news/projects/2008/04/fuel-cell-technologies-help-national-research-council-facility-earn-leed-gold-dcn027140w,,,
+VBL10244,991630252,Eton - Townhouses,group,https://theuniversityhomes.ca/eton.html,,,
+VBL10244,4100445277,Eton - Townhouses,group,https://theuniversityhomes.ca/eton.html,,,
+VBL10245,1673565414,UBC Farm - Harvest Hut/Market,group,https://chowcipes.wordpress.com/2022/08/20/ubc-farmers-market/,,,
+VBL10245,1841391821,UBC Farm - Harvest Hut/Market,group,https://chowcipes.wordpress.com/2022/08/20/ubc-farmers-market/,,,
+VBL10246,236825906,UBC Football Academic Centre,bespoke,https://gothunderbirds.ca/news/2024/10/22/football-ubc-unveils-coach-frank-smith-academic-centre-to-honour-coaching-legend.aspx,,,
+VBL10247,2752210223,Georgia Point,observed,https://ubcproperties.com/project/georgia-point/,,,
+VBL10249,1711816064,Thea Koerner House,observed,https://commons.wikimedia.org/wiki/File:Thea_Koerner_House_UBC.jpg,,,
+VBL10250,2329688732,Ritsumeikan-UBC House,observed,https://www.flickr.com/photos/ubcpublicaffairs/9602685398,,,
+VBL10251,1092695604,Robert F. Osborne Centre - Unit 1,observed,https://facilities.ubc.ca/robert-osborne-centre-unit-1-elevator-installation/,,,
+VBL10253,273244986,Thames Court - Townhouses,group,https://theuniversityhomes.ca/thames-court.html,,,
+VBL10253,1205387672,Thames Court - Townhouses,group,https://theuniversityhomes.ca/thames-court.html,,,
+VBL10253,1514892799,Thames Court - Townhouses,group,https://theuniversityhomes.ca/thames-court.html,,,
+VBL10253,2354441832,Thames Court - Townhouses,group,https://theuniversityhomes.ca/thames-court.html,,,
+VBL10253,2894002781,Thames Court - Townhouses,group,https://theuniversityhomes.ca/thames-court.html,,,
+VBL10253,3028757273,Thames Court - Townhouses,group,https://theuniversityhomes.ca/thames-court.html,,,
+VBL10253,3072557363,Thames Court - Townhouses,group,https://theuniversityhomes.ca/thames-court.html,,,
+VBL10253,3400558610,Thames Court - Townhouses,group,https://theuniversityhomes.ca/thames-court.html,,,
+VBL10253,3551505803,Thames Court - Townhouses,group,https://theuniversityhomes.ca/thames-court.html,,,
+VBL10253,3672297853,Thames Court - Townhouses,group,https://theuniversityhomes.ca/thames-court.html,,,
+VBL10253,3700922135,Thames Court - Townhouses,group,https://theuniversityhomes.ca/thames-court.html,,,
+VBL10253,3793532374,Thames Court - Townhouses,group,https://theuniversityhomes.ca/thames-court.html,,,
+VBL10253,3957088301,Thames Court - Townhouses,group,https://theuniversityhomes.ca/thames-court.html,,,
+VBL10253,4154921756,Thames Court - Townhouses,group,https://theuniversityhomes.ca/thames-court.html,,,
+VBL10254,1236360107,The Chatham,observed,https://theuniversityhomes.ca/the-chatham.html,,,
+VBL10255,161042272,Oakwood Residences,group,https://ubcproperties.com/project/oakwood/,,,
+VBL10255,2227667048,Oakwood Residences,group,https://ubcproperties.com/project/oakwood/,,,
+VBL10257,3444128473,Carey Centre,observed,https://thecareygroup.org/,,,
+VBL10258,61131015,Acadia Park Residence - Melfa Lane,group,https://kartaview.org/details/889147/2154/track-info,eeko1,2017-09-21,CC BY-SA 4.0
+VBL10258,96849546,Acadia Park Residence - Melfa Lane,group,https://kartaview.org/details/889147/2154/track-info,eeko1,2017-09-21,CC BY-SA 4.0
+VBL10258,1318833295,Acadia Park Residence - Melfa Lane,group,https://kartaview.org/details/889147/2154/track-info,eeko1,2017-09-21,CC BY-SA 4.0
+VBL10258,1319055968,Acadia Park Residence - Melfa Lane,group,https://kartaview.org/details/889147/2154/track-info,eeko1,2017-09-21,CC BY-SA 4.0
+VBL10258,1322032210,Acadia Park Residence - Melfa Lane,group,https://kartaview.org/details/889147/2154/track-info,eeko1,2017-09-21,CC BY-SA 4.0
+VBL10258,1464852323,Acadia Park Residence - Melfa Lane,group,https://kartaview.org/details/889147/2154/track-info,eeko1,2017-09-21,CC BY-SA 4.0
+VBL10258,1598199923,Acadia Park Residence - Melfa Lane,group,https://kartaview.org/details/889147/2154/track-info,eeko1,2017-09-21,CC BY-SA 4.0
+VBL10258,2141567490,Acadia Park Residence - Melfa Lane,group,https://kartaview.org/details/889147/2154/track-info,eeko1,2017-09-21,CC BY-SA 4.0
+VBL10258,2535204292,Acadia Park Residence - Melfa Lane,group,https://kartaview.org/details/889147/2154/track-info,eeko1,2017-09-21,CC BY-SA 4.0
+VBL10258,2965284972,Acadia Park Residence - Melfa Lane,group,https://kartaview.org/details/889147/2154/track-info,eeko1,2017-09-21,CC BY-SA 4.0
+VBL10258,3328780825,Acadia Park Residence - Melfa Lane,group,https://kartaview.org/details/889147/2154/track-info,eeko1,2017-09-21,CC BY-SA 4.0
+VBL10258,4291965336,Acadia Park Residence - Melfa Lane,group,https://kartaview.org/details/889147/2154/track-info,eeko1,2017-09-21,CC BY-SA 4.0
+VBL10260,3425760762,Acadia Park Residence - Highrise,group,https://kartaview.org/details/478739/507/track-info,phantomc2,2017-05-25,CC BY-SA 4.0
+VBL10261,1283130676,The Laureates - Apartment,observed,https://theuniversityhomes.ca/the-laureates.html,,,
+VBL10262,1291674666,Woodward Library,observed,https://about.library.ubc.ca/2019/02/11/woodward-library-to-start-space-improvements-on-february-19/,,,
+VBL10263,1082238087,Walter H. Gage Residence - Commonsblock,group,https://gage-apartments-at-ubc.vancouver-hotels-bc.com/es/,,,
+VBL10264,1007462601,Ivy on the Park - Townhouses,group,https://theuniversityhomes.ca/ivy-on-the-park.html,,,
+VBL10264,3269709410,Ivy on the Park - Townhouses,group,https://theuniversityhomes.ca/ivy-on-the-park.html,,,
+VBL10265,1847812592,Ivy on the Park - Highrise,observed,https://theuniversityhomes.ca/ivy-on-the-park.html,,,
+VBL10267,491991636,Place Vanier Residence - Dorothy Mawdsley House,observed,https://commons.wikimedia.org/wiki/File:Dorothy_Mawdsley_House_UBC_2026.jpg,,,
+VBL10268,3006806669,Place Vanier Residence - Kootenay House,group,https://vancouver.housing.ubc.ca/residences/place-vanier/,,,
+VBL10269,2424211108,Place Vanier Residence - Korea House,group,https://ubcproperties.com/project/place-vanier/,,,
+VBL10270,4039288818,Place Vanier Residence - Okanagan House,group,https://vancouver.housing.ubc.ca/residences/place-vanier/,,,
+VBL10271,2382856593,Chancellor Hall - Townhouses,group,https://theuniversityhomes.ca/chancellor-hall.html,,,
+VBL10272,2845325844,Child Care Services - Acadia,observed,https://childcare.ubc.ca/settings/acadia/,,,
+VBL10273,568347638,Child Care Services - Kittiwake/Salal,historical,https://kartaview.org/details/1351209/261/track-info,ian-palmer,2019-03-12,CC BY-SA 4.0
+VBL10274,1022321402,Child Care Services - Little Goslings/Coho,aerial,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10274,1022321402,Child Care Services - Little Goslings/Coho,supplement,https://facilities.ubc.ca/resources/child-care-services-little-goslings-coho/,,,
+VBL10274,1022321402,Child Care Services - Little Goslings/Coho,supplement,https://kartaview.org/details/1351209/266/track-info,ian-palmer,2019-03-12,CC BY-SA 4.0
+VBL10274,1022321402,Child Care Services - Little Goslings/Coho,supplement,https://kartaview.org/details/889147/2197/track-info,eeko1,2017-09-21,CC BY-SA 4.0
+VBL10275,1660164170,Child Care Services - Little Raven/Pacific Spirit,observed,https://childcare.ubc.ca/settings/raven/,,,
+VBL10276,1617724792,Child Care Services - Sandpiper/Auklet,historical,https://kartaview.org/details/1254293/1409/track-info,eeko1,2018-06-22,CC BY-SA 4.0
+VBL10277,3357750435,Coast - Townhouses,observed,https://devonsamson.com/listings/6090-chancellor-mews/,,,
+VBL10279,561859932,St. Mark's Duplexes,group,https://royalpacific.com/officelistings.html/listing.r2234831-5902-chancellor-boulevard-vancouver-v6t-0a1.105097942,,,
+VBL10279,1301955049,St. Mark's Duplexes,group,https://royalpacific.com/officelistings.html/listing.r2234831-5902-chancellor-boulevard-vancouver-v6t-0a1.105097942,,,
+VBL10279,2028672610,St. Mark's Duplexes,group,https://royalpacific.com/officelistings.html/listing.r2234831-5902-chancellor-boulevard-vancouver-v6t-0a1.105097942,,,
+VBL10279,2180571105,St. Mark's Duplexes,group,https://royalpacific.com/officelistings.html/listing.r2234831-5902-chancellor-boulevard-vancouver-v6t-0a1.105097942,,,
+VBL10280,2743844991,Esse,observed,https://theuniversityhomes.ca/esse.html,,,
+VBL10281,3721431360,West Hampstead - Building 1,group,https://theuniversityhomes.ca/west-hampstead.html,,,
+VBL10285,2937243473,Wood Fluid and Thermal Treatments Laboratory,aerial,https://facilities.ubc.ca/resources/wood-products-laboratory/,,,
+VBL10285,2937243473,Wood Fluid and Thermal Treatments Laboratory,supplement,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10285,2937243473,Wood Fluid and Thermal Treatments Laboratory,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10286,2248647579,The Bristol,observed,https://theuniversityhomes.ca/the-bristol.html,,,
+VBL10287,141613213,The Regency,observed,https://theuniversityhomes.ca/the-regency.html,,,
+VBL10288,686078380,Argyll House East,observed,https://theuniversityhomes.ca/argyll-house-east.html,,,
+VBL10289,2871931668,Stirling House,observed,https://theuniversityhomes.ca/stirling-house.html,,,
+VBL10290,2702760613,Chancellor Hall - Apartment,observed,https://theuniversityhomes.ca/chancellor-hall.html,,,
+VBL10291,568576313,Folio - Duplexes,group,https://kartaview.org/details/367398/1648/track-info,phantomc2,2017-05-18,CC BY-SA 4.0
+VBL10291,842289610,Folio - Duplexes,group,https://kartaview.org/details/367398/1648/track-info,phantomc2,2017-05-18,CC BY-SA 4.0
+VBL10291,1510655581,Folio - Duplexes,group,https://kartaview.org/details/367398/1648/track-info,phantomc2,2017-05-18,CC BY-SA 4.0
+VBL10291,2236352193,Folio - Duplexes,group,https://kartaview.org/details/367398/1648/track-info,phantomc2,2017-05-18,CC BY-SA 4.0
+VBL10292,2578355075,Iona Building,observed,"https://commons.wikimedia.org/wiki/File:Iona_Building,_University_of_British_Columbia.jpg",,,
+VBL10293,3792828571,Wyndham Hall,observed,https://theuniversityhomes.ca/wyndham-hall.html,,,
+VBL10294,1814325534,AYO Smart Home,observed,https://gabreport.com/partner-in-reconciliation-building-for-the-indigenous-people-of-canada/,,,
+VBL10295,1553067283,Acadia Park Residence - President's Row,group,https://kartaview.org/details/1351209/317/track-info,ian-palmer,2019-03-12,CC BY-SA 4.0
+VBL10295,2174932032,Acadia Park Residence - President's Row,group,https://kartaview.org/details/1351209/317/track-info,ian-palmer,2019-03-12,CC BY-SA 4.0
+VBL10295,3000910829,Acadia Park Residence - President's Row,group,https://kartaview.org/details/1351209/317/track-info,ian-palmer,2019-03-12,CC BY-SA 4.0
+VBL10296,1480637904,Robert F. Osborne Centre - Unit 2,group,https://charlesmenzies.substack.com/p/robert-f-osborne-centre,,,
+VBL10297,987396008,Coast - Apartment West,group,https://theuniversityhomes.ca/coast.html,,,
+VBL10298,3711790123,Argyll House West,observed,https://theuniversityhomes.ca/argyll-house-west.html,,,
+VBL10299,1767109093,Binning Tower - Townhouses,group,https://theuniversityhomes.ca/binning-tower.html,,,
+VBL10299,2459463000,Binning Tower - Townhouses,group,https://theuniversityhomes.ca/binning-tower.html,,,
+VBL10300,3634293181,Coast - Apartment East,group,https://theuniversityhomes.ca/coast.html,,,
+VBL10301,3563717497,Walter H. Gage Residence - Gage Apartments,group,https://kartaview.org/details/1264893/3626/track-info,eeko1,2018-07-12,CC BY-SA 4.0
+VBL10302,773589016,Vancouver School of Theology,observed,https://vst.edu/contact/,,,
+VBL10303,1519082264,Corus,observed,https://theuniversityhomes.ca/corus.html,,,
+VBL10305,1206551064,Westpoint,observed,https://bastion.ca/residential-leasing/westpoint/,,,
+VBL10306,1078096933,Child Care Services Administration Building,aerial,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10306,1078096933,Child Care Services Administration Building,supplement,https://facilities.ubc.ca/resources/child-care-services-administration-building/,,,
+VBL10308,1974364798,Acadia House,group,https://kartaview.org/details/478739/516/track-info,phantomc2,2017-05-25,CC BY-SA 4.0
+VBL10308,2441202279,Acadia House,historical,https://kartaview.org/details/478739/516/track-info,phantomc2,2017-05-25,CC BY-SA 4.0
+VBL10309,726488963,Folio - Apartment,observed,https://theuniversityhomes.ca/folio.html,,,
+VBL10313,184914635,Panhellenic House,observed,https://bc.vanmarconstructors.com/projects/panhellenic-sorority-house/,,,
+VBL10314,82037393,Axis,observed,https://rent.concertproperties.com/vancouver/axis-ubc/,,,
+VBL10315,561066934,Morris and Helen Belkin Art Gallery,protected,https://commons.wikimedia.org/wiki/File:Morris_and_Helen_Belkin_Art_Gallery.jpg,,,
+VBL10316,907078918,Folio - Townhouses,group,https://marcemiller.com/mylistings.html/listing.r3074507-5952-chancellor-mews-vancouver-bc-v6t-2l5-vancouver-v6t-2l5.107638752,,,
+VBL10318,32849819,UBC Hospital - Koerner Pavilion,observed,https://www.crossroadsobgyn.ca/ubch,,,
+VBL10321,4003518412,Pine House,observed,https://ubcproperties.com/project/pine-house/,,,
+VBL10322,170322573,Cypress House,observed,https://ubcproperties.com/project/cypress-house/,,,
+VBL10325,2634495458,Place Vanier Residence - Aldyen Hamber House,group,https://vancouver.housing.ubc.ca/residences/place-vanier/,,,
+VBL10326,193106320,Place Vanier Residence - Margaret Mackenzie House,group,https://vancouver.housing.ubc.ca/residences/place-vanier/,,,
+VBL10329,47404240,Civil and Mechanical Engineering Building,observed,https://learningspaces.ubc.ca/buildings/civil-and-mechanical-engineering-building-ceme/,,,
+VBL10330,1429331542,Civil and Mechanical Engineering Laboratories,historical,https://kartaview.org/details/50574/5693/track-info,eeko1,2017-03-02,CC BY-SA 4.0
+VBL10332,1590829546,Campus & Community Planning,group,https://commons.wikimedia.org/wiki/File:CampusCommunityPlanningRear.JPG,,,
+VBL10332,1677685230,Campus & Community Planning,group,https://commons.wikimedia.org/wiki/File:CampusCommunityPlanningRear.JPG,,,
+VBL10334,3783931332,UBC Hospital - Detwiller Pavilion,observed,https://devcogneuro.com/contact.html,,,
+VBL10335,3584366514,Old Auditorium,observed,https://facilities.ubc.ca/old-auditorium-ubc-renew/,,,
+VBL10336,2203479645,Prodigy - Building 2,group,https://theuniversityhomes.ca/prodigy.html,,,
+VBL10337,376301988,Building Operations Nursery,aerial,https://facilities.ubc.ca/resources/building-operations-nursery/,,,
+VBL10337,376301988,Building Operations Nursery,supplement,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10337,376301988,Building Operations Nursery,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10337,2217510391,Building Operations Nursery,aerial,https://facilities.ubc.ca/resources/building-operations-nursery/,,,
+VBL10337,2217510391,Building Operations Nursery,supplement,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10337,2217510391,Building Operations Nursery,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10337,3061358548,Building Operations Nursery,aerial,https://facilities.ubc.ca/resources/building-operations-nursery/,,,
+VBL10337,3061358548,Building Operations Nursery,supplement,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10337,3061358548,Building Operations Nursery,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10339,339689689,Campus Energy Centre,bespoke,https://dailyhive.com/vancouver/ubc-campus-energy-centre-green-building,,,
+VBL10340,657262520,Ultima,observed,https://theuniversityhomes.ca/ultima.html,,,
+VBL10341,936883132,Cecil Green Park Coach House,historical,https://kartaview.org/details/464948/1694/track-info,S WOOLF,2017-06-07,CC BY-SA 4.0
+VBL10342,369889622,Cecil Green Park House,observed,https://commons.wikimedia.org/wiki/File:CGPH_Exterior.JPG,,,
+VBL10345,2027854445,Virtuoso,observed,https://theuniversityhomes.ca/virtuoso.html,,,
+VBL10346,311590392,TEF (Technology Enterprise Facility) 3,observed,https://www.rjc.ca/project-details/university-of-british-columbia-technology-enterprise-facility-iii.html,,,
+VBL10347,2758777181,Cascara House,protected,https://ubcproperties.com/project/cascara-house/,,,
+VBL10348,2358173299,Sing Tao Building,observed,https://commons.wikimedia.org/wiki/File:SingTaoBuilding.JPG,,,
+VBL10349,1550014703,Prodigy - Building 1,group,https://theuniversityhomes.ca/prodigy.html,,,
+VBL10351,738998063,Library PARC@UBC,observed,https://ubcproperties.com/project/library-parc-preservation-archives/,,,
+VBL10352,187717304,The Residences at Nobel Park - Townhouses,group,https://theuniversityhomes.ca/nobel-park.html,,,
+VBL10352,1055827462,The Residences at Nobel Park - Townhouses,group,https://theuniversityhomes.ca/nobel-park.html,,,
+VBL10352,1066866324,The Residences at Nobel Park - Townhouses,group,https://theuniversityhomes.ca/nobel-park.html,,,
+VBL10352,1103961713,The Residences at Nobel Park - Townhouses,group,https://theuniversityhomes.ca/nobel-park.html,,,
+VBL10352,3105274382,The Residences at Nobel Park - Townhouses,group,https://theuniversityhomes.ca/nobel-park.html,,,
+VBL10352,3526004535,The Residences at Nobel Park - Townhouses,group,https://theuniversityhomes.ca/nobel-park.html,,,
+VBL10353,1998330124,The Residences at Nobel Park - Apartment,observed,https://theuniversityhomes.ca/nobel-park.html,,,
+VBL10357,2138710717,Health Sciences Parkade,historical,https://kartaview.org/details/1138737/376/track-info,eeko1,2018-03-20,CC BY-SA 4.0
+VBL10358,1496270360,Place Vanier Residence - Robson House,group,https://vancouver.housing.ubc.ca/residences/place-vanier/,,,
+VBL10360,511965517,Place Vanier Residence - Cariboo House,group,https://vancouver.housing.ubc.ca/residences/place-vanier/,,,
+VBL10361,2770741942,Hillel House - Diamond Foundation Centre for Jewish Campus Life,observed,https://commons.wikimedia.org/wiki/File:Hillel_house.jpg,,,
+VBL10362,3423110530,Horticulture Building,observed,https://commons.wikimedia.org/wiki/File:Horticulture_Building_-_University_of_British_Columbia_Vancouver_-_DSC07670.jpg,,,
+VBL10363,2435192417,Hugh Dempster Pavilion,observed,https://learningspaces.ubc.ca/buildings/hugh-dempster-pavilion-dmp/,,,
+VBL10364,3498686458,In-Vessel Composting Facility,aerial,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10364,3498686458,In-Vessel Composting Facility,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10365,1283392829,Place Vanier Residence - Sherwood Lett House,group,https://vancouver.housing.ubc.ca/residences/place-vanier/,,,
+VBL10366,1115239238,JB Macdonald Building,observed,https://www.dentistry.ubc.ca/jbm-building/,,,
+VBL10367,4234231955,Place Vanier Residence - Tec De Monterrey House,group,https://ubcproperties.com/project/place-vanier/,,,
+VBL10368,1220363155,Place Vanier Residence - Phyllis Ross House,group,https://vancouver.housing.ubc.ca/residences/place-vanier/,,,
+VBL10369,2224160157,Place Vanier Residence - Tweedsmuir House,group,https://vancouver.housing.ubc.ca/residences/place-vanier/,,,
+VBL10372,433934340,Child Care Services - Saw-Whet,observed,https://childcare.ubc.ca/settings/saw-whet/,,,
+VBL10373,86223413,Child Care Services - Barish,observed,https://childcare.ubc.ca/settings/barish/,,,
+VBL10374,4101941014,Kids Club,observed,https://childcare.ubc.ca/settings/kids-club/,,,
+VBL10375,1437131096,Child Care Services - Willow,observed,https://childcare.ubc.ca/settings/willow/,,,
+VBL10378,3575360991,tə šxʷhəleləm̓s tə k̓ʷaƛ̓kʷəʔaʔɬ (Saltwater) - qʷta:yθən leləm̓ (Sturgeon),bespoke,https://www.bushbohlman.com/projects/ubc-pacific-residence/,,,
+VBL10379,1105340277,Nobel House,observed,https://ubcproperties.com/project/nobel-house/,,,
+VBL10381,1103832860,tə šxʷhəleləm̓s tə k̓ʷaƛ̓kʷəʔaʔɬ (Saltwater) - q̓əlɬaləməcən leləm̓ (Orca),group,https://www.bushbohlman.com/projects/ubc-pacific-residence/,,,
+VBL10382,676473804,tə šxʷhəleləm̓s tə k̓ʷaƛ̓kʷəʔaʔɬ (Saltwater) - sqimək̓ʷ leləm̓ (Octopus),group,https://ubcproperties.com/project/pacific-student-residence-t%C9%99-sxwh%C9%99lel%C9%99m%CC%93s-t%C9%99-k%CC%93wa%C6%9B%CC%93kw%C9%99%CA%94a%CA%94%C9%AC/,,,
+VBL10383,4021819969,tə šxʷhəleləm̓s tə k̓ʷaƛ̓kʷəʔaʔɬ (Saltwater) - sɬewət̕ leləm̓ (Herring),bespoke,https://www.bushbohlman.com/projects/ubc-pacific-residence/,,,
+VBL10384,4208056743,tə šxʷhəleləm̓s tə k̓ʷaƛ̓kʷəʔaʔɬ (Saltwater) - təməs leləm̓ (Sea Otter),group,https://ubcproperties.com/project/pacific-student-residence-t%C9%99-sxwh%C9%99lel%C9%99m%CC%93s-t%C9%99-k%CC%93wa%C6%9B%CC%93kw%C9%99%CA%94a%CA%94%C9%AC/,,,
+VBL10385,3226271994,Chancellor House - Duplexes,group,https://kartaview.org/details/993687/1063/track-info,eeko1,2018-01-02,CC BY-SA 4.0
+VBL10385,3445369907,Chancellor House - Duplexes,group,https://kartaview.org/details/993687/1063/track-info,eeko1,2018-01-02,CC BY-SA 4.0
+VBL10385,3554092474,Chancellor House - Duplexes,group,https://kartaview.org/details/993687/1063/track-info,eeko1,2018-01-02,CC BY-SA 4.0
+VBL10387,4078171814,Chancellor House - Apartment,observed,https://theuniversityhomes.ca/chancellor-house.html,,,
+VBL10388,4286151113,UBC Hospital - Purdy Pavilion,historical,https://kartaview.org/details/998557/3207/track-info,eeko1,2018-01-10,CC BY-SA 4.0
+VBL10390,1495281161,Sail - Building 2,group,https://theuniversityhomes.ca/sail.html,,,
+VBL10391,3502845599,UBC Farm - Yurt,observed,https://facilities.ubc.ca/projects/projects-on-campus/completed-projects/yurt-installation-ubc-farm/,,,
+VBL10392,2908901021,Chapel of the Epiphany,historical,https://open.library.ubc.ca/collections/arphotos/items/1.0151398,,,
+VBL10393,2372090032,Walter H. Gage Residence - East Tower,group,https://uniscope.ca/university-of-british-columbia/residences/walter-gage,,,
+VBL10394,467467897,Walter H. Gage Residence - North Tower,group,https://uniscope.ca/university-of-british-columbia/residences/walter-gage,,,
+VBL10395,2444439863,Walter H. Gage Residence - South Tower,group,https://uniscope.ca/university-of-british-columbia/residences/walter-gage,,,
+VBL10396,3760978309,Walter H. Gage Residence - West Coast Suites (Gage Court),observed,https://www.expedia.ca/Vancouver-Hotels-West-Coast-Suites-At-UBC.h9612810.Hotel-Information,,,
+VBL10397,4217896849,Fraser River Parkade,historical,https://kartaview.org/details/472099/3053/track-info,eeko1,2017-06-21,CC BY-SA 4.0
+VBL10398,51877997,West Hampstead - Townhouses,group,https://theuniversityhomes.ca/west-hampstead.html,,,
+VBL10398,695677459,West Hampstead - Townhouses,group,https://theuniversityhomes.ca/west-hampstead.html,,,
+VBL10398,1734988108,West Hampstead - Townhouses,group,https://theuniversityhomes.ca/west-hampstead.html,,,
+VBL10398,3173736790,West Hampstead - Townhouses,group,https://theuniversityhomes.ca/west-hampstead.html,,,
+VBL10398,3396932211,West Hampstead - Townhouses,group,https://theuniversityhomes.ca/west-hampstead.html,,,
+VBL10398,3431362430,West Hampstead - Townhouses,group,https://theuniversityhomes.ca/west-hampstead.html,,,
+VBL10398,3742966073,West Hampstead - Townhouses,group,https://theuniversityhomes.ca/west-hampstead.html,,,
+VBL10398,3818002995,West Hampstead - Townhouses,group,https://theuniversityhomes.ca/west-hampstead.html,,,
+VBL10398,4015856967,West Hampstead - Townhouses,group,https://theuniversityhomes.ca/west-hampstead.html,,,
+VBL10398,4257954259,West Hampstead - Townhouses,group,https://theuniversityhomes.ca/west-hampstead.html,,,
+VBL10399,860408567,Coast - Duplexes,group,https://kartaview.org/details/123319/3259/track-info,phantomc2,2017-04-06,CC BY-SA 4.0
+VBL10399,3489756041,Coast - Duplexes,group,https://kartaview.org/details/123319/3259/track-info,phantomc2,2017-04-06,CC BY-SA 4.0
+VBL10399,3934304449,Coast - Duplexes,group,https://kartaview.org/details/123319/3259/track-info,phantomc2,2017-04-06,CC BY-SA 4.0
+VBL10399,3952035118,Coast - Duplexes,group,https://kartaview.org/details/123319/3259/track-info,phantomc2,2017-04-06,CC BY-SA 4.0
+VBL10399,4179644244,Coast - Duplexes,group,https://kartaview.org/details/123319/3259/track-info,phantomc2,2017-04-06,CC BY-SA 4.0
+VBL10400,823653182,Environmental Services Facility - Office,partial,https://blogs.ubc.ca/sustainabilityclub/2012/08/23/waste-management/,John Deppe / Engineers for a Sustainable World UBC,2012-07,
+VBL10400,823653182,Environmental Services Facility - Office,supplement,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10400,823653182,Environmental Services Facility - Office,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10401,816792105,Environmental Services Facility - Lab,aerial,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10401,816792105,Environmental Services Facility - Lab,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10402,2353553463,Environmental Services Facility - Incinerator,partial,https://blogs.ubc.ca/sustainabilityclub/2012/08/23/waste-management/,John Deppe / Engineers for a Sustainable World UBC,2012-07,
+VBL10402,2353553463,Environmental Services Facility - Incinerator,supplement,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10402,2353553463,Environmental Services Facility - Incinerator,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10403,2078656565,MBA House,observed,https://ubcproperties.com/project/mba-house/,,,
+VBL10404,11986020,Fraternity Village,group,https://dkeubc.com/house,,,
+VBL10404,1287324967,Fraternity Village,group,https://dkeubc.com/house,,,
+VBL10404,2130473750,Fraternity Village,group,https://dkeubc.com/house,,,
+VBL10404,2351599745,Fraternity Village,group,https://dkeubc.com/house,,,
+VBL10404,2468822090,Fraternity Village,group,https://dkeubc.com/house,,,
+VBL10404,3260427389,Fraternity Village,group,https://dkeubc.com/house,,,
+VBL10404,3376898072,Fraternity Village,group,https://dkeubc.com/house,,,
+VBL10405,1729105115,Frederic Wood Theatre,protected,https://theatrefilm.ubc.ca/about/plan-your-visit/,,,
+VBL10406,353505651,Environmental Services Facility - PCB Equipment Storage,aerial,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10406,353505651,Environmental Services Facility - PCB Equipment Storage,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10406,702552475,Environmental Services Facility - PCB Equipment Storage,aerial,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10406,702552475,Environmental Services Facility - PCB Equipment Storage,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10406,1009982234,Environmental Services Facility - PCB Equipment Storage,aerial,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10406,1009982234,Environmental Services Facility - PCB Equipment Storage,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10406,1661566684,Environmental Services Facility - PCB Equipment Storage,aerial,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10406,1661566684,Environmental Services Facility - PCB Equipment Storage,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10408,1113145669,Environmental Services Facility - Natural Gas Station,site,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10408,1113145669,Environmental Services Facility - Natural Gas Station,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10410,2157056117,Gas Gun Facility,aerial,https://facilities.ubc.ca/resources/gas-gun-facility/,,,
+VBL10410,2157056117,Gas Gun Facility,supplement,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10410,2157056117,Gas Gun Facility,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10412,3988815617,Gerald McGavin UBC Rugby Centre,observed,https://sportfacilities.ubc.ca/gmrc/,,,
+VBL10413,137691085,Environmental Services Facility - Solvent Storage Area,aerial,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10413,137691085,Environmental Services Facility - Solvent Storage Area,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10413,2109363016,Environmental Services Facility - Solvent Storage Area,aerial,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10413,2109363016,Environmental Services Facility - Solvent Storage Area,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10413,2486924836,Environmental Services Facility - Solvent Storage Area,site,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10413,2486924836,Environmental Services Facility - Solvent Storage Area,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10413,2658220898,Environmental Services Facility - Solvent Storage Area,site,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10413,2658220898,Environmental Services Facility - Solvent Storage Area,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10414,1115985223,Granite Terrace - Commercial,observed,https://ubcproperties.com/project/granite-terrace-2/,,,
+VBL10415,30298461,Green College - A South,group,https://greencollege.ubc.ca/invited-residencies,,,
+VBL10415,362867624,Green College - A South,group,https://greencollege.ubc.ca/invited-residencies,,,
+VBL10416,2924891400,Vanier Pump Station,aerial,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10416,2924891400,Vanier Pump Station,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10417,1302999014,Thames Court - Building 1,group,https://theuniversityhomes.ca/thames-court.html,,,
+VBL10417,4106716390,Thames Court - Building 1,group,https://theuniversityhomes.ca/thames-court.html,,,
+VBL10418,3113534932,Cecil Green Squash Court,historical,https://kartaview.org/details/396601/4407/track-info,eeko1,2017-05-29,CC BY-SA 4.0
+VBL10419,2323520747,UBC Botanical Garden - Shop/Gatehouse Entrance,observed,https://botanicalgarden.ubc.ca/shop/,,,
+VBL10420,1203960771,UBC Water Pump Station,protected,https://acecbcawards.com/university-of-british-columbia-water-pump-station/,,,
+VBL10421,2044804098,UBC Counselling Services Annex,bespoke,https://planning.ubc.ca/sites/default/files/2019-12/DP19014T_R1_UBC_Counselling_Services_Temporary_Facility.pdf#page=10,,,
+VBL10422,3281873555,Evolve,observed,https://ubcproperties.com/project/evolve/,,,
+VBL10423,204290535,Brock Commons North,observed,https://hcma.ca/project/ubc-brock-commons-phase-2/,,,
+VBL10424,3609417747,Brock Commons South,bespoke,https://news.ubc.ca/2024/08/ubc-new-student-residence-brock-south/,,,
+VBL10424,3609417747,Brock Commons South,supplement,https://hcma.ca/project/ubc-brock-commons-phase-2/,,,
+VBL10425,955377524,TRIUMF - Institute of Advanced Medical Isotopes (IAMI),observed,https://triumf.ca/facilities-experiments/iami/,,,
+VBL10426,1324709840,Arts Student Centre,bespoke,https://ubcproperties.com/project/arts-student-centre-at-brock-commons/,,,
+VBL10427,1530118190,Conservatory - Highrise,observed,https://theuniversityhomes.ca/the-conservatory.html,,,
+VBL10428,3925050465,Conservatory - Townhouses,bespoke,https://theuniversityhomes.ca/the-conservatory.html?_pg=1,,,
+VBL10431,1512830792,UBC Botanical Garden - Alpine Garden Greenhouse,bespoke,https://ubyssey.ca/culture/UBC-Botanical-garden-virtual-explorer-day/,,,
+VBL10432,4042109059,Plant Science Garage,historic,https://kartaview.org/details/1173899/1894/track-info,eeko1,2018-04-30,CC BY-SA 4.0
+VBL10433,1435986370,Plant Science Field Station,aerial,https://plantcare.ubc.ca/our-services/field-services-and-rates,,,
+VBL10433,1435986370,Plant Science Field Station,supplement,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10433,1435986370,Plant Science Field Station,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10434,1480654520,Green College - Kitchen/Laundry,group,https://greencollege.ubc.ca/residential-grounds,,,
+VBL10435,1673666755,Green College - D Commons,observed,https://greencollege.ubc.ca/residential-grounds,,,
+VBL10436,811221799,Acadia Park Residence - Tennis Crescent,group,https://kartaview.org/details/1438058/4/track-info,ian-palmer,2019-05-02,CC BY-SA 4.0
+VBL10436,1043757472,Acadia Park Residence - Tennis Crescent,group,https://kartaview.org/details/1438058/4/track-info,ian-palmer,2019-05-02,CC BY-SA 4.0
+VBL10436,1669161032,Acadia Park Residence - Tennis Crescent,group,https://kartaview.org/details/1438058/4/track-info,ian-palmer,2019-05-02,CC BY-SA 4.0
+VBL10436,1960010259,Acadia Park Residence - Tennis Crescent,group,https://kartaview.org/details/1438058/4/track-info,ian-palmer,2019-05-02,CC BY-SA 4.0
+VBL10436,2663631262,Acadia Park Residence - Tennis Crescent,group,https://kartaview.org/details/1438058/4/track-info,ian-palmer,2019-05-02,CC BY-SA 4.0
+VBL10437,1304217292,Acadia Park Residence - Fairview Place,group,https://kartaview.org/details/1254293/1382/track-info,eeko1,2018-06-22,CC BY-SA 4.0
+VBL10438,606821970,Acadia Park Residence - Yalta Place,group,https://kartaview.org/details/1438058/11/track-info,ian-palmer,2019-05-02,CC BY-SA 4.0
+VBL10438,1454123779,Acadia Park Residence - Yalta Place,group,https://kartaview.org/details/1438058/11/track-info,ian-palmer,2019-05-02,CC BY-SA 4.0
+VBL10438,1970173700,Acadia Park Residence - Yalta Place,group,https://kartaview.org/details/1438058/11/track-info,ian-palmer,2019-05-02,CC BY-SA 4.0
+VBL10438,2179121274,Acadia Park Residence - Yalta Place,group,https://kartaview.org/details/1438058/11/track-info,ian-palmer,2019-05-02,CC BY-SA 4.0
+VBL10438,2669351171,Acadia Park Residence - Yalta Place,group,https://kartaview.org/details/1438058/11/track-info,ian-palmer,2019-05-02,CC BY-SA 4.0
+VBL10438,3141775501,Acadia Park Residence - Yalta Place,group,https://kartaview.org/details/1438058/11/track-info,ian-palmer,2019-05-02,CC BY-SA 4.0
+VBL10438,3366423454,Acadia Park Residence - Yalta Place,group,https://kartaview.org/details/1438058/11/track-info,ian-palmer,2019-05-02,CC BY-SA 4.0
+VBL10439,53419643,Acadia Park Residence - Montgomery Place,group,https://kartaview.org/details/1351209/312/track-info,ian-palmer,2019-03-12,CC BY-SA 4.0
+VBL10439,1233600501,Acadia Park Residence - Montgomery Place,group,https://kartaview.org/details/1351209/312/track-info,ian-palmer,2019-03-12,CC BY-SA 4.0
+VBL10439,1388262809,Acadia Park Residence - Montgomery Place,group,https://kartaview.org/details/1351209/312/track-info,ian-palmer,2019-03-12,CC BY-SA 4.0
+VBL10439,1388373237,Acadia Park Residence - Montgomery Place,group,https://kartaview.org/details/1351209/312/track-info,ian-palmer,2019-03-12,CC BY-SA 4.0
+VBL10439,2338842808,Acadia Park Residence - Montgomery Place,group,https://kartaview.org/details/1351209/312/track-info,ian-palmer,2019-03-12,CC BY-SA 4.0
+VBL10439,2610526204,Acadia Park Residence - Montgomery Place,group,https://kartaview.org/details/1351209/312/track-info,ian-palmer,2019-03-12,CC BY-SA 4.0
+VBL10439,2639674518,Acadia Park Residence - Montgomery Place,group,https://kartaview.org/details/1351209/312/track-info,ian-palmer,2019-03-12,CC BY-SA 4.0
+VBL10439,2833420586,Acadia Park Residence - Montgomery Place,group,https://kartaview.org/details/1351209/312/track-info,ian-palmer,2019-03-12,CC BY-SA 4.0
+VBL10439,3055492285,Acadia Park Residence - Montgomery Place,group,https://kartaview.org/details/1351209/312/track-info,ian-palmer,2019-03-12,CC BY-SA 4.0
+VBL10439,3088894582,Acadia Park Residence - Montgomery Place,group,https://kartaview.org/details/1351209/312/track-info,ian-palmer,2019-03-12,CC BY-SA 4.0
+VBL10440,298446133,Acadia Park Residence - Pearkes Lane,group,https://vancouver.housing.ubc.ca/residences/acadia-park/,,,
+VBL10440,1371937199,Acadia Park Residence - Pearkes Lane,group,https://vancouver.housing.ubc.ca/residences/acadia-park/,,,
+VBL10440,1848429039,Acadia Park Residence - Pearkes Lane,group,https://vancouver.housing.ubc.ca/residences/acadia-park/,,,
+VBL10440,4009228800,Acadia Park Residence - Pearkes Lane,group,https://vancouver.housing.ubc.ca/residences/acadia-park/,,,
+VBL10441,2576668896,Recreation Centre North,bespoke,https://ubcproperties.com/project/recreation-centre-north/,,,
+VBL10441,2576668896,Recreation Centre North,supplement,https://planning.ubc.ca/rec-north,,,
+VBL10443,3393389258,Echo,observed,https://ubcproperties.com/project/echo/,,,
+VBL10445,3717454625,Wordsworth - Highrise,observed,https://www.strawhomes.com/605-6138-birney-avenue-vancouver/,,,
+VBL10446,1013356034,Wordsworth - Townhouses,group,https://condos.ca/vancouver/6138-birney-avenue-vancouver/r3097269,,,
+VBL10446,1576653596,Wordsworth - Townhouses,group,https://condos.ca/vancouver/6138-birney-avenue-vancouver/r3097269,,,
+VBL10446,2950009650,Wordsworth - Townhouses,group,https://condos.ca/vancouver/6138-birney-avenue-vancouver/r3097269,,,
+VBL10446,3781540202,Wordsworth - Townhouses,group,https://condos.ca/vancouver/6138-birney-avenue-vancouver/r3097269,,,
+VBL10447,1893300919,Third Space,observed,https://sustain.ubc.ca/stories/ubc-students-design-modern-carbon-minimal-campus-space,,,
+VBL10448,2151204128,Dan On Food and Beverage Innovation Centre,observed,https://ubcproperties.com/project/food-beverage-innovation-centre/,,,
+VBL10449,1529729572,Carey College Lot 40,site,https://planning.ubc.ca/carey-college-expansion,,,
+VBL10449,1529729572,Carey College Lot 40,supplement,https://wayfinderdevelopments.com/people-projects/,,,
+VBL10449,1529729572,Carey College Lot 40,supplement,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+VBL10449,1529729572,Carey College Lot 40,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+VBL10450,3974593981,Timothy Hall,observed,https://careyresidences.com/,,,
+VBL10451,1754161441,Exeter Hall - Highrise,construction,https://thecampusresident.ca/warning-issued-to-contractor-after-complaints-over-construction-noise/,,,
+VBL10452,2939674592,Exeter Hall - Townhouses,construction,https://thecampusresident.ca/housing-construction-continues-on-campus/,,,
+VBL10452,3081435521,Exeter Hall - Townhouses,construction,https://thecampusresident.ca/housing-construction-continues-on-campus/,,,
+VBL10453,1602187085,Verve,observed,https://ubcproperties.com/project/verve/,,,
+VBL10454,4145452904,Symphony,observed,https://ubcproperties.com/project/symphony/,,,
+VBL10455,2250563594,Theory,observed,https://ubcproperties.com/project/theory/,,,
+VBL10457,1758319172,Ivy on the Park - Midrise,observed,https://condos.ca/vancouver/ivy-on-the-park-5629-birney-ave-5681-birney-ave/unit-M210-R2931964,,,
+VBL10458,730525505,Orchard Commons - Childcare,deferred,https://ubyssey.ca/news/childcare-issues/,,,
+VBL10459,615199638,BCR7 - Building A,construction,https://ubcproperties.com/news/new-rental-homes-at-wesbrook-place/,,,
+VBL10460,3190652728,BCR7 - Building B,construction,https://ubcproperties.com/news/new-rental-homes-at-wesbrook-place/,,,
+VBL10461,1312277890,BCR7 - Building C,construction,https://ubcproperties.com/news/new-rental-homes-at-wesbrook-place/,,,
+VBL10461,2096366218,BCR7 - Building C,construction,https://ubcproperties.com/news/new-rental-homes-at-wesbrook-place/,,,
+VBL10461,2216535114,BCR7 - Building C,construction,https://ubcproperties.com/news/new-rental-homes-at-wesbrook-place/,,,
+VBL10461,2917603627,BCR7 - Building C,construction,https://ubcproperties.com/news/new-rental-homes-at-wesbrook-place/,,,
+VBL10462,2005291952,Gateway North,construction,https://planning.ubc.ca/roadclosures,,,
+VBL10463,2943358823,Lower Mall Precinct - Tower 5,construction,https://magazine.alumni.ubc.ca/2026/campus/ubcs-100-year-old-fire-hall-finds-new-home,,,
+VBL10464,1288370526,Lower Mall Precinct - Tower 4,construction,https://magazine.alumni.ubc.ca/2026/campus/ubcs-100-year-old-fire-hall-finds-new-home,,,
+VBL10465,1172749953,Lower Mall Precinct - Tower 6,construction,https://magazine.alumni.ubc.ca/2026/campus/ubcs-100-year-old-fire-hall-finds-new-home,,,
+VBL10466,2768225486,Lower Mall Precinct - Tower 2,construction,https://magazine.alumni.ubc.ca/2026/campus/ubcs-100-year-old-fire-hall-finds-new-home,,,
+VBL10467,1618551477,Lower Mall Precinct - Tower 3,construction,https://magazine.alumni.ubc.ca/2026/campus/ubcs-100-year-old-fire-hall-finds-new-home,,,
+VBL10469,2208793148,Lower Mall Precinct - Podium Amenity,construction,https://magazine.alumni.ubc.ca/2026/campus/ubcs-100-year-old-fire-hall-finds-new-home,,,
+way/1011390976,2660465813,Cedar Walk,completed,https://vadapm.com/building-data/cedar-walk-5410-shortcut-road,,,
+way/1011390976,2660465813,Cedar Walk,supplement,https://parveensandhu.com/officelistings.html/listing.r3178266-1002-5410-shortcut-road-vancouver-v6t-0c8.110162861,,,
+way/1011390976,2660465813,Cedar Walk,supplement,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+way/1130828876,3839053502,leləm̓ Village · University Boulevard,exterior,https://dorsetrealty.com/properties/residential/lelem-village-university-blvd/,,,
+way/1130828891,344814379,leləm̓ Village · Plaza shops,partial,https://dorsetrealty.com/properties/residential/lelem-village-university-blvd/,,,
+way/128064460,470979739,University Chapel,observed,https://www.universitychapel.org/,,,
+way/128064461,1999432544,Colonial House,observed,https://metcap.com/property/5450-university-boulevard-vancouver-bc-v6t-1k4?lang=en,,,
+way/128064466,2353597990,Warhol,observed,https://theuniversityhomes.ca/warhol.html,,,
+way/128064468,2956983404,Carr,observed,https://theuniversityhomes.ca/carr.html,,,
+way/128064478,130119409,University Lodge,historical,https://kartaview.org/details/560073/8295/track-info,eeko1,2017-08-31,CC BY-SA 4.0
+way/128064479,8244383,Bachra,observed,https://theuniversityhomes.ca/bachra.html,,,
+way/128064480,2393277484,O'Keefe,observed,https://theuniversityhomes.ca/okeefe.html,,,
+way/128064483,491363023,Somerset Manor,group,https://www.metcap.com/property/5600-dalhousie-road-vancouver-bc-v6t-1w4,,,
+way/328507949,611786523,Winslow Commons,bespoke,https://condos.ca/vancouver/winslow-commons-2338-western-pkwy/unit-311-R2518819,,,
+way/328507950,3752364192,Westcott Commons,bespoke,https://vadapm.com/building-data/westcott-commons-2388-western-parkway,,,
+way/328507951,2192894180,Glenlloyd Park · Toronto Road,bespoke,https://www.zealty.ca/strata-BCS2077/Glenlloyd-Park-5740-Toronto-Road-Vancouver-BC,,,
+way/328507952,2752581396,Glenlloyd Park · Agronomy Road,bespoke,https://condos.ca/vancouver/5725-agronomy-rd-vancouver/unit-305-R2656041,,,
+way/50691590,2570091917,Ross House,group,https://www.austeville.com/rental-buildings/chancellor-court/,,,
+way/50691591,2323169970,Mackenzie House,historical,https://kartaview.org/details/1253805/5473/track-info,eeko1,2018-06-21,CC BY-SA 4.0
+way/50691972,181687933,Keats Hall,observed,https://theuniversityhomes.ca/keats-hall.html,,,
+way/571468962,842632862,Trailer Mm,aerial,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+way/571468962,842632862,Trailer Mm,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+way/571468963,1194796892,Trailer Ss,site,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+way/571468963,1194796892,Trailer Ss,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+way/671020877,4256785141,Norma Rose Point School,exterior,https://www.thinkspace.ca/projects/norma-rose-point-k-8-school/,,,
+way/671020877,4256785141,Norma Rose Point School,supplement,https://kartaview.org/details/1351209/272/track-info,ian-palmer,2019-03-12,CC BY-SA 4.0
+way/671020877,4256785141,Norma Rose Point School,supplement,https://kartaview.org/details/1351209/273/track-info,ian-palmer,2019-03-12,CC BY-SA 4.0
+way/671020877,4256785141,Norma Rose Point School,supplement,https://kartaview.org/details/26283/15/track-info,KaiRondio,2016-11-01,CC BY-SA 4.0
+way/671959052,1090609181,University Endowment Lands · Parking deck,parking,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+way/682008459,3794561289,Pollock,observed,https://theuniversityhomes.ca/pollock.html,,,
+way/98675533,1980850301,Environmental Services Facility - Pcb Containers,site,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+way/98675533,1980850301,Environmental Services Facility - Pcb Containers,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+way/98678000,2471214951,Cooling,site,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+way/98678000,2471214951,Cooling,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver
+way/98828747,3848867476,Botanical Garden Nursery - Workshop,site,https://www.arcgis.com/home/item.html?id=91c108a6774344a99addf48ed506288f,Metro Vancouver,2025,Open Government Licence - Metro Vancouver
+way/98828747,3848867476,Botanical Garden Nursery - Workshop,supplement,https://www.arcgis.com/home/item.html?id=ebadc167ec38483ab6407f55b90b3415,Metro Vancouver,2022,Open Government Licence - Metro Vancouver

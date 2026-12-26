@@ -188,13 +188,22 @@ export function viewScope(renderer,scene,camera,mobile=false){
       // A temporary translucent finish must not compile two new lighting
       // passes just to cover the time it takes to prepare the real glass.
       const Surface=m.transparent?MeshBasicMaterial:MeshLambertMaterial;
-      proxy=new Surface({vertexColors:m.vertexColors,side:DoubleSide,
+      // Facade vertex colours encode use and seed, not surface colour.
+      // Their white emissive is multiplied by a window mask in the final
+      // shader. Without the mask the temporary building glows solid white.
+      const bay=m.userData?.bayLight;
+      proxy=new Surface({vertexColors:bay?false:m.vertexColors,side:DoubleSide,
+        ...(bay&&m.map?.image?{map:m.map,emissiveMap:m.emissiveMap?.image?m.emissiveMap:null}:{}),
         transparent:m.transparent,depthWrite:m.depthWrite});
       proxy.forceSinglePass=true;
       previews.set(m,proxy);
     }
     proxy.color.copy(m.color);proxy.emissive?.copy(m.emissive);
     proxy.emissiveIntensity=m.emissiveIntensity;proxy.opacity=m.opacity;
+    if(m.userData?.bayLight){
+      if(!proxy.map)proxy.color.setHex(0x999890);
+      proxy.emissiveIntensity=proxy.emissiveMap?m.userData.bayLight.value*.78:0;
+    }
     exchange(o,proxy);
   }
   function inspect(o){

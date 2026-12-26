@@ -1,17 +1,27 @@
 const fs=require('node:fs'),path=require('node:path'),esbuild=require('esbuild');
 const root=path.join(__dirname,'../..');
+// Keep the shipped versions stable for links to earlier Studio builds.
+// Working copies in work/ and every editable source snapshot remain complete.
+function geometryKeys(){
+ const pinned=new Map();
+ for(const file of fs.readdirSync(path.join(__dirname,'geometry-v1')).sort()){
+  if(!/^[a-z-]+\.js$/.test(file))continue;
+  const rel='./cloudflare/studio/geometry-v1/'+file;
+  const source=fs.readFileSync(path.join(root,rel),'utf8').replaceAll('\r\n','\n');
+  const id=require('node:crypto').createHash('sha256').update(source).digest('hex');
+  pinned.set('./'+file+'#'+id,rel);
+ }
+ return pinned;
+}
 function prepare(){
  const r=esbuild.buildSync({absWorkingDir:root,entryPoints:['game.js','cloudflare/mobile-render.js'],outdir:'temp',write:false,metafile:true,bundle:true,loader:{'.bin':'binary','.jpg':'file','.png':'file'}});
  const sources={},deps=new Set();
  for(const [file,meta] of Object.entries(r.metafile.inputs)){
   if(file.startsWith('node_modules/')||!/\.[cm]?js$/.test(file))continue;
   sources[file]=fs.readFileSync(path.join(root,file),'utf8');
-  if(file==='scene-loader.js'){
-   // Keep the existing Studio vendor table compatible. These modules share its Three instance.
-   sources[file]=esbuild.buildSync({absWorkingDir:root,stdin:{contents:sources[file].replaceAll('three/addons/','./node_modules/three/examples/jsm/'),resolveDir:root},bundle:true,external:['three'],
-     write:false,format:'esm',minify:true,legalComments:'inline'}).outputFiles[0].text;
-   continue;
-  }
+  // Three add-ons live alongside Three in the packaged vendor table. Keep
+  // their tiny re-export module editable instead of sending the loaders
+  // three times in every Studio snapshot (source, desktop and mobile).
   if(file==='scene-registry.js'){
    const rooms=require('../../../tools/scenes.cjs').catalog(false,process.env.GITHUB_SHA||'main');
    sources[file]='export const scenes='+JSON.stringify(rooms).replaceAll('<','\\u003c')+';';
@@ -23,9 +33,12 @@ function prepare(){
  }
  const out=path.join(__dirname,'dist');
  fs.mkdirSync(out,{recursive:true});
- const list=[...deps].sort();
+ const pinned=geometryKeys();
+ const list=[...deps,...pinned.keys()].sort();
  fs.writeFileSync(path.join(out,'base.json'),JSON.stringify({sources,deps:list}));
- for(const file of ['index.html','app.js','studio.css','compile.mjs'])fs.copyFileSync(path.join(__dirname,file),path.join(out,file));
+ for(const file of ['index.html','app.js','studio.css','compile.mjs','limits.mjs','pack.mjs'])fs.copyFileSync(path.join(__dirname,file),path.join(out,file));
+ // Keep the synchronous catalog API. Browser WASM bundling uses an async plugin.
+ require('node:child_process').execFileSync(process.execPath,[path.join(__dirname,'build-gzip.cjs')],{windowsHide:true});
  for(const file of ['esbuild.wasm','lib/browser.min.js','LICENSE.md']){
   const source=path.join(root,'node_modules/esbuild-wasm',file);
   if(fs.existsSync(source))fs.copyFileSync(source,path.join(out,path.basename(file)));
@@ -33,9 +46,9 @@ function prepare(){
  return mobile=>{
   const entries=list.filter(name=>!mobile||!['three/webgpu','./ambient24-cells.json','./daylight-cells.json'].includes(name)).map(name=>{
    const key=JSON.stringify(name);
-   return key+':require('+key+')';
+   return key+':require('+JSON.stringify(pinned.get(name)??name)+')';
   });
   return 'globalThis.__playData={'+entries.join(',')+'};';
  };
 }
-module.exports={prepare};
+module.exports={prepare,geometryKeys};

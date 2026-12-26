@@ -1,10 +1,13 @@
 // West Mall and University Boulevard. Each pane has a stable room assignment,
 // independent of the camera, mesh order, and GPU precision at the edge of a bay.
-const housing=new Set(['VBL10310','VBL10311','VBL10312','VBL10468']);
+const housing=new Set(['VBL10310','VBL10311','VBL10312','VBL10468','VBL10212','VBL10175','VBL10383','VBL10378',
+  'way/328507949','way/328507950','way/328507951','way/328507952','way/1011390976']);
+// Keep the retail podium on its own lighting schedule below the apartments.
+const mixedUse=new Set(['way/1130828876','way/1130828891']);
 export function roomLayout(points,site,finish){
   const a=points[0],b=points[2],x=(a[0]+b[0])/2,y=(a[1]+b[1])/2,z=(a[2]+b[2])/2;
-  const home=housing.has(site)&&y>90;
-  const door=finish==='warmglass',hall=site==='VBL10139';
+  const home=mixedUse.has(site)?y>107.6:housing.has(site)&&y>90;
+  const door=finish==='warmglass',hall=site==='VBL10139'||(site==='way/671020877'&&y>104.3&&finish==='glass');
   const block=home?2.4:4.8;
   // Quantize in the campus frame so adjacent panes in an office share light.
   const u=Math.floor((x*.882948-z*.469472)/block),v=Math.floor((x*.469472+z*.882948)/block);

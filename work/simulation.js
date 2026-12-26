@@ -1,5 +1,20 @@
 import {westSchedule} from './campus-timetable.js';
 import {streetObstacles,landingRise} from './boulevard-plan.js';
+import {recreationObstacles} from './survey-recreation.js';
+import {pharmacyObstacles} from './survey-pharmacy.js';
+import {alpineObstacles} from './survey-sports.js';
+import {precinctObstacles} from './survey-precinct.js';
+import {deckObstacles} from './survey-deck.js';
+import {villageObstacles} from './survey-village.js';
+import {cedarObstacles} from './survey-cedar.js';
+import {schoolObstacles} from './survey-school.js';
+import {annexesObstacles} from './survey-annexes.js';
+import {nurseryObstacles} from './survey-nursery.js';
+import {serviceObstacles} from './survey-service.js';
+import {yardObstacles} from './survey-yard.js';
+import {tingObstacles} from './survey-ting.js';
+import {fnhObstacles} from './survey-fnh.js';
+import {surveyedFootprint} from './survey-footprint.js';
 import {roseHeight} from './rose-levels.js';
 import {marineHeight} from './commons-marine.js';
 import {parkingFootprints} from './street-sites25.js';
@@ -78,6 +93,15 @@ function indexBuilding(rings){
       const k=x+','+z;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(rings);
     }
 }
+const surveyObstacles={
+  VBL10053:annexesObstacles,VBL10023:annexesObstacles,'way/98678000':annexesObstacles,'way/571468962':annexesObstacles,'way/571468963':annexesObstacles,
+  'way/98828747':nurseryObstacles,
+  VBL10449:precinctObstacles,
+  VBL10203:serviceObstacles,VBL10123:serviceObstacles,VBL10179:serviceObstacles,
+  VBL10413:yardObstacles,VBL10408:yardObstacles,'way/98675533':yardObstacles,
+  'way/1130828891':villageObstacles,'way/1011390976':cedarObstacles,'way/671020877':schoolObstacles,
+  VBL10458:precinctObstacles,'way/671959052':deckObstacles,'way/1130828876':villageObstacles,
+  VBL10431:alpineObstacles,VBL10441:recreationObstacles,VBL10110:pharmacyObstacles,VBL10007:tingObstacles,VBL10082:fnhObstacles};
 for(const b of world.buildings){
   if(exchangeBuilding(b)){
     const [,obstacles,solid]=exchangeSites[b[6]];
@@ -86,6 +110,11 @@ for(const b of world.buildings){
     continue;
   }
   if(openCanopy(b)||buchananBuilding(b))continue;
+  const obstacles=surveyObstacles[b[6]];
+  if(obstacles&&surveyedFootprint(b)){
+    for(const ring of obstacles(b))indexBuilding([ring]);
+    continue;
+  }
   if(b[6]==='VBL10409')for(const ring of mainMall.bioCollision)indexBuilding([ring]);
   else indexBuilding(b[3]);
 }
