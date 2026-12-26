@@ -58,6 +58,7 @@ function terrain(scene){
   surface.userData.campusGrid=true;
   surface.receiveShadow=true;scene.add(surface);
   // Sunlight supplies the ocean and the three distant ridge layers.
+  return surface;
 }
 function bucket(){return {p:[],uv:[],color:[]};}
 function tri(batch,points,uv,color){
@@ -112,10 +113,12 @@ function architecture(scene){
   finish(scene,plinth,retainingWall());
   finish(scene,roofs,new T.MeshLambertMaterial({side:T.DoubleSide}));finish(scene,edge,new T.MeshLambertMaterial({side:T.DoubleSide}));
 }
-export function makeWorld(scene,camera){
+export function makeWorld(scene,camera,prepareGround){
   const plants=plantView(camera);
   const flag=installFlag(scene,ground);
-  terrain(scene);architecture(scene);const mainMall=mainMallScene(scene),libraries=libraryScene(scene);addPhotoBuildings(scene);mallEntrance(scene);
+  const groundMesh=terrain(scene);
+  prepareGround?.(groundMesh);
+  architecture(scene);const mainMall=mainMallScene(scene),libraries=libraryScene(scene);addPhotoBuildings(scene);mallEntrance(scene);
   const arts=buchananScene(scene),forest=campusTrees(scene,plants),facades=detailedFrontages(scene),grass=nearbyBlades(scene,plants);
   world.buildings.filter(exchangeBuilding).forEach(b=>{
     const g=exchangeBuilder(scene,b);

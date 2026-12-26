@@ -2,34 +2,55 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const {gameDocument,renderTemplate,audioManifest}=require('../build.cjs');
 const dest=path.join(__dirname,'public');
 const assets=path.join(dest,'game');
-fs.mkdirSync(assets,{recursive:true});
 const keep=new Set();
 function save(data,ext){
   const hash=crypto.createHash('sha256').update(data).digest('hex').slice(0,24);
   const file=hash+'.'+ext;
-  keep.add(file);
-  fs.writeFileSync(path.join(assets,file),data);
+  if(!keep.has(file)){
+    fs.writeFileSync(path.join(assets,file),data);
+    keep.add(file);
+  }
   return '/game/'+file;
 }
-// Keep binary assets out of the mobile JS parser. No base64 copies or
-// inline campus-sized text nodes need to coexist with the geometry.
-async function mobileBundle(entry){
-  const models=new Set();
+// Content-addressed files shared by the fallback and Studio boot paths.
+// The JS parser never has to handle base64 meshes, textures or probe grids.
+function compressed(data,write=save){
+  return write(zlib.gzipSync(data,{level:9}),'bin');
+}
+async function gameBundle(entry,light,write=save){
+  const {packModel}=await import('./model-planes.mjs');
+  const models=new Set(),ground=new Set();
   const result=await require('esbuild').build({
     ...(entry?{stdin:{contents:entry,resolveDir:path.join(__dirname,'..')}}:{entryPoints:[path.join(__dirname,'../game.js')]}),bundle:true,write:false,
     platform:'browser',format:'iife',minify:true,target:'es2021',legalComments:'inline',
-    plugins:[{name:'mobile-assets',setup(build){
-      build.onResolve({filter:/^\.\/(atlas-output|finish-render)\.js$/},()=>({path:path.join(__dirname,'mobile-render.js')}));
+    plugins:[{name:'campus-assets',setup(build){
+      if(light)build.onResolve({filter:/^\.\/(atlas-output|finish-render)\.js$/},()=>({path:path.join(__dirname,'mobile-render.js')}));
+      build.onLoad({filter:/(ambient24|daylight)-cells\.json$/},({path:file})=>{
+        // Mobile uses streamTrim from the same module but never calls probeGrid.
+        if(light)return {contents:'{}',loader:'json'};
+        // Probe cells are already deflated. Keep their existing binary format
+        // and request only the 3x3 neighbourhood used by atlas-stream.js.
+        const cells=JSON.parse(fs.readFileSync(file,'utf8'));
+        for(const key of Object.keys(cells))cells[key]=write(Buffer.from(cells[key],'base64'),'bin');
+        // require(json) must still produce the raw object in the Studio catalog.
+        return {contents:'module.exports='+JSON.stringify(cells)};
+      });
       build.onLoad({filter:/\.(bin|jpg|png)$/},({path:file})=>{
         const ext=path.extname(file).slice(1);
         let data=fs.readFileSync(file);
         if(ext==='bin'){
-          const key=save(data,ext);
+          const planes=file.endsWith('-model.bin')&&data.length%4===0;
+          const key=compressed(planes?packModel(data):data,write);
           models.add(key);
-          return {contents:'export default globalThis.__ubcModels['+JSON.stringify(key)+']'};
+          // Preserve the ESM wrapper. A raw CommonJS Uint8Array makes Studio's
+          // interop helper enumerate millions of individual byte offsets.
+          const view='globalThis.__ubcModels['+JSON.stringify(key)+']';
+          if(planes)return {resolveDir:__dirname,contents:
+            'import {unpackModel} from "./model-planes.mjs"; export default unpackModel('+view+')'};
+          return {contents:'export default '+view};
         }
         // Four-channel scan atlases are unpacked at their manifest dimensions.
-        if(data.length>200000&&!path.basename(file).startsWith('scan-')){
+        if(light&&data.length>200000&&!path.basename(file).startsWith('scan-')){
           const cap=path.basename(file)==='ground.jpg'?2048:1024;
           const {execFileSync}=require('node:child_process');
           data=execFileSync('ffmpeg',['-v','error','-i',file,'-vf',
@@ -37,15 +58,26 @@ async function mobileBundle(entry){
             '-frames:v','1','-f','image2pipe','-vcodec',ext==='jpg'?'mjpeg':'png','-'],
             {windowsHide:true,maxBuffer:16*1024*1024});
         }
-        return {contents:save(data,ext),loader:'text'};
+        const url=write(data,ext);
+        if(['ground.jpg','turf-mask.png','paving-mask.png'].includes(path.basename(file)))ground.add(url);
+        return {contents:url,loader:'text'};
       });
     }}]
   });
   const source=result.outputFiles[0].contents;
-  console.log('mobile JS',source.length,'bytes,',models.size,'external models');
-  return {entry:save(source,'js'),models:[...models].sort()};
+  console.log(light?'mobile':'desktop',entry?'Studio':'fallback','JS',source.length,'bytes,',models.size,'models');
+  return {entry:compressed(source,write),models,ground};
 }
-function online(bundle,surfaces,mobile,studio){
+async function manifest(catalog,light){
+  const base=await gameBundle(null,light),studio=await gameBundle(catalog(light),light);
+  const models=[...new Set([...base.models,...studio.models])].sort();
+  const legacyCells={};
+  if(!light)for(const file of ['ambient24-cells.json','daylight-cells.json']){
+    legacyCells['./'+file]=compressed(fs.readFileSync(path.join(__dirname,'..',file)));
+  }
+  return {entry:base.entry,studio:studio.entry,models,legacyCells,ground:[...base.ground].sort()};
+}
+function online(surfaces,desktop,mobile){
   for(const info of Object.values(surfaces)){
     for(const tier of [512,2048]){
       info[tier]=info[tier].map(uri=>{
@@ -56,27 +88,18 @@ function online(bundle,surfaces,mobile,studio){
       });
     }
   }
-  const chunks=pack(bundle);
   const boot=renderTemplate('cloudflare/boot.js');
   const rooms=require('../../tools/scenes.cjs').catalog(false,process.env.GITHUB_SHA||'main');
-  return '<script>'+audioManifest(save)+'globalThis.__playUBCRooms='+JSON.stringify(rooms).replaceAll('<','\\u003c')+';globalThis.__ubcSurfaces23='+JSON.stringify(surfaces)+';('+boot+')('+JSON.stringify(chunks)+','+JSON.stringify(mobile)+','+JSON.stringify(studio)+')</script>';
-}
-function pack(bundle){
-  const payload=zlib.gzipSync(Buffer.from(bundle),{level:6});
-  const chunks=[],step=6*1024*1024;
-  for(let i=0;i<payload.length;i+=step)chunks.push(save(payload.subarray(i,i+step),'bin'));
-  console.log('compressed JS',payload.length,'bytes',chunks.length,'chunks');
-  return chunks;
+  return '<script>'+audioManifest(save)+'globalThis.__playUBCRooms='+JSON.stringify(rooms).replaceAll('<','\\u003c')+';globalThis.__ubcSurfaces23='+JSON.stringify(surfaces)+';('+boot+')('+JSON.stringify(desktop)+','+JSON.stringify(mobile)+')</script>';
 }
 async function build(){
-const mobile=await mobileBundle();
+fs.mkdirSync(assets,{recursive:true});
 const catalog=require('./studio/catalog.cjs').prepare();
-const studio={mobile:await mobileBundle(catalog(true))};
-gameDocument(catalog(false),bundle=>{studio.parts=pack(bundle);return '';});
+const desktop=await manifest(catalog,false),mobile=await manifest(catalog,true);
 fs.mkdirSync(path.join(dest,'create'),{recursive:true});
 fs.copyFileSync(path.join(__dirname,'../../docs/create.html'),path.join(dest,'create/index.html'));
 fs.cpSync(path.join(__dirname,'guide'),path.join(dest,'places'),{recursive:true});
-const {game}=gameDocument(undefined,(bundle,surfaces)=>online(bundle,surfaces,mobile,studio));
+const {game}=gameDocument('',(_,surfaces)=>online(surfaces,desktop,mobile));
 // Keep the texture and JS downloads off the Functions request budget. An
 // explicit 404 prevents missing asset URLs from falling back to the game.
 fs.writeFileSync(path.join(dest,'_routes.json'),JSON.stringify({version:1,include:['/*'],exclude:['/game/*','/create','/create/*']}));
@@ -99,4 +122,5 @@ fs.writeFileSync(path.join(trials,'index.html'),game.replace('<html ','<html dat
 fs.writeFileSync(path.join(trials,'404.html'),'Unavailable');
 fs.writeFileSync(path.join(trials,'_headers'),"/*\n  X-Robots-Tag: noindex\n  Referrer-Policy: no-referrer\n  Content-Security-Policy: default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; worker-src blob:; form-action 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'\n");
 }
-build().catch(e=>{console.error(e);process.exitCode=1});
+module.exports={gameBundle};
+if(require.main===module)build().catch(e=>{console.error(e);process.exitCode=1});

@@ -511,6 +511,54 @@ function finish(key,labels,site,skins,fixtures){
   return cladMaterial(m,pane?'window':key==='wall'?'mixed':null);
 }
 
+// Builders append many small quads. Keep temporary streams in typed arrays
+// so growth does not box every coordinate or promote large JS arrays to doubles.
+const vertexStreams=[['p',3],['c',3],['uv',2],['type',1]];
+function reserveVertices(batch,required){
+  if(batch.type.length>=required)return;
+  const capacity=Math.max(64,batch.type.length*2,required);
+  for(const [key,size] of vertexStreams){
+    const next=new Float32Array(capacity*size);
+    next.set(batch[key]);batch[key]=next;
+  }
+}
+
+// Exchange batches have indexed, non-morphing Float32 positions. Accumulate
+// each triangle in index order, rounding after each add just like Three.js.
+// Combine the bounds scan with normalization to avoid extra vertex walks.
+function finishShape(geometry){
+  const p=geometry.attributes.position.array,idx=geometry.index.array;
+  const n=new Float32Array(p.length);
+  for(let k=0;k<idx.length;k+=3){
+    const a=3*idx[k],b=3*idx[k+1],c=3*idx[k+2];
+    const cx=p[c]-p[b],cy=p[c+1]-p[b+1],cz=p[c+2]-p[b+2];
+    const ax=p[a]-p[b],ay=p[a+1]-p[b+1],az=p[a+2]-p[b+2];
+    const x=cy*az-cz*ay,y=cz*ax-cx*az,z=cx*ay-cy*ax;
+    n[a]+=x;n[a+1]+=y;n[a+2]+=z;
+    n[b]+=x;n[b+1]+=y;n[b+2]+=z;
+    n[c]+=x;n[c+1]+=y;n[c+2]+=z;
+  }
+  let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
+  for(let i=0;i<p.length;i+=3){
+    const x=n[i],y=n[i+1],z=n[i+2];
+    const inv=1/(Math.sqrt(x*x+y*y+z*z)||1);
+    n[i]=x*inv;n[i+1]=y*inv;n[i+2]=z*inv;
+    x0=Math.min(x0,p[i]);y0=Math.min(y0,p[i+1]);z0=Math.min(z0,p[i+2]);
+    x1=Math.max(x1,p[i]);y1=Math.max(y1,p[i+1]);z1=Math.max(z1,p[i+2]);
+  }
+  const normals=new T.BufferAttribute(n,3);
+  normals.needsUpdate=true;
+  geometry.setAttribute('normal',normals);
+  const center=new T.Vector3();
+  if(p.length)center.set((x0+x1)*.5,(y0+y1)*.5,(z0+z1)*.5);
+  let maxSq=0;
+  for(let i=0;i<p.length;i+=3){
+    const x=center.x-p[i],y=center.y-p[i+1],z=center.z-p[i+2];
+    maxSq=Math.max(maxSq,x*x+y*y+z*z);
+  }
+  geometry.boundingSphere=new T.Sphere(center,Math.sqrt(maxSq));
+}
+
 export function exchangeBuilder(scene,building){
   const batches=new Map(),colors=new Map(),signs=[],skins=new Set();
   const street=streetSite(building[6]),fixtures=[];
@@ -524,15 +572,25 @@ export function exchangeBuilder(scene,building){
     const key=finish==='gardenTile'||finish==='courtTile'||finish==='boxwood'?finish:type===20?'maple':type===19?'pond':type<10||type>=17?'wall':type<13?'window':type===14?'light':type===15?'sign':'clear';
     if(key==='wall')skins.add(type);
     const id=key+(hidden?'-small':'');
-    if(!batches.has(id))batches.set(id,{key,hidden,p:[],c:[],uv:[],type:[],index:[],rooms:[]});
-    const b=batches.get(id),n=b.type.length;
+    let b=batches.get(id);
+    if(!b){
+      b={key,hidden,count:0,p:[],c:[],uv:[],type:[],index:[],rooms:[]};
+      batches.set(id,b);
+    }
+    const n=b.count;
+    b.count+=points.length;
+    reserveVertices(b,b.count);
     const room=street&&key==='window'&&roomLayout(points,building[6],finish);
-    if(!colors.has(col))colors.set(col,new T.Color(col));
-    const rgb=colors.get(col);
+    let rgb=colors.get(col);
+    if(!rgb){rgb=new T.Color(col);colors.set(col,rgb)}
     for(let j=0;j<points.length;j++){
-      const p=points[j];b.p.push(p[0],p[1],p[2]);b.c.push(rgb.r,rgb.g,rgb.b);
+      const p=points[j],i=n+j,q=3*i;
+      b.p[q]=p[0];b.p[q+1]=p[1];b.p[q+2]=p[2];
+      b.c[q]=rgb.r;b.c[q+1]=rgb.g;b.c[q+2]=rgb.b;
       if(room)b.rooms.push(...room);
-      b.type.push(type);b.uv.push(st?.[j*2]??+(j===1||j===2),st?.[2*j+1]??+(j>1));
+      b.type[i]=type;
+      b.uv[2*i]=st?.[2*j]??+(j===1||j===2);
+      b.uv[2*i+1]=st?.[2*j+1]??+(j>1);
     }
     b.index.push(n,n+1,n+2);
     if(points.length===4)b.index.push(n,n+2,n+3);
@@ -541,7 +599,8 @@ export function exchangeBuilder(scene,building){
     const corners=[];
     for(let i=0;i<8;i++){
       const u=i&1?.5:-.5,v=i&2?.5:-.5,w=i&4?.5:-.5;
-      corners.push(center.map((a,k)=>a+x[k]*u+y[k]*v+z[k]*w));
+      corners.push([center[0]+x[0]*u+y[0]*v+z[0]*w,
+        center[1]+x[1]*u+y[1]*v+z[1]*w,center[2]+x[2]*u+y[2]*v+z[2]*w]);
     }
     const [a,b,c,d,e,f,g,h]=corners;
     for(const poly of [[e,f,h,g],[b,a,c,d],[f,b,d,h],[a,e,g,c],[g,h,d,c],[a,b,f,e]])face(poly,col,kind);
@@ -588,18 +647,23 @@ export function exchangeBuilder(scene,building){
     if(street)for(const key of ['wall','window','light']){
       const main=batches.get(key),trim=batches.get(key+'-small');
       if(!main||!trim||trim.index.length>300*3)continue;
-      const offset=main.type.length;
-      for(const attr of ['p','c','uv','type','rooms'])main[attr].push(...trim[attr]);
+      const offset=main.count;
+      main.count+=trim.count;
+      reserveVertices(main,main.count);
+      for(const [key,size] of vertexStreams){
+        main[key].set(trim[key].subarray(0,trim.count*size),offset*size);
+      }
+      main.rooms.push(...trim.rooms);
       for(const i of trim.index)main.index.push(offset+i);
       batches.delete(key+'-small');
     }
     const meshes=[],shared=new Map();
     for(const [id,b] of batches){
       const geometry=new T.BufferGeometry();
-      const attr=(k,a,sz)=>geometry.setAttribute(k,new T.Float32BufferAttribute(a,sz));
+      const attr=(k,a,sz)=>geometry.setAttribute(k,new T.Float32BufferAttribute(a.subarray(0,b.count*sz),sz));
       attr('position',b.p,3);attr('color',b.c,3);attr('uv',b.uv,2);attr('finishType',b.type,1);
-      if(b.rooms.length)attr('roomData',b.rooms,2);
-      geometry.setIndex(b.index);geometry.computeVertexNormals();geometry.computeBoundingSphere();
+      if(b.rooms.length)geometry.setAttribute('roomData',new T.Float32BufferAttribute(b.rooms,2));
+      geometry.setIndex(b.index);finishShape(geometry);
       if(b.key==='wall'||b.key==='window')measureEdges(geometry);
       if(!shared.has(b.key))shared.set(b.key,finish(b.key,labels,building[6],skins,fixtures));
       const mesh=new T.Mesh(geometry,shared.get(b.key));

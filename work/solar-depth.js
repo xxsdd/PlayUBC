@@ -201,10 +201,40 @@ export function installSunFilter(chunks){
   return true;
 }
 
+// Submit the actual terrain program before building the rest of campus. The
+// driver can link it while JS generates buildings. Only the light counts,
+// fog and output colour space matter here. No shadow textures are rendered.
+// viewScope still waits for the real program (or a different variant if the
+// lighting changed) before presenting the first frame.
+export function prepareTerrain(renderer,mesh,camera,fog,quality){
+  if(!renderer.extensions.has('KHR_parallel_shader_compile'))return;
+  const rig=new T.Scene(),sun=new T.DirectionalLight(),street=new T.SpotLight();
+  rig.fog=fog;
+  sun.castShadow=street.castShadow=true;
+  rig.add(sun,street,new T.HemisphereLight());
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=T.PCFShadowMap;
+  installLightLoops(T.ShaderChunk);
+  if(useOuterSun(renderer,quality))rig.add(sun.clone());
+  const prior=renderer.getRenderTarget();
+  const target=quality==='eco'?null:new T.WebGLRenderTarget(1,1);
+  try{
+    renderer.setRenderTarget(target);
+    renderer.compile(mesh,camera,rig);
+    renderer.getContext().flush();
+  }finally{
+    renderer.setRenderTarget(prior);
+    target?.dispose();
+  }
+}
+
+function useOuterSun(renderer,quality){
+  return quality!=='eco'&&quality!=='balanced'&&renderer.capabilities.maxTextures>=16&&
+    renderer.capabilities.maxTextureSize>=2048&&installSunFilter(T.ShaderChunk);
+}
 export function outerSun(scene,renderer,quality){
   const ultra=quality==='ultra';
-  if(quality==='eco'||quality==='balanced'||!(renderer.capabilities.maxTextures>=16)||
-     renderer.capabilities.maxTextureSize<2048||!installSunFilter(T.ShaderChunk))return null;
+  if(!useOuterSun(renderer,quality))return null;
   const light=new T.DirectionalLight(0xffffff,0);
   light.name='Campus outer solar depth';
   const shadow=light.shadow;
