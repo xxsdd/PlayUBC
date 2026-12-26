@@ -434,7 +434,7 @@ export function campusRenderer(renderer,scene,camera,display,quality,progress){
     started=true;
     if(map)return draw();
     return scope(rank?hdr:null,draw,report);
-    function draw(){
+    function draw(reflection){
       if(display)display.stats.frames++;
       if(map||rank===0){renderer.render(scene,active);display?.present?.(sky,night,u.solar.value,0,0);return;}
       renderer.getDrawingBufferSize(screen);
@@ -455,8 +455,8 @@ export function campusRenderer(renderer,scene,camera,display,quality,progress){
       if(u.night.value!==night){temporal.reset();lastTime=-Infinity;}
       u.tier.value=quality.enhanced?2.25:rank;u.seconds.value=seconds;u.night.value=night;
       u.brilliance.value=1.028+.203*night+.105*sky.twilight.value;
-      if(display)mirror(renderer,scene,camera.position,seconds,rank,display.stats);
-      piperReflection(renderer,scene,camera,seconds,rank);
+      if(display)mirror(renderer,scene,camera.position,seconds,rank,display.stats,reflection);
+      piperReflection(renderer,scene,camera,seconds,rank,reflection);
       const fine=rank===3||quality.enhanced;
       temporal.begin(camera,w,h,seconds,fine&&w*h<=3686400,speed);
       renderer.setRenderTarget(hdr);renderer.render(scene,camera);

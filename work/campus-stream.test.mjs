@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import {viewScope,wallShell} from './shader-warmup.js';
 import {campusAmbience} from './campus-ambience.js';
+import {reflectSauder,piperReflection} from './south-pool.js';
 
 test('nearby materials compile once per target and the original scene survives a jump',async()=>{
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(61,1,.1,1200);
@@ -79,6 +80,173 @@ test('mobile jumps keep signs readable, then stream the original surface without
   assert.deepEqual(calls,[[m]]);
   finish();await new Promise(ok=>setImmediate(ok));
   scope(null,()=>assert.equal(wall.material,m));
+});
+
+// Three installs currentProgram when linking starts, before compileAsync settles.
+// Hold that promise open so every intermediate draw can be checked.
+function streamingScene(parallel,mobile){
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.1,1200);
+  const geometry=new T.BoxGeometry(),materials=new Map(),props=new Map(),ready=new Set(),jobs=[];
+  const saved={},output=mobile?null:{};
+  let target=saved;
+  const renderer={
+    extensions:{has:()=>parallel},properties:{get:m=>props.get(m)||{}},
+    getRenderTarget:()=>target,setRenderTarget:t=>{target=t},
+    compileAsync:group=>{
+      assert.equal(target,output);
+      const batch=group.children.map(o=>o.material);
+      assert.equal(batch.length,1);
+      const material=batch[0];
+      assert.ok(material.isMeshStandardMaterial);
+      assert.ok(!props.has(material),'a pending or ready material must not be resubmitted');
+      // Without KHR, Three reports isReady() immediately despite delaying
+      // the compileAsync callback. Do not switch until that promise settles.
+      props.set(material,{currentProgram:{isReady:()=>!parallel||ready.has(material)}});
+      return new Promise(resolve=>jobs.push({material,finish:async()=>{
+        ready.add(material);resolve();await new Promise(ok=>setImmediate(ok));
+      }}));
+    }
+  };
+  const scope=viewScope(renderer,scene,camera,mobile);
+  function add(x,z){
+    const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial());
+    mesh.position.set(x,0,z);materials.set(mesh,mesh.material);scene.add(mesh);
+    return mesh;
+  }
+  function frame(...visible){
+    assert.equal(scope(output,()=>{
+      assert.equal(target,saved);
+      for(const mesh of visible){
+        const original=materials.get(mesh);
+        if(ready.has(original))assert.equal(mesh.material,original);
+        else assert.ok(mesh.material.isMeshLambertMaterial,'draw a proxy until the shader is ready');
+      }
+      return 'painted';
+    }),'painted');
+    assert.equal(target,saved);
+    assert.equal(scene.matrixWorldAutoUpdate,true);
+    for(const [mesh,mat] of materials)assert.equal(mesh.material,mat);
+  }
+  async function drain(...visible){
+    for(let i=0;i<visible.length;i++){
+      for(let n=0;n<64&&!jobs.length;n++)frame(...visible);
+      assert.equal(jobs.length,1,'one material at a time');
+      const job=jobs.shift();
+      assert.ok(visible.some(mesh=>materials.get(mesh)===job.material));
+      frame(...visible);
+      assert.equal(jobs.length,0,'wait for the current compile without blocking draws');
+      await job.finish();
+    }
+    frame(...visible);
+    for(const mesh of visible)assert.ok(ready.has(materials.get(mesh)));
+  }
+  return {camera,add,frame,drain};
+}
+
+test('without parallel shader compilation, startup and long jumps still stream one material at a time',async()=>{
+  for(const mobile of [false,true]){
+    const {camera,add,drain}=streamingScene(false,mobile);
+    await drain(add(-1,-8),add(1,-8));
+    camera.position.z=-300;
+    await drain(add(-1,-310),add(1,-310));
+  }
+});
+
+test('mobile streams newly visible materials after an idle turn or a short move',async()=>{
+  const {camera,add,frame,drain}=streamingScene(true,true);
+  const behind=add(0,10),side=add(15,10),nearby=add(16,10);
+  // Leave any startup grace period before looking back.
+  for(let i=0;i<64;i++)frame();
+  camera.rotation.y=Math.PI;
+  await drain(behind);
+  for(let i=0;i<64;i++)frame(behind);
+  camera.position.x=15;
+  await drain(side,nearby);
+});
+
+test('plaza mirror skips the empty sky and reuses a still view, then refreshes on motion',()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(55,1,.1,500);
+  const water=new T.Mesh(new T.CircleGeometry(8.51,128),new T.ShaderMaterial());
+  water.rotation.x=-Math.PI/2;scene.add(water);reflectSauder(water);
+  const shadowMap={autoUpdate:true,needsUpdate:true};
+  let draws=0,target=null;
+  const renderer={getRenderTarget:()=>target,setRenderTarget:t=>{target=t},shadowMap,
+    render(){assert.equal(water.visible,false);draws++}};
+  camera.position.set(0,3,10);camera.lookAt(0,14,0);
+  const draw=seconds=>piperReflection(renderer,scene,camera,seconds,2);
+  draw(0);assert.equal(draws,0);
+  camera.lookAt(0,0,0);draw(.1);draw(.16);assert.equal(draws,1);
+  camera.position.x=.1;draw(.17);assert.equal(draws,2);
+  draw(.35);assert.equal(draws,3);
+  assert.equal(target,null);assert.equal(water.visible,true);
+  assert.deepEqual(shadowMap,{autoUpdate:true,needsUpdate:true});
+  water.geometry.dispose();
+});
+
+test('a building visible only in a reflection enters the same queue and is restored',async()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(),lens=camera.clone();
+  lens.rotation.y=Math.PI;lens.updateMatrixWorld();
+  const material=new T.MeshStandardMaterial({transparent:true,opacity:.4});
+  const pane=new T.Mesh(new T.BoxGeometry(),material);
+  pane.position.z=8;scene.add(pane);
+  const props=new Map(),jobs=[];
+  const renderer={
+    extensions:{has:()=>true},properties:{get:m=>props.get(m)||{}},
+    getRenderTarget:()=>null,setRenderTarget(){},
+    async compileAsync(group){
+      for(const o of group.children){
+        jobs.push(o.material);props.set(o.material,{currentProgram:{}});
+      }
+    }
+  };
+  const scope=viewScope(renderer,scene,camera);
+  for(let i=0;i<24;i++)scope(null,()=>{});
+  assert.equal(jobs.length,0);
+  function mirror(prepare){
+    assert.equal(pane.material,material);
+    scene.traverseVisible(prepare(lens));
+    return pane.material;
+  }
+  const proxy=scope(null,mirror);
+  assert.ok(proxy.isMeshBasicMaterial&&proxy.forceSinglePass);
+  assert.equal(proxy.opacity,.4);
+  assert.equal(pane.material,material);
+  assert.deepEqual(jobs,[material]);
+  await new Promise(ok=>setImmediate(ok));
+  assert.equal(scope(null,mirror),material);
+});
+
+test('a new fallback program gets time to link without stalling draws or delaying cached programs',async t=>{
+  let time=0,flushes=0;
+  t.mock.method(performance,'now',()=>time);
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(),program={},props=new Map();
+  const geometry=new T.BoxGeometry(),first=new T.MeshStandardMaterial(),second=first.clone();
+  const wall=new T.Mesh(geometry,first),other=new T.Mesh(geometry,second);
+  wall.position.z=other.position.z=-5;
+  scene.add(wall,other);
+  const renderer={
+    extensions:{has:()=>false},properties:{get:m=>props.get(m)||{}},info:{programs:[]},
+    getRenderTarget:()=>null,setRenderTarget(){},getContext:()=>({flush:()=>flushes++}),
+    async compileAsync(group){
+      assert.equal(group.children.length,1);
+      const m=group.children[0].material;
+      if(!this.info.programs.length)this.info.programs.push(program);
+      props.set(m,{currentProgram:program});
+    }
+  };
+  const scope=viewScope(renderer,scene,camera,true);
+  const frame=()=>scope(null,()=>[wall.material,other.material]);
+  for(let i=0;i<28;i++){
+    assert.ok(frame().every(m=>m.isMeshLambertMaterial));
+    await new Promise(ok=>setImmediate(ok));
+  }
+  assert.equal(props.size,2);
+  assert.equal(flushes,1);
+  time+=2000;
+  frame();
+  assert.deepEqual(frame(),[first,second]);
+  assert.equal(wall.material,first);
+  assert.equal(other.material,second);
 });
 
 test('the outdoor mix uses one bank, respects night and only plays nearby bus arrivals',async()=>{

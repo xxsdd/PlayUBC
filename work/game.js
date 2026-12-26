@@ -332,9 +332,8 @@ let metresPerPixel,previousSize='';
 function resize(){
   const width=Math.max(1,app.parentElement.clientWidth),height=Math.max(1,app.parentElement.clientHeight);
   const ratio=quality.ratio(window.devicePixelRatio,width,height);
-  if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
   const size=width+'x'+height+'@'+ratio;
-  if(size!==previousSize){renderer.setSize(width,height,false);display.resize?.();previousSize=size;}
+  if(size!==previousSize){renderer.setDrawingBufferSize(width,height,ratio);display.resize?.();previousSize=size;}
   camera.aspect=width/height;
   if(studyView)camera.fov=2*Math.atan(Math.tan(studyView.hfov*Math.PI/360)/camera.aspect)*180/Math.PI;
   camera.updateProjectionMatrix();
@@ -626,7 +625,11 @@ function frame(now){
     if(qualityFrame===2){stage(54,ui.graphics);resize()}
   }
   const seconds=(now-lastFrame)/1000;
-  if(!firstCampusFrame&&!loadingQuality)observeLightingFrame(seconds);
+  if(!firstCampusFrame&&!loadingQuality){
+    const economy=lightingBudget.economy;
+    observeLightingFrame(document.hidden||mapMode||interiors.room?0:seconds);
+    if(lightingBudget.quality==='auto'&&lightingBudget.economy!==economy)resize();
+  }
   updateFinishQuality();
   const dt=clamp(seconds,0,.075);lastFrame=now;
   if(network)time=Math.max(0,now/1000+clockOffset);else if(active)time+=dt;

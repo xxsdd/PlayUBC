@@ -15,12 +15,13 @@ export function reflectSauder(water){
   const centre=new T.Vector3(),plane=new T.Plane(),clip=new T.Vector4(),q=new T.Vector4();
   const flip=new T.Matrix4().makeScale(-1,1,1),reflect=new T.Matrix4().makeScale(1,-1,1);
   const horizon=new T.Vector3(0,1,0);
-  const lens=new T.Matrix4(),frustum=new T.Frustum(),basin=new T.Sphere(centre,10);
+  const lens=new T.Matrix4(),frustum=new T.Frustum(),lastLens=new T.Matrix4();
+  water.geometry.computeBoundingSphere();
   let host=water;
   while(host.parent)host=host.parent;
   // The root may not have been mounted when the basin is created.
   water.addEventListener('added',()=>{let scene=water;while(scene.parent)scene=scene.parent;basins.set(scene,draw)});
-  function draw(renderer,scene,camera,seconds,tier){
+  function draw(renderer,scene,camera,seconds,tier,reflection){
     amount.value=0;
     if(tier<1)return;
     water.updateWorldMatrix(true,false);
@@ -30,10 +31,18 @@ export function reflectSauder(water){
     camera.updateMatrixWorld();
     lens.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(lens);
-    if(!frustum.intersectsSphere(basin))return;
+    // The basin is a horizontal disk. A 20 m high bounding sphere used to
+    // request a full mirror pass even when looking above the fountain.
+    const radius=water.geometry.boundingSphere.radius*water.matrixWorld.getMaxScaleOnAxis();
+    for(const p of frustum.planes){
+      if(p.distanceToPoint(centre)<-radius*Math.hypot(p.normal.x,p.normal.z)-.05)return;
+    }
     amount.value=1-T.MathUtils.smoothstep(d,29,52);
-    if(seconds-previous<(tier===3?1/55:1/23)&&seconds>=previous&&target)return;
-    previous=seconds;
+    // Ripples and jets animate in the main pass. Reuse the reflected
+    // scene for a few frames when the camera and projection are identical.
+    const hz=tier===3?55:lastLens.equals(lens)?8:tier===1?14:23;
+    if(seconds-previous<1/hz&&seconds>=previous&&target)return;
+    previous=seconds;lastLens.copy(lens);
     const w=tier===3?1280:720;
     if(!target){
       target=new T.WebGLRenderTarget(w,Math.round(w/camera.aspect),{
@@ -60,10 +69,12 @@ export function reflectSauder(water){
     transform.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
     const shadow=renderer.shadowMap,auto=shadow.autoUpdate,dirty=shadow.needsUpdate;
     const old=renderer.getRenderTarget(),hidden=[];
-    scene.traverseVisible(obj=>{
-      if(obj===water||obj.isReflector||obj.material?.userData?.finishWater){obj.visible=false;hidden.push(obj)}
-    });
+    const preview=reflection?.(mirror);
     try{
+      scene.traverseVisible(obj=>{
+        if(obj===water||obj.isReflector||obj.material?.userData?.finishWater){obj.visible=false;hidden.push(obj)}
+        else preview?.(obj);
+      });
       shadow.autoUpdate=false;shadow.needsUpdate=false;
       renderer.setRenderTarget(target);renderer.render(scene,mirror);
     }finally{
@@ -75,6 +86,6 @@ export function reflectSauder(water){
   basins.set(host,draw);
   water.geometry.addEventListener('dispose',()=>{target?.dispose();basins.delete(host)});
 }
-export function piperReflection(renderer,scene,camera,seconds,tier){
-  basins.get(scene)?.(renderer,scene,camera,seconds,tier);
+export function piperReflection(renderer,scene,camera,seconds,tier,reflection){
+  basins.get(scene)?.(renderer,scene,camera,seconds,tier,reflection);
 }

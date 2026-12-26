@@ -1,4 +1,4 @@
-import {BufferAttribute,BufferGeometry,DynamicDrawUsage,Vector3,Frustum,Matrix4,Sphere,Box3,Group,MeshLambertMaterial,DoubleSide} from 'three';
+import {BufferAttribute,BufferGeometry,DynamicDrawUsage,Vector3,Frustum,Matrix4,Sphere,Box3,Group,MeshLambertMaterial,MeshBasicMaterial,DoubleSide} from 'three';
 
 // Split only the static, world-space terrain and facade index lists. A single
 // draw per material remains, but triangles in cells behind the camera are
@@ -90,18 +90,27 @@ export function viewScope(renderer,scene,camera,mobile=false){
   const facade=new MeshLambertMaterial({vertexColors:true,side:DoubleSide});
   const previous=new Vector3(Infinity,0,0),view=new Frustum(),matrix=new Matrix4();
   const parallel=renderer.extensions.has('KHR_parallel_shader_compile');
+  const progressive=!!(renderer.properties?.get&&renderer.compileAsync);
+  const batchSize=parallel&&!mobile?2:1;
   const batch=new Group();
   const previews=new WeakMap(),waiting=new Map(),pending=new Set();
+  const linking=new Map();
   let delay=0;
-  function warmGrove(){
-    // Alpha-cut foliage cannot use a solid proxy. Prepare one example of
-    // each shared canopy shader, even when the grove starts out of view.
+  function warmShared(){
+    // Canopies and instanced street details can appear all at once on a
+    // turn. Prime their shared variants, including the foliage depth pass.
     const seen=new Set();
     scene.traverse(o=>{
-      if(!o.userData.sharedFoliage)return;
-      if(seen.has(o.material)||prepared.get(o)===o.material)return;
-      seen.add(o.material);
-      const leaf=Object.create(o);leaf.children=[];batch.children.push(leaf);
+      const street=o.isInstancedMesh&&o.material?.isMeshLambertMaterial&&!o.userData.groundDetail;
+      if(!o.userData.sharedFoliage&&!o.isSkinnedMesh&&!street)return;
+      if(!seen.has(o.material)&&prepared.get(o)!==o.material){
+        seen.add(o.material);
+        const leaf=Object.create(o);leaf.children=[];batch.children.push(leaf);
+      }
+      if(o.userData.sharedFoliage&&o.customDepthMaterial&&!seen.has(o.customDepthMaterial)){
+        seen.add(o.customDepthMaterial);
+        const depth=Object.create(o);depth.children=[];depth.material=o.customDepthMaterial;batch.children.push(depth);
+      }
     });
   }
   let prepared=new WeakMap(),lastTarget;
@@ -161,42 +170,76 @@ export function viewScope(renderer,scene,camera,mobile=false){
     const grass=o.userData.groundDetail;
     if(!grass&&(!o.isMesh||o.isSkinnedMesh||o.isBatchedMesh||!m?.isMeshStandardMaterial||
         m.alphaTest>0||o.name.endsWith('/sign')))return;
+    const program=renderer.properties.get(m).currentProgram;
+    const compiling=pending.has(m)||(!parallel&&linking.has(program));
+    if(!compiling&&program)return;
     if(!o.layers.test(camera.layers)||o.frustumCulled&&!view.intersectsObject(o))return;
-    if(!pending.has(m)&&renderer.properties.get(m).currentProgram)return;
-    if(!pending.has(m)&&!waiting.has(m)){
-      const leaf=Object.create(o);
-      leaf.children=[];leaf.material=m;leaf.geometry=o.geometry;
+    if(!compiling&&!waiting.has(m)){
       const g=o.geometry;
       if(!g.boundingBox)g.computeBoundingBox();
-      leaf.priority=grass?12:box.copy(g.boundingBox).applyMatrix4(o.matrixWorld).distanceToPoint(camera.position);
-      waiting.set(m,leaf);
+      const priority=grass?12:box.copy(g.boundingBox).applyMatrix4(o.matrixWorld).distanceToPoint(camera.position);
+      waiting.set(m,{o,priority});
     }
     // The draped lawn is already present. Do not draw uncut litter cards
     // or blades until their first alpha-tested program is usable.
     if(grass){hidden.push(o);o.visible=false;return}
     let proxy=previews.get(m);
     if(!proxy){
-      proxy=new MeshLambertMaterial({vertexColors:m.vertexColors,side:DoubleSide,
+      // A temporary translucent finish must not compile two new lighting
+      // passes just to cover the time it takes to prepare the real glass.
+      const Surface=m.transparent?MeshBasicMaterial:MeshLambertMaterial;
+      proxy=new Surface({vertexColors:m.vertexColors,side:DoubleSide,
         transparent:m.transparent,depthWrite:m.depthWrite});
+      proxy.forceSinglePass=true;
       previews.set(m,proxy);
     }
-    proxy.color.copy(m.color);proxy.emissive.copy(m.emissive);
+    proxy.color.copy(m.color);proxy.emissive?.copy(m.emissive);
     proxy.emissiveIntensity=m.emissiveIntensity;proxy.opacity=m.opacity;
     exchange(o,proxy);
   }
+  function inspect(o){
+    detail(o);
+    if(progressive&&o.visible)preview(o);
+  }
+  // A reflection can see cold surfaces behind the player. Share the queue
+  // and temporary swaps with the main pass, using the mirror's own frustum.
+  function reflection(lens){
+    view.setFromProjectionMatrix(matrix.multiplyMatrices(lens.projectionMatrix,lens.matrixWorldInverse));
+    return preview;
+  }
   function stream(target){
+    if(linking.size){
+      const now=performance.now();
+      for(const [program,until] of linking)if(now>=until)linking.delete(program);
+    }
     if(delay>0){delay--;return}
-    if(pending.size||!waiting.size)return;
-    const next=Array.from(waiting.values()).sort((a,b)=>a.priority-b.priority);
-    for(const leaf of next){
-      waiting.delete(leaf.material);pending.add(leaf.material);batch.children.push(leaf);
-      if(batch.children.length===4)break;
+    if(pending.size||!waiting.size||linking.size>=3)return;
+    while(waiting.size&&batch.children.length<batchSize){
+      let material,nearest;
+      for(const [m,item] of waiting){
+        if(!nearest||item.priority<nearest.priority){material=m;nearest=item}
+      }
+      const leaf=Object.create(nearest.o);
+      leaf.children=[];leaf.material=material;
+      waiting.delete(material);pending.add(material);batch.children.push(leaf);
     }
     const prior=renderer.getRenderTarget();
     try{
       renderer.setRenderTarget(target);
+      const count=renderer.info?.programs?.length;
       renderer.compileAsync(batch,camera,scene).catch(e=>console.warn('Material streaming',e))
         .finally(()=>pending.clear());
+      // Without KHR, Three resolves after 10 ms even if linking still takes
+      // another second. Give only newly linked programs a head start. All
+      // materials sharing one program can use it together after this grace
+      // period. Never block the frame to query the driver's link status.
+      if(!parallel&&renderer.info?.programs?.length>count){
+        const leaf=batch.children[0],program=renderer.properties.get(leaf.material).currentProgram;
+        if(program){
+          renderer.getContext().flush();
+          linking.set(program,performance.now()+(leaf.userData.campusGrid?1550:1100));
+        }
+      }
     }catch(e){pending.clear();throw e}
     finally{renderer.setRenderTarget(prior)}
   }
@@ -213,17 +256,14 @@ export function viewScope(renderer,scene,camera,mobile=false){
     try{
       camera.updateMatrixWorld();
       view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-      scene.traverseVisible(detail);
-      const progressive=parallel&&renderer.properties;
-      if(progressive&&(jump||delay||waiting.size||pending.size)){
-        if(jump)delay=changed?18:3;
-        waiting.clear();
-        scene.traverseVisible(preview);
-        if(!changed)stream(target);
-      }
+      // Turns and short movements can expose cold surfaces too. Rebuild
+      // only the visible queue in the existing LOD traversal.
+      if(jump)delay=changed?18:3;
+      waiting.clear();
+      scene.traverseVisible(inspect);
       if(jump&&parallel&&(changed||!progressive)){
         scene.traverseVisible(prepare);
-        if(mobile)warmGrove();
+        warmShared();
         if(batch.children.length){
           // compileAsync submits the batch before returning; only polling
           // continues asynchronously. Restore live objects immediately.
@@ -235,7 +275,11 @@ export function viewScope(renderer,scene,camera,mobile=false){
           }finally{renderer.setRenderTarget(prior)}
         }
       }
-      return draw();
+      // Upload the previous batch's newly visible textures before issuing
+      // more driver work. Canvas uploads may synchronously drain the queue.
+      const result=draw(progressive?reflection:undefined);
+      if(progressive&&!changed)stream(target);
+      return result;
     }finally{
       scene.matrixWorldAutoUpdate=auto;
       batch.children.length=0;

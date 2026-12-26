@@ -243,6 +243,14 @@ function plantedAt(x,z){
   }
   return siteClass(x,z)===3;
 }
+// A single streaming step can ask about the same road thousands of times.
+// Bin segments with their full shoulder so distant lanes never need a
+// projection, while retaining the exact distance test at the pavement edge.
+const shoulder=3.26,exchangeGrid=plantingGrid();
+for(const road of exchange.roads)for(let i=1;i<road.length;i++){
+  const [x,z]=road[i-1],[X,Z]=road[i],dx=X-x,dz=Z-z;
+  exchangeGrid.insert(x,z,X,Z,shoulder,{x,z,dx,dz,length2:dx*dx+dz*dz||1});
+}
 function grassAt(x,z){
   const corridor=corridorGrassAt(x,z);
   if(corridor!==undefined)return corridor;
@@ -253,10 +261,10 @@ function grassAt(x,z){
   }
   if(!maskPixels)return false;
   if(x>=-80&&x<=120&&z>=-120&&z<=80){
-    for(const road of exchange.roads)for(let i=1;i<road.length;i++){
-      const a=road[i-1],b=road[i],dx=b[0]-a[0],dz=b[1]-a[1];
-      const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));
-      if((x-a[0]-dx*t)**2+(z-a[1]-dz*t)**2<3.26**2)return false;
+    const segments=exchangeGrid.at(x,z);
+    if(segments)for(const a of segments){
+      const u=x-a.x,v=z-a.z,t=Math.max(0,Math.min(1,(u*a.dx+v*a.dz)/a.length2));
+      if((u-a.dx*t)**2+(v-a.dz*t)**2<shoulder**2)return false;
     }
   }
   const survey=siteClass(x,z);
@@ -266,10 +274,7 @@ function grassAt(x,z){
 }
 function hash(x,z,s){const n=Math.imul(x,374761393)+Math.imul(z,668265263)+s;return ((Math.imul(n^(n>>>13),1274126177)>>>0)/4294967296);}
 
-// Raster masks describe the ground, including lawns hidden beneath roofs.
-// Index building plans and the raised granite runs once. Use actual paved
-// polygons where available; the centreline brush only fills survey gaps.
-function plantingClearance(){
+function plantingGrid(){
   const grid=new Map(),key=(x,z)=>Math.floor(x/12)*1024+Math.floor(z/12);
   function insert(x,z,X,Z,r,shape){
     for(let i=Math.floor((Math.min(x,X)-r)/12);i<=Math.floor((Math.max(x,X)+r)/12);i++)
@@ -279,6 +284,13 @@ function plantingClearance(){
         grid.get(id).push(shape);
       }
   }
+  return {insert,at:(x,z)=>grid.get(key(x,z))};
+}
+// Raster masks describe the ground, including lawns hidden beneath roofs.
+// Index building plans and the raised granite runs once. Use actual paved
+// polygons where available; the centreline brush only fills survey gaps.
+function plantingClearance(){
+  const {insert,at}=plantingGrid();
   for(const b of world.buildings){
     const plan=b[3],[x,z,X,Z]=bounds(plan[0]);
     insert(x,z,X,Z,.24,{plan,x,z,X,Z});
@@ -292,7 +304,7 @@ function plantingClearance(){
   for(const [,w,run] of world.roads)line(run,.5*w+.21,true);
   for(const run of headers.cm)line(run.map(([u,v])=>[baseX+(along*u+across*v)*.01,baseZ+(-across*u+along*v)*.01]),.305,false);
   return (x,z)=>{
-    const group=grid.get(key(x,z));
+    const group=at(x,z);
     if(!group)return true;
     let known;
     for(const obj of group){

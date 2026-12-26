@@ -159,6 +159,9 @@ export function vergeLitter(scene){
   };
   const parts=['Oak leaves','Fallen twigs','Paired seeds'].map((name,i)=>{
     const m=new T.InstancedMesh(model(i),material,i?360:1500);
+    // Allocate the tint attribute before the first shader warm-up. The
+    // mask arrives later and overwrites every live instance's colour.
+    m.setColorAt(0,new T.Color());
     m.name=name;m.frustumCulled=false;m.receiveShadow=true;m.userData.noAutoCast=true;
     m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.count=0;m.visible=false;scene.add(m);return m;
   });
