@@ -55,17 +55,44 @@ test('the fire trail follows the aim on both axes and expires independently of t
   draw(1.8);assert.equal(floor.instanceCount,base);
 });
 
-test('one grounded snow burst per cast, including when both echoes are present',t=>{
+test('only deliberate guard input places a shield, including during spawn immunity',t=>{
+  const {arena,stage,camera}=setup(t);
+  const self={hp:100,protect:3,x,y:floorAt(x,z),z,yaw:0};
+  const draw=time=>arena.draw({time,camera,third:true,id:'self',fighters:{self}});
+  const shields=()=>stage.children.filter(m=>m.material?.uniforms?.born&&m.visible);
+  draw(.1);assert.equal(shields().length,0);
+  self.shield=true;draw(.2);assert.equal(shields().length,1);
+  arena.effect({kind:'block',time:.25,from:[x,82,z+9],to:[x,82,z],target:'self'});
+  self.shield=false;draw(.32);assert.equal(shields().length,0);
+});
+
+test('newly emitted flame follows a travelling echo without dragging old fire across a swap',t=>{
+  const {arena,stage,camera}=setup(t);
+  const flame=stage.children.find(c=>c.geometry?.attributes.motion);
+  const y=floorAt(x,z),self={hp:100,x,y,z,cloneUntil:15,echo:[x,z,Math.PI/2,0,12]};
+  const draw=()=>arena.draw({time:.48,camera,third:true,id:'self',fighters:{self}});
+  arena.effect({kind:'flame',owner:'self',echo:1,time:0,from:[x,y+1.35,z],to:[x,y+1.35,z+15]});
+  draw();
+  const {origin}=flame.geometry.attributes;
+  const points=()=>Array.from({length:flame.geometry.instanceCount},(_,i)=>origin.getX(i));
+  const initial=points();
+  assert.ok(initial.some((v,i)=>v>x+1.25&&origin.getZ(i)<z+4));
+  self.echo=[x-29,z,Math.PI/2,.3,10];
+  draw();assert.deepEqual(points(),initial);
+});
+
+test('one full grounded snow burst at each independent cast origin',t=>{
   const {arena,stage,draw,camera}=setup(t);
   const floor=stage.children.find(c=>c.geometry?.attributes.stamp).geometry;
   const base=floor.instanceCount;
-  for(const echo of [-1,0,1]){
-    const from=[x+echo*1.65,81,z];
+  for(const echo of [0,1]){
+    const from=[x+echo*14,81,z];
     arena.effect({kind:'burst',echo,time:0,from,to:from});
   }
   draw(.68);
-  assert.equal(floor.instanceCount,base+1);
-  assert.equal(floor.attributes.stamp.getX(base),x);
+  assert.equal(floor.instanceCount,base+2);
+  assert.deepEqual([base,base+1].map(i=>floor.attributes.stamp.getX(i)).sort((a,b)=>a-b),[x,x+14]);
+  assert.equal(floor.attributes.stamp.getZ(base),floor.attributes.stamp.getZ(base+1));
   camera.position.x+=WATCH+20;draw(.7);
   assert.equal(stage.visible,false);
   camera.position.x=x;draw(.72);

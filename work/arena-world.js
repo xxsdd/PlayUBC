@@ -240,65 +240,6 @@ function bunkers(parent,clock){
   };
 }
 
-// Dry brush bundles taper independently around a hand-drawn wave. Paint
-// them once for the room. The shader handles motion and local ink strikes.
-function breaker(){
-  const c=document.createElement('canvas');
-  c.width=globalThis.__ubcMobile?512:1024;c.height=c.width;
-  const g=c.getContext('2d');
-  g.scale(c.width/1000,c.height/800);
-  let seed=137;
-  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  const black='#091118',white='#f9f6ee',red='#df2c21';
-  function wave(steps){
-    const path=new T.CatmullRomCurve3(steps.map(a=>point(...a)),false,'catmullrom');
-    const pts=path.getPoints(96);
-    const row=pts.map(({x,y,z},i)=>{
-      const a=pts[Math.max(0,i-1)],b=pts[Math.min(96,i+1)];
-      const k=z/Math.hypot(b.x-a.x,b.y-a.y);
-      return [x,y,k*(a.y-b.y),k*(b.x-a.x)];
-    });
-    function drag(col,o,w,alpha,start=0,end=96){
-      g.beginPath();g.fillStyle=col;g.globalAlpha=alpha;
-      const t=rand()*6.28;
-      for(const s of [-1,1]){
-        for(let i=s<0?start:end;s<0?i<=end:i>=start;i-=s){
-          const [x,y,n,m]=row[i];
-          const pressure=Math.sin(Math.PI*(i-start)/(end-start));
-          const v=o+.05*Math.sin(i*.29+t)+s*w*(.94+.13*rand())*Math.sqrt(pressure)+rand()*.045;
-          g.lineTo(x+n*v,y+m*v);
-        }
-      }
-      g.fill();
-    }
-    drag(white,0,1.53,.36);drag('#37424b',0,1.34,.53);
-    drag(black,-.14,1.1,.95);drag(black,.04,.88,.95);
-    for(let i=0;i<96;i++){
-      const a=Math.floor(rand()*76),b=Math.min(96,a+8+Math.floor(rand()*58));
-      const o=(rand()-.5)*2.65;
-      const light=o>.69||o<-.93||i%4===1;
-      drag(light?white:black,o,(.01+.079*rand()**3)*(light?1:2),.42+.58*rand(),a,b);
-    }
-    drag(red,-1.05,.041,.89,29,72);drag(red,-.94,.016,.94,43,83);
-    for(let i=0;i<157;i++){
-      const [x,y,n,m]=row[Math.floor(rand()*95)];
-      const v=(rand()<.5?-1:1)*(1+rand()**2*1.87);
-      const r=.85+rand()**5*6;
-      g.globalAlpha=.43+.56*rand();
-      g.fillStyle=i%14===1?red:i%3?black:white;
-      g.beginPath();g.ellipse(x+n*v,y+m*v,r*1.6,r,Math.atan2(n,-m)+.51*rand(),0,tau);g.fill();
-    }
-  }
-  wave([[780,567,1],[627,674,25],[399,694,49],[190,615,55],[105,426,61],
-    [159,230,78],[310,134,61],[453,145,40],[517,208,27],[494,256,15],[448,248,8],[454,222,1]]);
-  wave([[142,406,1],[199,208,36],[317,95,30],[480,68,14],[596,84,7],[677,59,1]]);
-  wave([[201,588,1],[167,432,37],[237,312,30],[319,288,18],[351,321,9],[326,337,1]]);
-  wave([[358,751,1],[629,698,29],[814,592,53],[884,435,47],[844,322,20],[796,312,11],[793,347,1]]);
-  wave([[102,442,1],[177,303,12],[252,222,18],[353,186,13],[415,203,9],[438,242,1]]);
-  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
-  return map;
-}
-
 function guards(parent,clock){
   // The room protects 75 degrees either side of forward, never the back.
   const geo=new T.PlaneGeometry(1,1,36,8),pos=geo.attributes.position;
@@ -308,7 +249,6 @@ function guards(parent,clock){
     pos.setXYZ(i,radius*Math.sin(a),h,radius*Math.cos(a)-.062*h*h);
   }
   const meshes=[],blocks=new Map();
-  let painting;
   return (fighters,id,third,events,roots)=>{
     let n=0;
     blocks.clear();
@@ -317,62 +257,47 @@ function guards(parent,clock){
       if(!last||e.time>last.time||e.time===last.time&&!e.echo)blocks.set(e.target,e);
     }
     for(const key in fighters){
-      const f=fighters[key],e=blocks.get(key),ward=f.shield?1:f.protect>clock.value?.42:0;
-      if(!f.hp||!ward&&!e)continue;
+      const f=fighters[key],e=blocks.get(key);
+      if(!f.hp||!f.shield)continue;
       if(n>=32)break;
       if(!meshes[n]){
         const mat=screen(clock,`
-          uniform sampler2D painting;
-          uniform float view,ward,born;
+          uniform float view,born;
           void main(){
-            vec2 q=st-.5;
-            float age=max(0.,clock-born),t=max(0.,clock-strike.w);
-            float fall=1.-smoothstep(.03,.49,t);
-            vec2 d=st-strike.xy;
-            float r=length(d);
-            float run=grain(st*vec2(.045,.068)-clock*.056);
-            float surge=0.,spray=0.,drops=0.;
-            vec2 uv=st;
-            if(fall>0.){
-              vec2 ray=d/(r+.001);
-              float streak=grain(ray*.096)+.5*grain(ray*.21);
-              float front=r-(.035+.69*t)*(.77+streak*.73);
-              float dust=grain(d*.36-ray*t*.33);
-              surge=fall*exp(-abs(front+.033*dust)*45.);
-              spray=fall*smoothstep(.14,.4,streak)*(1.-smoothstep(-.038,.01,front));
-              drops=fall*smoothstep(.21,.39,dust)*(1.-smoothstep(.009,.14,abs(front)));
-              uv-=ray*surge*.056;
-            }
-            // Ink rises from below the hands. Flow along the stroke, then
-            // feather its outside edge into a wash without filling the gap.
-            vec2 flow=vec2(-q.y,q.x);
-            uv+=flow*(.086*sin(clock*2.8-q.y*5.)+run*.059-.22*exp(-12.*age));
-            uv+=.013*vec2(run,grain(st*.081+vec2(0.,clock*.066)));
-            float speck=grain(uv*.47+vec2(.0,-clock*.018));
-            vec4 paint=texture2D(painting,uv+.005*speck);
-            float plume=texture2D(painting,uv+flow*.09+run*.054,2.).a;
-            float foam=smoothstep(.33,.45,speck)*smoothstep(.09,.52,plume);
-            vec3 colour=mix(vec3(.28,.31,.32),paint.rgb,paint.a);
-            colour=mix(colour,vec3(.003,.006,.009),drops);
-            colour=mix(colour,vec3(.94,.94,.88),max(foam,surge));
-            colour=mix(colour,vec3(1.04,.038,.014),spray);
-            float opening=smoothstep(-.36,.05,age*4.2-st.y+.13*run);
-            float a=(paint.a+plume*.21+foam)*opening*ward+spray+.79*surge+drops;
-            if(view>0.){
-              vec3 eye=(viewMatrix*vec4(world,1.)).xyz;
-              a*=smoothstep(.047,.13,length(eye.xy)/max(-eye.z,.001));
-            }
-            a*=1.-smoothstep(.425,.5,max(abs(q.x),abs(q.y)));
-            gl_FragColor=vec4(colour,min(.97,a)*(view>1.?.39:1.));
-          `,{view:{value:1},ward:{value:1},born:{value:0},painting:{value:painting??=breaker()}});
+            vec2 p=st*2.-1.;
+            float x=abs(p.x);
+            // One unbroken surface. Faceted shoulders and a descending keel.
+            float crown=p.y+.18*x+.39*max(0.,x-.69);
+            float keel=-p.y+.52*x+.25*x*x;
+            float d=1.-max(max(crown,keel),x-.08*min(p.y,0.));
+            if(d<=0.)discard;
+            float open=smoothstep(0.,.17,clock-born);
+            float v=p.y-.46*x-.24*x*x;
+            float haze=grain(vec2(p.x*.042,v*.027-.024*clock));
+            float silk=grain(vec2(p.x*.05,v*.29-.043*clock));
+            float veil=smoothstep(-.8,-.07,-v-.86+.24*haze+.09*silk);
+            // Ice rising from the rim. Leave the sight line translucent.
+            float ice=1.-smoothstep(.04,.31,d+.12*haze+.054*silk);
+            float glint=exp(-49.*sq(v+.87-.14*sin(clock*2.)+.11*haze));
+            float lip=1.-smoothstep(.007,.027,d);
+            float age=clock-strike.w,r=length((st-strike.xy)*vec2(3.59,2.9));
+            float pulse=(exp(-2.4*r)+1.6*exp(-38.*sq(r-age*5.8)))*exp(-5.*max(0.,age));
+            float sheen=exp(-23.*sq(p.x+.28*p.y-.62*sin(clock*1.42)));
+            vec3 tint=mix(vec3(.006,.087,.145),vec3(.028,.54,.59),.31+.42*veil+.22*sheen+.4*haze);
+            tint+=vec3(.39,.85,.89)*(ice*(.76+.57*silk)+.34*glint);
+            tint=mix(tint,vec3(1.,.83,.48),lip);
+            tint+=vec3(.86,1.,1.)*pulse;
+            float opacity=(view<.5?.49:view<1.5?.29:.16)+.18*veil+.34*ice+.12*sheen+.09*haze;
+            float a=mix(opacity,.94,lip)+pulse*.77;
+            gl_FragColor=vec4(tint,min(.96,a)*(.38+.62*open)*smoothstep(0.,.009,d));
+          `,{view:{value:1},born:{value:0}});
         meshes.push(place(parent,geo,mat,13));
       }
       const mesh=meshes[n++],u=mesh.material.uniforms;
-      if(!mesh.visible||mesh.userData.owner!==key||ward!==u.ward.value)u.born.value=clock.value;
+      if(!mesh.visible||mesh.userData.owner!==key)u.born.value=clock.value;
       mesh.userData.owner=key;mesh.visible=true;
       const root=roots?.get(key);
       u.view.value=key!==id?0:third&&root?.visible?1:2;
-      u.ward.value=ward;
       const p=root?.visible?root.position:f,yaw=root?.visible?root.rotation.y:f.yaw;
       mesh.position.set(p.x,p.y+lift,p.z);mesh.rotation.y=yaw;
       const hit=u.strike.value;
@@ -394,8 +319,9 @@ function guards(parent,clock){
 
 // Reuse the campus student's actual articulated mesh parts and instance each
 // across active decoys. No copied textures, skeletons, nametags or shadows.
-function doubles(parent,clock){
-  const parts=new Map(),pose=new T.Object3D(),inverse=new T.Matrix4(),matrix=new T.Matrix4();
+function doubles(parent,clock,student){
+  let body;
+  const parts=new Map(),pose=new T.Object3D(),matrix=new T.Matrix4();
   const anchor=new T.Color();
   const frustum=new T.Frustum(),bounds=new T.Sphere(point(),1.45);
   const mat=screen(clock,`
@@ -427,31 +353,50 @@ function doubles(parent,clock){
     `,{},false);
   mat.depthWrite=true;
   const limit=globalThis.__ubcMobile?4:10;
-  return (roots,fighters,id,camera)=>{
+  return (fighters,id,camera,events)=>{
     for(const mesh of parts.values())mesh.count=0;
     let used=0,ready=false;
-    // Keep the local pair visible when several players summon at once.
+    // Keep the local echo visible when several players summon at once.
     for(const key of [id,...Object.keys(fighters).filter(key=>key!==id)]){
       if(!fighters[key])continue;
       const f=fighters[key],left=f.cloneUntil-clock.value;
-      if(!f.hp||!(left>0)||used>=limit)continue;
-      const root=roots?.get(key);if(!root)continue;
+      if(used>=limit)break;
+      if(!f.hp||!(left>0))continue;
+      if(!f.echo||!student)continue;
       // Cull each remote body before packing parts into shared batches.
       if(key!==id&&!ready){
         camera.updateWorldMatrix(true,false);
         frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
         ready=true;
       }
-      let posed=false;
-      for(const {x,y,z} of echoOrigins(f,clock.value)){
+      for(const {x,y,z,yaw,moving} of echoOrigins(f,clock.value)){
         bounds.center.set(x,y+.94,z);
         if(key!==id&&!frustum.intersectsSphere(bounds))continue;
-        if(!posed){
-          root.updateWorldMatrix(true,true);inverse.copy(root.matrixWorld).invert();
-          posed=true;
+        // Re-pose a single shared rig at absolute gait phase. No owner transform
+        // is read, including when the owner dodges, jumps or leaves the view.
+        body??=student();
+        const root=body.group;
+        let facing=yaw,combat=null;
+        for(let i=events.length-1;i>=0;i--){
+          const e=events[i];
+          if(!e.echo||e.owner!==key||e.time<f.echo[3])continue;
+          const age=clock.value-e.time;
+          const end=e.kind==='flame'?.93:e.kind==='burst'?1.15:e.kind==='bolt'?.28:0;
+          if(age<0||age>=end)continue;
+          const dx=e.to[0]-e.from[0],dz=e.to[2]-e.from[2];
+          const weight=Math.min(1,age/(end*.14),(end-age)/(end*.34));
+          if(dx||dz){
+            const delta=Math.atan2(dx,dz)-yaw;
+            facing+=Math.atan2(Math.sin(delta),Math.cos(delta))*weight;
+          }
+          combat={pitch:Math.atan2(e.to[1]-e.from[1],Math.hypot(dx,dz)),
+            cast:weight,guard:0,flame:e.kind==='flame'?weight:0,burst:e.kind==='burst'?weight:0};
+          break;
         }
+        body.step((clock.value-f.echo[3])*10.9,moving?1:0,true,0,combat);
+        root.updateWorldMatrix(true,true);
         pose.position.set(x,y,z);
-        pose.rotation.y=f.yaw;pose.updateMatrix();
+        pose.rotation.y=facing;pose.updateMatrix();
         // Pack height, lateral brush coordinate and lifetime in the instance attribute.
         anchor.setRGB(y,x+.77*z,left);
         root.traverse(child=>{
@@ -465,7 +410,7 @@ function doubles(parent,clock){
             mesh.userData.noAutoCast=true;parent.add(mesh);parts.set(geo,mesh);
           }
           if(mesh.count<mesh.instanceMatrix.count){
-            matrix.multiplyMatrices(inverse,child.matrixWorld).premultiply(pose.matrix);
+            matrix.multiplyMatrices(pose.matrix,child.matrixWorld);
             mesh.setColorAt(mesh.count,anchor);
             mesh.setMatrixAt(mesh.count++,matrix);
           }
@@ -484,14 +429,14 @@ function doubles(parent,clock){
 }
 
 // Summon splash only. Character meshes use the room's cloneUntil deadline.
-const life={bolt:.46,flame:1.68,dodge:.43,block:.54,hit:.42,burst:1.65,clone:.7};
-export function arenaWorld(scene){
+const life={bolt:.46,flame:1.68,dodge:.54,swap:.68,block:.54,hit:.42,burst:1.65,clone:.7};
+export function arenaWorld(scene,student){
   const clock={value:0},events=[];
   let parent,wallImpact,shields,decoys,fx;
   function build(){
     parent=new T.Group();parent.name='Stadium arena';scene.add(parent);
     perimeter(parent,clock);wallImpact=bunkers(parent,clock);shields=guards(parent,clock);
-    decoys=doubles(parent,clock);fx=arenaEffects(parent);
+    decoys=doubles(parent,clock,student);fx=arenaEffects(parent);
   }
   function clear(){
     events.length=0;
@@ -517,17 +462,7 @@ export function arenaWorld(scene){
       if(age>life[e.kind]||age<-.6){events.splice(i--,1);continue}
       if(e.kind==='bolt'||e.kind==='flame')wallImpact(e.to,e.time);
     }
-    // Smooth the echo body and foot trails together. Impacts keep room coordinates.
-    let poses;
-    for(const [key,root] of roots||[]){
-      const f=fighters[key],p=root.position;
-      if(f?.cloneUntil>time&&Math.hypot(p.x-f.x,p.z-f.z)<2){
-        poses??={...fighters};
-        poses[key]={...f,x:p.x,y:p.y,z:p.z,yaw:root.rotation.y};
-      }
-    }
-    if(poses)fighters=poses;
-    shields(fighters,id,third,events,roots);decoys(roots,fighters,id,camera);
+    shields(fighters,id,third,events,roots);decoys(fighters,id,camera,events);
     fx(events,time,id,third,fighters);
   }
   return {draw,effect,clear};

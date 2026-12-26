@@ -2,11 +2,12 @@ import * as T from 'three';
 import {winterInk} from './arena-lotus.js';
 import {plumMap} from './arena-plum.js';
 import {fireJets} from './arena-jet.js';
-import {DEM,floorAt,RANGE,WALLS,echoOrigins} from './arena-rules.js';
+import {DEM,floorAt,RANGE,WALLS,echoOrigins,ECHO_SPEED} from './arena-rules.js';
 
 // All impacts, sparks and tracers share one depth-tested billboard batch.
 const tau=Math.PI*2,fade=x=>Math.max(0,Math.min(1,x));
 const frost=[.62,.85,1],ink=[.003,.005,.012],white=[1,.995,.98];
+const jade=[.026,.69,.81],gold=[1,.51,.13];
 const ember=[1,.24,.023],rose=[.96,.009,.037];
 function grain(){
   // Fixed turbulence tile. The seed is visual only and shared across clients.
@@ -242,6 +243,14 @@ export function arenaEffects(parent){
         }else if(mode==0.){
           a*=.26*(1.-d)*exp(-4.*d);
           gl_FragColor=vec4(tint.rgb,0.);
+        }else if(mode==5.){
+          // Bright faceted seed and four small rays at a bolt's point.
+          vec2 v=abs(uv);
+          float facet=v.x+.67*v.y;
+          float core=1.-smoothstep(.18,.29,facet);
+          float star=exp(-53.*min(v.x,v.y))*(1.-d);
+          a*=max(core,star)+.38*exp(-5.*d);
+          gl_FragColor=vec4(mix(tint.rgb,vec3(1.),core),.65*core);
         }else if(mode==4.){
           float angle=fract(kind)*15.708;
           vec2 v=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*uv;
@@ -298,13 +307,11 @@ export function arenaEffects(parent){
   }
   function nova(x,y,z,t,side,seed){
     const ground=floorAt(x,z),age=t-.165;
-    if(!side){
-      floor.seal(x,z,t,seed);
-      const flash=fade(1-Math.abs(age)*5.4);
-      floor.add(x,z,3.2,rose,flash*.33);
-      dot(x,ground+.26,z,2.48,rose,flash*.89);
-      dot(x,ground+.14,z,1.06,white,flash);
-    }
+    floor.seal(x,z,t,seed);
+    const flash=fade(1-Math.abs(age)*5.4);
+    floor.add(x,z,3.2,rose,flash*.33);
+    dot(x,ground+.26,z,2.48,rose,flash*.89);
+    dot(x,ground+.14,z,1.06,white,flash);
     if(t<.43)for(let i=0;i<(side?6:18);i++){
       const a=seed+2.4*i,s=fade((t-(i%5)*.009)*4.7),r=(.5+.99*sin(i)**2)*s;
       const X=x+r*cos(a),Z=z+r*sin(a),Y=ground+.14+s*(.25+1.41*cos(i)**2);
@@ -315,7 +322,7 @@ export function arenaEffects(parent){
     if(age<=0)return;
     // Carry a ragged bank of wet pigment along the front. Break it into
     // smaller plumes so the feet and the far side stay visible through gaps.
-    if(!side&&age<.93)for(let i=0;i<(lite?54:108);i++){
+    if(age<.93)for(let i=0;i<(lite?54:108)*(side?.65:1);i++){
       const a=seed+i*2.39996,h=.5+.5*sin(9.17*i),q=.5+.5*sin(a*19.);
       const v=fade((age-h*.135)/(.4+.39*q)),k=1-(1-v)**3;
       if(v<=0||v>=1)continue;
@@ -327,11 +334,11 @@ export function arenaEffects(parent){
     }
     // The darker ink settles first. Small snowflakes and plum petals lag
     // behind in the air, leaving a readable footprint even from overhead.
-    for(let i=0;i<(side?32:lite?174:418);i++){
+    for(let i=0;i<(side?(lite?98:244):lite?174:418);i++){
       const a=i*2.39996+seed,q=.5+.5*cos(i*19.27),h=.5+.5*sin(i*5.37+seed);
       const v=fade((age-h*.23)/(.43+.86*q));
       if(v<=0||v>=1)continue;
-      const r=(side?3.1:RANGE.burst)*(.17+.83*h)*(1-(1-v)**4);
+      const r=RANGE.burst*(.17+.83*h)*(1-(1-v)**4);
       const X=x+cos(a)*r+v*v*.61,Z=z+sin(a)*r;
       const f=fade(7*v)*fade(3.4*(1-v)),Y=floorAt(X,Z)+.084+v*(1-v)*(.78+6.6*q*q);
       if(i%7===0){petal(X,Y,Z,.04+.083*h,f,a+v*7);continue}
@@ -341,36 +348,37 @@ export function arenaEffects(parent){
       if(v<.32)line(X,Y,Z,X-cos(a)*.41*h,Y-.06,Z-sin(a)*.41*h,.011,col,f*(1-3*v));
     }
   }
-  function event(e,t,self){
+  function event(e,t,self,owner){
     const [x,y,z]=e.from,[X,Y,Z]=e.to,side=e.echo||0,seed=(e.seq||0)*1.863+side;
     const dx=X-x,dy=Y-y,dz=Z-z;
     if(e.kind==='burst'){nova(x,y,z,t,side,seed);return}
-    if(e.kind==='dodge'){
-      const f=fade(1-t/.43);
-      for(let i=0;i<9;i++){
-        const a=seed+i*1.4;
-        path([ink,ink,white,rose][i%4],f,i%4<2?.27:.078,14,u=>{
-          const v=t+(1-t)*u,k=a+u*3;
-          return [x+dx*v+.38*cos(k),y+.28+i*.15+.22*sin(k)+.24*sin(u*4),z+dz*v+.38*sin(k)];
-        });
+    if(e.kind==='dodge'||e.kind==='swap'||e.kind==='clone'){
+      const dash=e.kind==='dodge',swap=e.kind==='swap';
+      const f=fade(1-t/(dash?.54:.67));
+      // Two separate splashes for an exchange. Never draw a cut through cover.
+      for(let k=0;k<=(dash||swap?1:0);k++){
+        const px=k?X:x,pz=k?Z:z,py=floorAt(px,pz);
+        const hue=k?jade:swap?rose:ink;
+        floor.add(px,pz,1.9,hue,.82*f);
+        dot(px,py+.68,pz,1.33,k?frost:rose,f*f);
+        for(let i=0;i<(lite?13:24);i++){
+          const a=seed+2.4*i,q=.5+.5*sin(i*7),v=1-f;
+          const r=.17+.25*q+(.57+.38*q)*(1-f**3);
+          const h=(k?f:v)*(.63+1.71*q);
+          const U=px+cos(a+v)*r,V=pz+sin(a+v)*r;
+          const col=i%5===2?white:i%2?hue:ink;
+          dot(U,py+h,V,(.19+.38*q)*f,col,.66*f,3+q*.33);
+          if(i%3)petal(U,py+.05+h,V,.059+.038*q,f,a+t*9);
+          else line(U,py+h,V,U,py+h+.41*f,V,.035,col,f);
+        }
       }
-      splatter(x,y+.72,z,seed,t,20,4,ink);
-      return;
-    }
-    if(e.kind==='clone'){
-      if(t<.7){
-        const f=fade(1-t/.7);
-        const d=1.68*(1-(1-f)**3);
-        for(const sign of [-1,1]){
-          const a=Math.atan2(-dx,dz)+(sign>0?0:Math.PI);
-          const px=x+cos(a)*d,pz=z+sin(a)*d;
-          floor.add(px,pz,1.5,ink,f*.84);
-          for(let j=0;j<17;j++){
-            const b=a+j*2.4,q=.5+.5*sin(j*7),h=t*(2.1+q*2.38);
-            const X=px+cos(b)*(.27+.27*t),Z=pz+sin(b)*(.21+.36*t);
-            dot(X,y+h,Z,(.31+.29*q)*f,j%4?ink:frost,.83*f,3+q*.3);
-            if(j%3===0)petal(X,y+h+.08,Z,.109,f,b+t*6);
-          }
+      if(dash){
+        const w=Math.max(.1,Math.hypot(dx,dz)),a=fade(t*2.6);
+        for(const k of [-1,1]){
+          path(k<0?jade:white,f,.28,18,u=>{
+            const v=a+(1-a)*u,b=k*(.22+.31*sin(v*Math.PI));
+            return [X-v*dx+dz*b/w,Y-dy*v+.96+k*(.74-v*1.46),Z-v*dz-dx*b/w];
+          });
         }
       }
       return;
@@ -387,29 +395,47 @@ export function arenaEffects(parent){
     const ox=x+off*rx,oy=y-.045,oz=z+off*rz;
     const arc=(u,r,a,high=0)=>[ox+(X-ox)*u+rx*r*cos(a),oy+(Y-oy)*u+r*sin(a)+high,oz+(Z-oz)*u+rz*r*cos(a)];
     if(e.kind==='bolt'){
-      const flight=.083+Math.min(.105,reach*.0035);
-      const b=fade(t/flight),a=fade((t-.108)/flight),f=fade(1-t/.36),head=arc(b,0,0);
-      const color=side?rose:frost;
-      dot(...head,.97,color,f);
+      const flight=.092+Math.min(.12,reach*.0037);
+      const b=fade(t/flight),a=fade((t-.134)/flight),head=arc(b,0,0);
+      const color=side?gold:jade,glow=fade(1-(t-flight)*6.8);
+      dot(...head,1.14,color,glow);
+      dot(...head,.56,white,glow,5);
       if(b>a){
-        for(let i=0;i<5;i++){
-          const k=i*1.7+seed+t*19;
-          path([ink,white,ink,color,rose][i],f,[.16,.044,.21,.086,.038][i],22,u=>
-            arc(b-(b-a)*u,.23*sin(u*2.8)+.02,k+u*5.3));
+        // A narrow white-hot shaft wrapped in a single tapering brush stroke.
+        const len=Math.min(b-a,10/reach),w=.19*fade((b-a)*5);
+        path(color,.94,w,16,u=>arc(b-len*u,.08*sin(u*3.14),seed+u*2.1));
+        line(...head,...arc(b-len*.78,0,0),.077,white,glow);
+        for(let i=1;i<=13;i++){
+          const u=i/14,k=seed+i*2.4;
+          const r=(.05+.22*sin(k)**2)*u;
+          const p=arc(b-len*u,r,k);
+          line(...p,...arc(b-len*(u-.05),r*.85,k),.023,i%3?frost:gold,1-u);
+          dot(...p,.078,color,(1-u)*.9,5);
         }
-        dot(...head,.26,ink,f,2);dot(...head,.17,color,f,2);dot(...head,.095,white,f,2);
       }
       if(t>=flight){
-        floor.add(X,Z,1.8,color,fade(1-(t-flight)*4)*.46);
-        splatter(X,Y,Z,seed,t-flight,side?7:14,4.4,color);
+        const dt=t-flight;
+        floor.add(X,Z,1.8,color,fade(1-dt*4)*.46);
+        dot(X,Y,Z,.28+dt*2,color,glow,5);
+        splatter(X,Y,Z,seed,dt,side?11:19,5.1,color);
       }
       return;
     }
     if(e.kind!=='flame'||reach<.1)return;
-    if(!side&&Math.abs(dy)<span*.34)floor.trail(x,z,dx,dz,t);
+    if(Math.abs(dy)<span*.34)floor.trail(x,z,dx,dz,t);
     if(t>=1.03)return;
-    const f=fade((1.02-t)*2.5),tip=fade(t*5),width=side?.48:1;
-    jets.jet([ox,oy,oz],e.to,t,side);
+    const f=fade((1.02-t)*2.5),tip=fade(t*5),width=side?.92:1;
+    // Move only newly emitted fire with the echo's hands. The impact point
+    // and the trail stay where the room resolved this cast. A later swap
+    // must never stretch the cone from one end of the field to the other.
+    if(side&&owner?.echo&&owner.echo[3]<=e.time&&!e.drift){
+      const yaw=owner.echo[2],duration=Math.min(.64,owner.echo[4]-e.time);
+      if(duration>0){
+        const vx=sin(yaw)*ECHO_SPEED,vz=cos(yaw)*ECHO_SPEED;
+        e.drift={vx,vz,vy:(floorAt(x+vx*duration,z+vz*duration)-floorAt(x,z))/duration,span:duration};
+      }
+    }
+    jets.jet([ox,oy,oz],e.to,t,side,e.drift);
     // Airborne flecks drift away from the direction of travel. Keep the
     // centre clear for following a moving target through an echo cast.
     for(let j=1;j<=4;j++){
@@ -417,7 +443,7 @@ export function arenaEffects(parent){
       if(py<floorAt(px,pz)+3.2)floor.add(px,pz,1.66+r,ember,width*f*.46);
       dot(px,py+.27*r,pz,1.94*r,ember,f*.51);
     }
-    for(let i=0;i<(side?10:38);i++){
+    for(let i=0;i<(side?24:38);i++){
       const u=tip*((t*1.38+i*.618)%1),a=seed+2.4*i+.95*u;
       const r=(.09+Math.min(2.55,u*reach*(.197+.08*sin(i))))*width;
       const p=arc(u,r,a,1.98*u*u),col=i%4?ember:white;
@@ -429,7 +455,7 @@ export function arenaEffects(parent){
     count=0;floor.begin();brush.begin();jets.begin();
     for(let i=events.length-1;i>=0&&count<max;i--){
       const e=events[i];
-      if(time>=e.time)event(e,time-e.time,e.owner===id&&!third&&!e.echo);
+      if(time>=e.time)event(e,time-e.time,e.owner===id&&!third&&!e.echo,fighters[e.owner]);
     }
     for(const key in fighters){
       const f=fighters[key];

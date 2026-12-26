@@ -1,5 +1,5 @@
 import {CENTER,RANGE,COST,GUARD_DRAIN,COOLDOWN,radial,walkArena,floorAt,outsidePoint,wallRange,
-  ECHO_COST,ECHO_TIME,echoOrigins,WATCH,AMMO,RELOAD,RESPAWN,disk,edgeDistance,edgePoint} from '../arena-rules.js';
+  ECHO_TIME,ECHO_SPEED,ROUND_TIME,echoOrigins,WATCH,AMMO,RELOAD,RESPAWN,disk,edgeDistance,edgePoint} from '../arena-rules.js';
 
 // All times use the room clock. No timers, per-frame broadcasts, or database writes.
 const DAMAGE={bolt:16,flame:30,burst:50};
@@ -64,7 +64,7 @@ function spawn(f,roster,now,first){
     if(nearest>best){best=nearest;Object.assign(f,{x,z,yaw})}
   }
   Object.assign(f,{y:floorAt(f.x,f.z),hp:100,mp:100,st:100,shield:false,
-    respawn:0,protect:now+3,immune:0,cloneUntil:0,warp:f.warp+1,t:now,moved:now,
+    respawn:0,protect:now+3,immune:0,cloneUntil:0,echo:null,swapped:false,warp:f.warp+1,t:now,moved:now,
     ammo:AMMO,reloadUntil:0,placed:!first,
     bank:1,ready:{},next:0,regenSt:0,regenMp:0,guardBreak:false});
 }
@@ -82,9 +82,30 @@ function tick(f,now){
     if(f.st>=15)f.guardBreak=false;
   }
   if(f.protect<=now)f.protect=0;
-  if(f.cloneUntil<=now)f.cloneUntil=0;
+  if(f.echo&&f.cloneUntil<=now){f.cloneUntil=0;f.echo=null}
   if(f.reloadUntil&&now>=f.reloadUntil){f.ammo=AMMO;f.reloadUntil=0}
   f.t=now;
+}
+
+// Keep the path compact and deterministic. Stop before the nearest expanded
+// slab or the padded ellipse. No per-tick pathfinding, even on a stopped echo.
+function sendEcho(f,x,z,yaw,now){
+  if(walkArena(round(x),round(z))){x=round(x);z=round(z)}
+  yaw=Math.round((yaw%(2*Math.PI))*1e6)/1e6;
+  const dx=Math.sin(yaw),dz=Math.cos(yaw);
+  const span=ECHO_SPEED*(f.cloneUntil-now);
+  let end=wallRange([x,0,z],[dx,0,dz],span,.42);
+  if(edgeDistance(x+dx*end,z+dz*end)>-.42){
+    let start=0;
+    for(let i=0;i<16;i++){
+      const mid=(start+end)*.5;
+      if(edgeDistance(x+dx*mid,z+dz*mid)>-.42)end=mid;
+      else start=mid;
+    }
+    end=start;
+  }
+  const stop=end===span?f.cloneUntil:Math.floor((now+Math.max(0,end-.001)/ECHO_SPEED)*1000)/1000;
+  f.echo=[x,z,yaw,now,Math.max(now,stop)];
 }
 
 function travel(f,dx,dz,n){
@@ -104,6 +125,10 @@ function move(f,p,now){
   const dx=p.x-f.x,dz=p.z-f.z,n=Math.hypot(dx,dz);
   f.bank=Math.min(2.4,f.bank+Math.max(0,now-f.moved)*8);
   f.moved=now;
+  // Poses already in flight still refer to the old side of a swap. Wait for
+  // a reachable pose so they cannot drag the owner backwards or fire from it.
+  if(f.swapped&&n>f.bank+.035){f.warp++;return false}
+  f.swapped=false;
   f.yaw=p.yaw;
   if(n>1e-6){
     const travelled=travel(f,dx/n,dz/n,Math.min(f.bank,n));
@@ -113,12 +138,14 @@ function move(f,p,now){
   const ground=floorAt(f.x,f.z);
   // Single jump peaks at 0.636 m above the turf.
   f.y=Math.max(ground,Math.min(ground+.70,p.y));
+  return true;
 }
 function describe(f){
   const {yaw,hp,shield,kills,deaths,streak,respawn,protect,warp}=f;
   return {x:round(f.x),y:round(f.y),z:round(f.z),yaw:round(yaw),hp,
     mp:Math.floor(f.mp),st:Math.floor(f.st),shield,kills,deaths,streak,respawn,protect,warp,
-    cloneUntil:f.cloneUntil,ammo:f.ammo,reloadUntil:f.reloadUntil};
+    cloneUntil:f.cloneUntil,...(f.echo&&{echo:f.echo,swapReady:f.ready.swap}),
+    ammo:f.ammo,reloadUntil:f.reloadUntil};
 }
 function exterior(pose){
   const [x,z]=outsidePoint(pose.x,pose.z);
@@ -133,12 +160,17 @@ export class Arena {
     this.serial=0;
     this.events=[];
     this.nextRespawn=Infinity;
+    this.roundEnd=0;
+  }
+  leave(id){
+    this.roster.delete(id);
+    if(!this.roster.size){this.roundEnd=0;this.nextRespawn=Infinity}
+    this.events=this.events.filter(e=>e.owner!==id&&e.target!==id);
   }
   remove(id){
-    this.roster.delete(id);
+    this.leave(id);
     this.sequences.delete(id);
     this.cursors.delete(id);
-    this.events=this.events.filter(e=>e.owner!==id&&e.target!==id);
   }
   emit(owner,seq,kind,time,from,to,detail){
     if(this.events.length>=128)this.events.shift();
@@ -161,6 +193,7 @@ export class Arena {
       this.nextRespawn=Math.min(this.nextRespawn,target.respawn);
       target.shield=false;
       target.cloneUntil=0;
+      target.echo=null;
       target.reloadUntil=0;
       target.deaths++;target.streak=0;
       f.kills++;f.streak++;
@@ -173,7 +206,15 @@ export class Arena {
     // Borrow one partial tick, never reset the deadline to an early arrival.
     const due=f.ready[action]||0;
     if(now+(action==='bolt'?.075:0)<due)return;
-    if(action==='dodge'){
+    if(action==='swap'){
+      const [echo]=echoOrigins(f,now);
+      if(!echo||!walkArena(echo.x,echo.z))return;
+      const from=[f.x,floorAt(f.x,f.z),f.z];
+      sendEcho(f,f.x,f.z,echo.yaw,now);
+      f.x=echo.x;f.z=echo.z;f.y=echo.y;
+      f.warp++;f.swapped=true;f.bank=0;f.shield=false;
+      this.emit(f.id,seq,action,now,from,feet(f));
+    }else if(action==='dodge'){
       const dir=vector(packet.move,2);
       if(!dir||f.st<COST.dodge)return;
       const from=feet(f);
@@ -194,38 +235,26 @@ export class Arena {
       if(COST[action])f.regenMp=now+.8;
       if(action==='clone'){
         f.cloneUntil=now+ECHO_TIME;
-        this.emit(f.id,seq,action,now,feet(f),along(feet(f),[Math.sin(f.yaw),0,Math.cos(f.yaw)],1));
+        f.ready.swap=now+COOLDOWN.swap;
+        sendEcho(f,f.x,f.z,f.yaw,now);
+        const from=[f.x,floorAt(f.x,f.z),f.z];
+        this.emit(f.id,seq,action,now,from,along(from,[Math.sin(f.yaw),0,Math.cos(f.yaw)],1));
       }else{
-        // A single validated cast: first resolve the manual shot, then
-        // evaluate both safe echo positions against their own cover.
-        const point=this.attack(f,action,seq,aim,now);
-        if(f.cloneUntil>now&&f.mp>=ECHO_COST[action]){
-          const echoes=echoOrigins(f,now);
-          if(echoes.length){
-            f.mp-=ECHO_COST[action];
-            f.regenMp=now+.8;
-            for(const echo of echoes)this.attack(f,action,seq,aim,now,echo,point);
-          }
-        }
+        // Only the owner pays. Mirror the same manual direction from the
+        // independent position, with its own range, victims and cover.
+        this.attack(f,action,seq,aim,now);
+        if(f.echo)for(const echo of echoOrigins(f,now))this.attack(f,action,seq,aim,now,echo);
       }
     }
     f.ready[action]=Math.max(now,due)+COOLDOWN[action];
     f.next=now+.125;
   }
-  attack(f,action,seq,aim,now,source=f,point){
+  attack(f,action,seq,aim,now,source=f){
     const origin=[source.x,source.y+1.35,source.z],range=RANGE[action];
     const echo=source===f?undefined:{echo:source.side};
     const damage=echo?Math.round(.3*DAMAGE[action]):DAMAGE[action];
     if(action==='bolt'){
-      // Converge on the owner's exact first contact, never a chosen enemy.
-      // A KO by the base shot must not let echoes punch through to the rear.
-      let limit=range;
-      if(point){
-        const ray=point.map((v,i)=>v-origin[i]),distance=Math.hypot(...ray);
-        if(distance>.0001)aim=ray.map(v=>v/distance);
-        limit=Math.min(limit,distance+.0001);
-      }
-      let best=trace(origin,aim,limit),victim;
+      let best=trace(origin,aim,range),victim;
       for(const other of this.roster.values()){
         if(other===f||!other.hp||other.immune>now)continue;
         const d=contact(origin,aim,other);
@@ -234,7 +263,7 @@ export class Arena {
       const to=along(origin,aim,best);
       this.emit(f.id,seq,action,now,origin,to,echo);
       if(victim)this.damage(f,victim,seq,damage,now,origin,to,echo);
-      return to;
+      return;
     }
     if(action==='flame')this.emit(f.id,seq,action,now,origin,along(origin,aim,trace(origin,aim,range)),echo);
     else this.emit(f.id,seq,action,now,feet(source),feet(source),echo);
@@ -247,6 +276,15 @@ export class Arena {
     }
   }
   update(id,pose,packet,now){
+    if(this.roundEnd&&now>=this.roundEnd){
+      this.roundEnd+=ROUND_TIME*(1+Math.floor((now-this.roundEnd)/ROUND_TIME));
+      this.events.length=0;
+      this.nextRespawn=Infinity;
+      for(const member of this.roster.values()){
+        member.kills=member.deaths=member.streak=0;
+        spawn(member,this.roster,now,false);
+      }
+    }
     // Revive on the first room tick, even when the knocked-out client's
     // browser is throttled. Remote commuters do no roster work otherwise.
     if(now>=this.nextRespawn){
@@ -265,22 +303,21 @@ export class Arena {
     if(fresh)this.sequences.set(id,packet.seq);
     if(f&&fresh&&packet.action==='leave'){
       pose=exterior({...pose,x:f.x,z:f.z,mode:'walk'});
-      this.roster.delete(id);
-      this.events=this.events.filter(e=>e.owner!==id&&e.target!==id);
+      this.leave(id);
       f=null;
     }else if(!f){
       const gap=edgeDistance(pose.x,pose.z);
       if(fresh&&packet.action==='join'&&gap>=-.2&&gap<=6&&pose.mode==='walk'){
         f={id,warp:0,kills:0,deaths:0,streak:0};
         spawn(f,this.roster,now,true);
+        if(!this.roster.size)this.roundEnd=now+ROUND_TIME;
         this.roster.set(id,f);
       }else if(gap<0)pose=exterior(pose);
     }else if(f.placed){
       // Return the authoritative warp once before accepting owner movement.
       // This packet is still from the previous life and may contain a shot.
       f.placed=false;
-    }else if(f.hp){
-      move(f,pose,now);
+    }else if(f.hp&&move(f,pose,now)){
       f.shield=packet?.shield===true&&!f.guardBreak&&f.st>0&&now>=f.immune;
       if(fresh)this.cast(f,packet,now);
     }
@@ -288,10 +325,12 @@ export class Arena {
     const fighters={};
     for(const member of this.roster.values())fighters[member.id]=describe(member);
     const cursor=this.cursors.get(id)||0;
-    while(this.events.length&&now-this.events[0].time>ECHO_TIME)this.events.shift();
-    const events=this.events.filter(e=>e.id>cursor&&(e.kind==='clone'?
-      fighters[e.owner]?.cloneUntil>now:now-e.time<=.85));
+    // Late arrivals reconstruct active echoes from fighters. The summon
+    // splash expires as quickly as other effects and never needs replay.
+    while(this.events.length&&now-this.events[0].time>.85)this.events.shift();
+    const events=cursor===this.serial?[]:this.events.filter(e=>e.id>cursor&&
+      (e.kind!=='clone'||fighters[e.owner]?.cloneUntil>now));
     this.cursors.set(id,this.serial);
-    return {pose,arena:{id,fighters,events}};
+    return {pose,arena:{id,fighters,events,roundEnd:this.roundEnd}};
   }
 }

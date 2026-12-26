@@ -507,7 +507,7 @@ function stepWalk(dt){
   const distance=Math.hypot(p[0]-oldX,p[1]-oldZ);bob+=distance*2.8;return distance;
 }
 let lastStatusTick=-1;
-const arena=arenaPlay({scene,player,camera,walker,app,held,sound,land,jadeArt,deck:document.getElementById('jade-deck'),view:thirdPerson,
+const arena=arenaPlay({scene,player,camera,walker,student,app,held,sound,land,jadeArt,deck:document.getElementById('jade-deck'),view:thirdPerson,
   stop:leaveGame,setView:v=>{walkChase=v},invalidate:()=>{lastStatusTick=-Infinity;arrivalUntil=0},
   jump:()=>jump.start('walk')});
 const fireworks=campusFireworks(scene,sound);
@@ -559,6 +559,7 @@ const campusAPI=Object.freeze({
 Object.defineProperty(window,'ubcCampus',{value:campusAPI,configurable:false});
 const clockSlot=document.querySelector('[data-ubc-clock]');
 const clockSummary=clockSlot?.parentElement.querySelector('small');
+const campusLabel=clockSummary?.textContent;
 const onlineSlot=document.querySelector('[data-ubc-online]');
 onlineSlot.parentElement.addEventListener('click',()=>clockSummary.click());
 const chat=roomInput(room,app,clockSummary,()=>arena.prompt||mapMode||settingsOpen||loadingQuality||firstCampusFrame,leaveGame,mouse.request);
@@ -620,7 +621,9 @@ function showLocation(now){
 function syncHUD(state){
   locator.hidden=state.mapOpen||room.choosing;panel.hidden=!state.mapOpen;
   const road=state.street||'UBC Vancouver';if(streetSlot.textContent!==road)streetSlot.textContent=road;
-  if(clockSlot&&clockSlot.textContent!==state.clock)clockSlot.textContent=state.clock;
+  const remaining=arena.timer,clock=remaining||state.clock,label=remaining?stadium:campusLabel;
+  if(clockSlot&&clockSlot.textContent!==clock)clockSlot.textContent=clock;
+  if(clockSummary&&clockSummary.textContent!==label)clockSummary.textContent=label;
   onlineSlot.parentElement.hidden=state.online===null;
   const count=roomLabel(state.online);
   if(onlineSlot.textContent!==count)onlineSlot.textContent=count;

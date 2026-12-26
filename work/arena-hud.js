@@ -1,19 +1,22 @@
-import {AMMO,RELOAD,GUARD_DRAIN,COST,COOLDOWN,ECHO_COST,echoOrigins} from './arena-rules.js';
+import {AMMO,RELOAD,GUARD_DRAIN,COST,COOLDOWN} from './arena-rules.js';
 
 const tenths=n=>n>0?(Math.max(1,Math.ceil(n*10-1e-6))/10).toFixed(1):'';
-export function skillReadout(id,f,time,deadlines,echo){
+export function skillReadout(id,f,time,deadlines){
   const reload=id==='bolt'&&f.reloadUntil>time;
-  const remaining=reload?f.reloadUntil-time:id==='bolt'?0:(deadlines[id]||0)-time;
-  const base=COST[id],fee=ECHO_COST[id]||0,extra=echo&&f.mp>=base+fee?fee:0;
-  const active=id==='clone'&&f.cloneUntil>time;
+  const active=id==='clone'&&!!f.echo&&f.cloneUntil>time;
+  const action=active?'swap':id;
+  const remaining=reload?f.reloadUntil-time:id==='bolt'?0:
+    (active?f.swapReady||0:deadlines[action]||0)-time;
+  const base=COST[action];
   let cost='',low=false;
   if(id==='guard'){cost=GUARD_DRAIN+' STA/s';low=!f.st}
   else if(id==='dodge'){cost=base+' STA';low=f.st<base}
-  else if(id==='bolt')cost=(f.ammo??AMMO)+'/'+AMMO+(extra?' +'+extra+' MP':'');
-  else if(base){cost=base+(extra?'+'+extra:'')+' MP';low=f.mp<base}
-  return {cost,low,lit:!!(active||id==='guard'&&f.shield||extra),
-    sweep:remaining>0?Math.min(100,Math.ceil(100*remaining/(reload?RELOAD:COOLDOWN[id])-1e-6)):0,
-    timer:active?tenths(f.cloneUntil-time)+'s':tenths(remaining)};
+  else if(id==='bolt')cost=(f.ammo??AMMO)+'/'+AMMO;
+  else if(active)cost=tenths(f.cloneUntil-time)+'s';
+  else if(base){cost=base+' MP';low=f.mp<base}
+  return {cost,low,lit:active||!!(id==='guard'&&f.shield),
+    sweep:remaining>0?Math.min(100,Math.ceil(100*remaining/(reload?RELOAD:COOLDOWN[action])-1e-6)):0,
+    timer:tenths(remaining)};
 }
 
 // Keep the original command buttons (and pointer captures). The template holds
@@ -31,7 +34,7 @@ export function skillBar(nav,art,deck){
     if(art&&!icon.firstElementChild)icon.style.backgroundImage='url("'+art+'")';
     icon.append(timer,key);
     button.replaceChildren(icon,caption,cost);
-    if(id in COST||id==='guard')slots.push({id,button,icon,timer,cost});
+    if(id in COST||id==='guard')slots.push({id,button,icon,timer,cost,name});
   }
   const meters=fragment.querySelector('.gauges');
   nav.append(meters);
@@ -39,9 +42,14 @@ export function skillBar(nav,art,deck){
   return (f,time,deadlines)=>{
     if(time>=last&&time-last<.045&&health===f.hp)return;
     last=time;
-    const echo=echoOrigins(f,time).length>0;
     for(const s of slots){
-      const {cost,low,lit,sweep,timer}=skillReadout(s.id,f,time,deadlines,echo);
+      const {cost,low,lit,sweep,timer}=skillReadout(s.id,f,time,deadlines);
+      if(s.id==='clone'){
+        const action=lit?'Swap':'Echo';
+        if(s.name.data!==action){
+          s.name.data=action;s.button.setAttribute('aria-label',action+' (F)');
+        }
+      }
       if(s.cost.textContent!==cost){
         s.cost.textContent=cost;
         s.button.setAttribute('aria-description',cost);

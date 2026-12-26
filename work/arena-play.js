@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {CENTER,WATCH,RANGE,COST,COOLDOWN,edgePoint,edgeDistance,radial,walkArena,floorAt,outsidePoint,wallRange} from './arena-rules.js';
+import {CENTER,WATCH,RANGE,COST,COOLDOWN,ROUND_TIME,edgePoint,edgeDistance,radial,walkArena,floorAt,outsidePoint,wallRange} from './arena-rules.js';
 import {arenaWorld} from './arena-world.js';
 import {instruments} from './arena-instruments.js';
 import {skillBar} from './arena-hud.js';
@@ -10,6 +10,7 @@ const direction=(yaw,pitch)=>[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math
 const add=(v,d,l)=>v.map((x,i)=>x+l*d[i]);
 const unit=v=>v.map(x=>x/(Math.hypot(...v)||1));
 const seconds=()=>performance.now()*.001;
+const copyFighter=f=>f&&({...f,...(f.echo&&{echo:[...f.echo]})});
 // Converge from the hand to the exact pixel under the crosshair. No closest
 // player lookup, aim magnetism, camera rotation or steering toward opponents.
 export function aimRay(camera,origin,targets){
@@ -27,13 +28,17 @@ export function aimRay(camera,origin,targets){
   const delta=p.map((v,i)=>v-origin[i]);
   return delta.reduce((a,v,i)=>a+v*dir[i],0)>.01?unit(delta):dir;
 }
-export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView,invalidate,land,sound,jump,jadeArt,deck}){
+export function arenaPlay({scene,player,camera,walker,student,app,held,stop,view,setView,invalidate,land,sound,jump,jadeArt,deck}){
   let bundle=null,displays=null,me=null,id=null,fighters={},prompt=null,seq=0,clock=0;
   let savedView=false,near=false,skip=false,guard=false,shoot=false,score=false;
   let previousGuard=false;
   let packet=null,waiting=null,last=-Infinity,pending=null;
   const next={},casts=new Map(),roots=new Map();
-  let bar,deadlines={};
+  let bar,deadlines={},roundEnd=0;
+  function resetActions(){
+    drop();last=-Infinity;deadlines={};casts.clear();
+    for(const key in next)delete next[key];
+  }
   function drop(){
     guard=shoot=score=false;pending=null;
     if(packet&&packet.action!=='join'&&packet.action!=='leave')packet=null;
@@ -62,13 +67,19 @@ export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView
   function disconnect(){
     leave();
     if(prompt)cancel();
-    id=null;fighters={};casts.clear();roots.clear();
+    id=null;fighters={};roundEnd=0;casts.clear();roots.clear();
     displays?.clear();bundle?.clear();
   }
   function clockNow(){return seconds()+clock}
   function receive(data,at){
     clock=at-seconds();
     if(!data){if(id)disconnect();return}
+    const nextRound=!!(me&&roundEnd&&data.roundEnd&&roundEnd!==data.roundEnd);
+    roundEnd=data.roundEnd||0;
+    if(nextRound){
+      resetActions();bundle?.clear();displays?.clear();stop();
+      if(prompt&&!waiting)resume();
+    }
     id=data.id;fighters=data.fighters;
     const self=fighters[id];
     if(!self&&me){leave()}
@@ -78,11 +89,11 @@ export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView
     if(self){
       if(!me){
         savedView=view();setView(true);waiting=null;
-        stop();resume();last=-Infinity;for(const key in next)delete next[key];
+        stop();resume();resetActions();
       }
-      if(me?.warp!==self.warp){
+      if(nextRound||me?.warp!==self.warp){
         player.p=[self.x,self.z];
-        if(!me||!me.hp){
+        if(!me||!me.hp||nextRound){
           player.yaw=self.yaw;
           const ahead=self.z+48*Math.cos(self.yaw);
           player.pitch=self.x===CENTER[0]&&Math.abs(self.z-CENTER[1])===24?
@@ -90,7 +101,7 @@ export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView
           land();drop();
         }
       }
-      if(me&&self.hp){
+      if(me&&self.hp&&!nextRound){
         const cue=!me.hp?'respawn':self.shield&&!me.shield?'shield':
           self.reloadUntil>at&&!me.reloadUntil?'reload':null;
         if(cue){
@@ -98,11 +109,11 @@ export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView
           sound?.combat({kind:cue,owner:id,time:at,from,to:from},camera.position,player.yaw);
         }
         if(!me.hp){
-          last=-Infinity;for(const key in next)delete next[key];
-          casts.delete(id);
+          resetActions();
         }
       }
       if(!self.hp){drop();deadlines={}}
+      if(me?.echo&&self.echo&&me.echo[3]!==self.echo[3])land();
       me=self;
     }
     for(const event of data.events){
@@ -143,7 +154,11 @@ export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView
     return x||z?unit([x*c+z*s,-x*s+z*c]):[s,c];
   }
   function cast(action,buffer=true){
-    if(!me?.hp||prompt||waiting||guard&&action!=='dodge')return;
+    if(!me?.hp||prompt||waiting)return;
+    const activeEcho=me.echo&&me.cloneUntil>clockNow();
+    if(action==='clone'&&activeEcho)action='swap';
+    if(guard&&action!=='dodge'&&action!=='swap')return;
+    if(action==='swap'&&(!activeEcho||me.swapReady>clockNow()))return;
     if(action==='bolt'&&(me.ammo===0||me.reloadUntil>clockNow()))return;
     const t=seconds();
     if(packet||t<last+.145||t<(next[action]||0)){
@@ -151,7 +166,7 @@ export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView
       return;
     }
     if((action==='dodge'?me.st:me.mp)<COST[action])return;
-    if(action==='dodge')guard=false;
+    if(action==='dodge'||action==='swap')guard=false;
     const origin=[player.p[0],floorAt(...player.p)+player.jumpHeight+1.35,player.p[1]];
     packet={action,seq:++seq};
     if(action==='dodge')packet.move=axis();
@@ -258,7 +273,7 @@ export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView
   function draw(map,peers){
     if(!near)return;
     if(map){displays?.clear();bundle?.clear();return}
-    bundle??=arenaWorld(scene);
+    bundle??=arenaWorld(scene,student);
     roots.clear();
     if(me)roots.set(id,walker.group);
     for(const [key,peer] of peers)if(fighters[key])roots.set(key,peer.root);
@@ -280,6 +295,11 @@ export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView
     get active(){return !!me},get prompt(){return prompt},
     get choices(){return choices[prompt]},get commands(){return me?(innerWidth<600?short:skills):null},
     get guarding(){return guard},
+    get timer(){
+      if(!me||!roundEnd)return '';
+      const n=Math.max(0,Math.min(ROUND_TIME,Math.ceil(roundEnd-clockNow())));
+      return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+    },
     get hint(){
       if(waiting)return 'Connecting…';
       if(prompt==='join')return 'Thunderbird Stadium · Free-for-all';
@@ -289,7 +309,7 @@ export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView
       if(!me&&near&&id&&edgeDistance(...player.p)<5)return 'Step back and approach to join';
       return '';
     },
-    snapshot:()=>({available:!!id,active:!!me,prompt,id,self:me&&{...me},
-      fighters:Object.fromEntries(Object.entries(fighters).map(([k,v])=>[k,{...v}]))})
+    snapshot:()=>({available:!!id,active:!!me,prompt,id,roundEnd,self:copyFighter(me),
+      fighters:Object.fromEntries(Object.entries(fighters).map(([k,v])=>[k,copyFighter(v)]))})
   };
 }

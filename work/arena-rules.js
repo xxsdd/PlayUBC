@@ -1,10 +1,10 @@
 // Shared by the campus renderer, the camera and the authoritative room.
 export const CENTER=[165,1445],WATCH=205,AMMO=8,RELOAD=1.6,RESPAWN=3;
 export const RANGE={bolt:76,flame:15,burst:12};
-export const COST={bolt:0,flame:25,clone:25,burst:60,dodge:25};
+export const COST={bolt:0,flame:25,clone:25,swap:0,burst:60,dodge:25};
 export const GUARD_DRAIN=9;
-export const ECHO_TIME=5,ECHO_COST={bolt:3,flame:7,burst:10};
-export const COOLDOWN={bolt:.25,flame:1.3,clone:7,burst:6,dodge:.5};
+export const ECHO_TIME=15,ECHO_SPEED=4.2,ROUND_TIME=600;
+export const COOLDOWN={bolt:.25,flame:1.3,clone:ECHO_TIME,swap:1,burst:6,dodge:.5};
 // Paired flanks leave the centre lane open. Gaps in each L let players
 // change direction without being trapped against the wall.
 export const WALLS=[
@@ -53,31 +53,23 @@ export function outsidePoint(x,z){
   return edgePoint(Math.atan2(x-CENTER[0],z-CENTER[1]),2);
 }
 
-// Same formation on the server and in the renderer. Compress a blocked
-// flank, then tuck it forward/back. Never materialise through a barrier.
-const formation=[[1.5,.45],[1.15,.2],[.9,0],[.62,1.25],[.62,-1.25]];
+// The room clips a straight path once per summon or swap. Both the room
+// and renderer can then sample it without stepping or reading the owner pose.
 export function echoOrigins(f,now){
-  if(!f||f.hp===0||!(f.cloneUntil>now))return [];
-  const echoes=[],s=Math.sin(f.yaw),c=Math.cos(f.yaw);
-  const lift=Math.max(0,f.y-floorAt(f.x,f.z)),from=[f.x,f.y+1,f.z];
-  for(const side of [-1,1]){
-    for(const [span,forward] of formation){
-      const x=f.x+side*span*c+forward*s,z=f.z-side*span*s+forward*c;
-      if(!walkArena(x,z))continue;
-      const y=floorAt(x,z)+lift;
-      if(wallRange(from,[x-f.x,y-f.y,z-f.z],1)<1)continue;
-      echoes.push({x,y,z,side});
-      break;
-    }
-  }
-  return echoes;
+  if(!f?.echo||f.hp===0||!(f.cloneUntil>now))return [];
+  const [ox,oz,yaw,start,stop]=f.echo;
+  const d=ECHO_SPEED*Math.max(0,Math.min(now,stop)-start);
+  const x=ox+d*Math.sin(yaw),z=oz+d*Math.cos(yaw);
+  return [{x,y:floorAt(x,z),z,side:1,yaw,moving:now<stop}];
 }
-// Slab intersection, including parallel rays, for both eye and muzzle traces.
-export function wallRange(from,aim,limit){
+// Ground travel uses padded footprints. Sight and muzzle rays use the
+// unpadded 3D slabs, including their heights.
+export function wallRange(from,aim,limit,pad=0){
   for(const b of WALLS){
-    const y=floorAt(b.x,b.z),low=[b.x-b.w/2,y-.18,b.z-b.d/2],hi=[b.x+b.w/2,y+b.h,b.z+b.d/2];
+    const y=pad?0:floorAt(b.x,b.z),low=[b.x-b.w/2-pad,y-.18,b.z-b.d/2-pad],hi=[b.x+b.w/2+pad,y+b.h,b.z+b.d/2+pad];
     let enter=0,exit=limit;
     for(let i=0;i<3;i++){
+      if(pad&&i===1)continue;
       const d=aim[i],p=from[i];
       if(Math.abs(d)<1e-8){if(p<low[i]||p>hi[i])exit=-1}
       else{

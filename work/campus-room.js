@@ -110,7 +110,10 @@ export function campusRoom(scene,bikes,readPose,fireworks,onClock,arena){
       // A room tick can revive someone before their next ordinary pose packet.
       if(fighter?.hp)Object.assign(p,{x:fighter.x,y:fighter.y,z:fighter.z,yaw:fighter.yaw,mode:'walk'});
       const distance=Math.hypot(p.x-pos.x,p.y-pos.y,p.z-pos.z);
-      const jump=distance>6;
+      // A short swap can land on the far side of cover. Never glide through
+      // that cover on a peer's screen, even below the normal teleport cutoff.
+      const jump=distance>6||distance>1&&fighter&&peer.warp!=null&&peer.warp!==fighter.warp;
+      peer.warp=fighter?.warp;
       const travel=jump?0:distance*blend;
       if(jump)pos.set(p.x,p.y,p.z);
       else {

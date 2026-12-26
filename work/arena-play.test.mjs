@@ -32,6 +32,30 @@ function client(){
   return {player,camera,arena,receive,ready,join,cues,third:()=>third};
 }
 
+test('room deadline drives the clock and a new round releases controls and resets the view',()=>{
+  const {arena,join,player}=client();join();
+  const update=(time,roundEnd)=>arena.receive({id:'local',fighters:{local:spawn},events:[],roundEnd},time);
+  update(100,700);assert.equal(arena.timer,'10:00');
+  update(633.1,700);assert.equal(arena.timer,'01:07');
+  arena.press('guard',true);player.p=[cx+8,cz];
+  update(700,1300);assert.equal(arena.timer,'10:00');
+  assert.equal(arena.guarding,false);assert.deepEqual(player.p,[spawn.x,spawn.z]);
+  arena.disconnect();assert.equal(arena.timer,'');
+});
+
+test('F swaps a live echo even with zero MP and reverts to a summon after expiry',()=>{
+  const {arena,join,ready}=client();join();
+  const echo={mp:0,echo:[cx,cz,0,100,115],cloneUntil:115,swapReady:101};
+  ready(echo,100.1);arena.inputs({code:'KeyF'});assert.equal(arena.take().action,undefined);
+  ready(echo,101.1);
+  arena.snapshot().self.echo[0]=-10;
+  assert.equal(arena.snapshot().fighters.local.echo[0],cx);
+  arena.press('guard',true);arena.inputs({code:'KeyF'});
+  assert.deepEqual(arena.take(),{action:'swap',shield:false,seq:2});
+  ready({hp:0},114);ready({},117);
+  arena.inputs({code:'KeyF'});assert.equal(arena.take().action,'clone');
+});
+
 test('the stadium, approach and exterior landings clear actual campus buildings and use the same ground',()=>{
   const bundle=buildSync({
     stdin:{resolveDir:fileURLToPath(new URL('.',import.meta.url)),contents:"export {canWalk,footHeight} from './simulation.js'"},

@@ -2,7 +2,7 @@ import * as T from 'three';
 
 // Billows move along a cone. Stretch each one along its projected velocity,
 // then advect finer tongues through it at two different speeds. All emitters
-// share one batch, including both flanking casts.
+// share one batch, including moving echo casts.
 export function fireJets(parent,noiseTex,lite){
   const grid=new T.PlaneGeometry(2,2),g=new T.InstancedBufferGeometry();
   g.setIndex(grid.index);g.setAttribute('position',grid.attributes.position);
@@ -62,11 +62,11 @@ export function fireJets(parent,noiseTex,lite){
   mesh.renderOrder=13;mesh.frustumCulled=false;parent.add(mesh);
   const [origin,motion,phase]=attrs;
   let n=0;
-  function jet([x,y,z],[X,Y,Z],t,side){
+  function jet([x,y,z],[X,Y,Z],t,side,drift){
     const dx=X-x,dy=Y-y,dz=Z-z;
     const reach=Math.hypot(dx,dy,dz),span=Math.max(.001,Math.hypot(dx,dz));
-    const width=Math.min(1,reach/11)*(side?.53:1);
-    const num=side?(lite?10:16):(lite?25:44);
+    const width=Math.min(1,reach/11)*(side?.92:1);
+    const num=side?(lite?17:29):(lite?25:44);
     for(let i=0;i<num&&n<limit;i++){
       const b=i*2.39996+side*1.1,q=.5+.5*Math.cos(5.463*i);
       const duration=.242+q*.14,age=(t/duration+.618*i)%1;
@@ -76,9 +76,11 @@ export function fireJets(parent,noiseTex,lite){
       const a=b+v*2.3+.41*Math.sin(t*12+q*5);
       const radial=width*v*(i%3?.42+1.96*q:.33);
       const lateral=radial*Math.sin(a),lift=radial*.54*Math.cos(a)+width*v*v*(.25+1.24*q);
-      const alpha=Math.min(1,age*12,(1-age)*5,(.64-birth)*9)*(side?.73:.91);
+      const alpha=Math.min(1,age*12,(1-age)*5,(.64-birth)*9)*(side?.87:.91);
       const size=(.139+width*(.43+v*1.18))*(.86+.23*q)*Math.min(1,.34+age*4.8);
-      origin.setXYZW(n,x+v*dx-dz/span*lateral,y+v*dy+lift,z+v*dz+dx/span*lateral,size);
+      const slide=drift?(1-v)*Math.min(birth,drift.span):0;
+      origin.setXYZW(n,x+v*dx-dz/span*lateral+(slide?slide*drift.vx:0),
+        y+v*dy+lift+(slide?slide*drift.vy:0),z+v*dz+dx/span*lateral+(slide?slide*drift.vz:0),size);
       motion.setXYZW(n,dx/reach-dz/span*lateral*.24,dy/reach+v*(.23+q*.39),dz/reach+dx/span*lateral*.24,0);
       phase.setXYZW(n++,alpha,t,b,age+q*.23);
     }

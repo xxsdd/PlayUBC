@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Arena} from './arena.mjs';
-import {CENTER,WALLS,floorAt,radial,walkArena,wallRange,echoOrigins,
+import {CENTER,WALLS,floorAt,radial,walkArena,echoOrigins,ECHO_TIME,ECHO_SPEED,ROUND_TIME,
   WATCH,AMMO,RELOAD,RESPAWN,DEM,edgePoint,edgeDistance,outsidePoint} from '../arena-rules.js';
 
 const [cx,cz]=CENTER;
@@ -160,7 +160,7 @@ test('a magazine counts actual manual casts, recharges after 1.6s and allows oth
   assert.equal(summoned.fighters.a.ammo,AMMO);
   for(let n=0;n<AMMO;n++){
     const volley=play('a',shoot(3+n,aim),4.25+n*.25);
-    assert.equal(volley.events.filter(e=>e.kind==='bolt').length,3);
+    assert.equal(volley.events.filter(e=>e.kind==='bolt').length,2);
     assert.equal(volley.fighters.a.ammo,AMMO-1-n);
     assert.equal(volley.fighters.a.reloadUntil,n<7?0:6+RELOAD);
   }
@@ -235,7 +235,12 @@ test('area attacks respect angle, distance, cost and cooldown; clones only reach
   assert.equal(play('a',{action:'clone',seq:6},7,a).events.length,0);
   assert.equal(play('a',{action:'clone',seq:7},12,a).events[0].kind,'clone');
   assert.equal(room.update('far',at(1,1),null,12.1).arena,undefined);
-  assert.deepEqual(room.update('observer',gate,null,14).arena.events.map(e=>e.kind),['clone']);
+  const live=room.update('observer',gate,null,12.2).arena;
+  assert.deepEqual(live.events.map(e=>e.kind),['clone']);
+  const late=room.update('late',gate,null,14).arena;
+  assert.deepEqual(late.events,[]);
+  assert.deepEqual(late.fighters.a.echo,live.fighters.a.echo);
+  assert.equal(room.events.length,0);
   room.remove('a');
   const after=room.update('other',gate,null,14.3).arena;
   assert.ok(!after.fighters.a);
@@ -243,103 +248,171 @@ test('area attacks respect angle, distance, cost and cooldown; clones only reach
 });
 
 const summon={action:'clone',seq:2};
-test('formation follows jump and heading, staying within the ring and on the near side of walls',()=>{
-  const f={...at(cx,cz),cloneUntil:10};
-  f.y+=.55;
-  const pair=echoOrigins(f,5);
-  assert.deepEqual(pair.map(e=>[e.side,e.x,e.z]),[[-1,cx-1.5,cz+.45],[1,cx+1.5,cz+.45]]);
-  for(const e of pair)assert.ok(Math.abs(e.y-floorAt(e.x,e.z)-.55)<.001);
-  assert.deepEqual(echoOrigins(f,10),[]);
-  assert.deepEqual(echoOrigins({...f,hp:0},5),[]);
-  const {x,z}=WALLS[0];
-  Object.assign(f,at(x,z-.72,Math.PI/2));
-  const flank=echoOrigins(f,5);
-  assert.deepEqual(flank.map(e=>e.side),[1]);
-  for(const p of [f,at(...edgePoint(Math.PI/2,-.43)),at(...edgePoint(Math.PI,-.43))]){
-    for(let j=0;j<24;j++){
-      const owner={...p,cloneUntil:10,yaw:j*Math.PI/12};
-      for(const e of echoOrigins(owner,5)){
-        assert.ok(walkArena(e.x,e.z));
-        assert.ok(Math.hypot(e.x-p.x,e.z-p.z)>=.89);
-        assert.equal(wallRange([p.x,p.y+1,p.z],[e.x-p.x,e.y-p.y,e.z-p.z],1),1);
-      }
-    }
+const swap=seq=>({action:'swap',seq});
+test('a grounded echo advances independently through turns, walking, jumps and dodges',()=>{
+  const {room,play}=match();
+  const a=place(room,'a',cx,cz);
+  const first=play('a',summon,4,{...a,y:a.y+.54}).fighters.a;
+  assert.equal(ECHO_TIME,15);
+  assert.equal(ECHO_SPEED,4.2);
+  assert.deepEqual(first.echo,[cx,cz,0,4,19]);
+  assert.deepEqual(echoOrigins(first,4),[{x:cx,y:a.y,z:cz,side:1,yaw:0,moving:true}]);
+  const turn=at(cx+1,cz,Math.PI/2);
+  const owner=play('a',{action:'dodge',seq:3,move:[1,0]},5,turn).fighters.a;
+  assert.deepEqual(owner.echo,first.echo);
+  assert.equal(owner.x,cx+5.5);
+  const [offset]=echoOrigins(owner,6);
+  assert.equal(offset.x,cx);
+  assert.equal(offset.z,cz+2*ECHO_SPEED);
+  assert.equal(offset.y,floorAt(cx,offset.z));
+  assert.deepEqual(echoOrigins(owner,19),[]);
+  assert.deepEqual(echoOrigins({...owner,hp:0},10),[]);
+});
+
+test('an echo stops at cover or the edge and remains swappable until expiry',()=>{
+  for(const {x,z,w,d} of WALLS){
+    const {room,play}=match();
+    const a=place(room,'a',x-(d>w?4:0),z-(d>w?0:4),d>w?Math.PI/2:0);
+    const f=play('a',summon,4,a).fighters.a;
+    const [rest]=echoOrigins(f,7);
+    assert.equal(rest.moving,false);
+    assert.ok(walkArena(rest.x,rest.z));
+    assert.ok(Math.abs(Math.hypot(rest.x-x,rest.z-z)-Math.min(w,d)/2-.42)<.01);
+    assert.deepEqual(echoOrigins(f,18.99),[rest]);
+    const swapped=play('a',swap(3),18.9,a).fighters.a;
+    assert.ok(Math.hypot(rest.x-swapped.x,rest.z-swapped.z)<.001);
+    assert.equal(swapped.cloneUntil,19);
+  }
+  for(let i=0;i<24;i++){
+    const yaw=i*Math.PI/12;
+    const {room,play}=match();
+    const a=place(room,'a',...edgePoint(yaw,-2),yaw);
+    const [e]=echoOrigins(play('a',summon,4,a).fighters.a,5);
+    assert.equal(e.moving,false);
+    assert.ok(walkArena(e.x,e.z));
+    assert.ok(Math.abs(edgeDistance(e.x,e.z)+.42)<.01);
   }
 });
 
-test('one F grants a pair for exactly five seconds, no forged, duplicate or recursive echoes',()=>{
+test('swaps preserve aim, original echo heading and expiry, with no MP fee or stale pose snapback',()=>{
+  const {room,play,a}=match();
+  play('a',summon,4);
+  assert.equal(play('a',swap(3),4.8).events.length,0);
+  const turn=at(a.x-1,a.z,Math.PI);
+  const changed=room.update('a',turn,{...swap(4),to:[99,0,99],echo:[0,0,0,0,999]},5);
+  const f=changed.arena.fighters.a;
+  assert.equal(f.warp,2);
+  assert.equal(f.mp,76);
+  assert.equal(f.cloneUntil,19);
+  assert.equal(f.swapReady,6);
+  assert.equal(changed.pose.yaw,Math.PI);
+  assert.deepEqual([f.x,f.z],[a.x,a.z+4.2]);
+  assert.deepEqual(f.echo,[a.x-1,a.z,0,5,19]);
+  const [event]=changed.arena.events;
+  assert.equal(event.kind,'swap');
+  assert.deepEqual(event.to,[f.x,f.y,f.z]);
+  assert.deepEqual([event.from[0],event.from[2]],[turn.x,turn.z]);
+  const old=play('a',shoot(5),5.15,turn);
+  assert.deepEqual([old.fighters.a.x,old.fighters.a.z],[f.x,f.z]);
+  assert.equal(old.events.length,0);
+  const next=changed.pose;
+  assert.equal(play('a',swap(6),5.99,next).events.length,0);
+  const second=room.update('a',next,swap(7),6);
+  assert.deepEqual([second.pose.x,second.pose.z],[a.x-1,a.z+4.2]);
+  assert.equal(second.arena.fighters.a.cloneUntil,19);
+  assert.equal(second.arena.fighters.a.swapReady,7);
+  assert.deepEqual(second.arena.fighters.a.echo,[f.x,f.z,0,6,19]);
+  const end=play('a',swap(8),19,second.pose);
+  assert.equal(end.events.length,0);
+  assert.equal(end.fighters.a.echo,undefined);
+  assert.equal(end.fighters.a.swapReady,undefined);
+  assert.equal(play('a',{...summon,seq:9},19.01,second.pose).fighters.a.cloneUntil,19.01+ECHO_TIME);
+});
+
+test('one F grants a single echo for fifteen seconds, no forged, duplicate or recursive echoes',()=>{
   const {play,room}=match();
-  const solo=play('a',{...shoot(2),cloneUntil:999,echo:1},4);
+  const solo=play('a',{...shoot(2),cloneUntil:999,echo:[0,0,0,0,999]},4);
   assert.equal(solo.fighters.b.hp,84);
   assert.equal(solo.fighters.a.cloneUntil,0);
   const began=play('a',{action:'clone',seq:3},5);
-  assert.equal(began.fighters.a.cloneUntil,10);
+  assert.equal(began.fighters.a.cloneUntil,20);
   assert.equal(began.fighters.a.mp,75);
   assert.deepEqual(began.events.map(e=>e.kind),['clone']);
   const volley=play('a',shoot(4),5.2);
   const impacts=volley.events.filter(e=>e.kind==='hit');
-  assert.deepEqual(impacts.map(e=>[e.echo,e.damage]),[[undefined,16],[-1,5],[1,5]]);
-  assert.equal(volley.fighters.b.hp,58);
-  assert.equal(volley.fighters.a.mp,72);
-  assert.equal(volley.events.length,6);
+  assert.deepEqual(impacts.map(e=>[e.echo,e.damage]),[[undefined,16],[1,5]]);
+  assert.equal(volley.fighters.b.hp,63);
+  assert.equal(volley.fighters.a.mp,75);
+  assert.equal(volley.events.length,4);
   assert.ok(volley.events.every(e=>e.seq===4&&e.owner==='a'&&e.time===5.2));
   assert.equal(play('a',shoot(4),5.5).events.length,0);
   assert.equal(play('a',{action:'clone',seq:5},6).events.length,0);
-  const late=room.update('observer',gate,{},9.9).arena;
-  assert.deepEqual(late.events.map(e=>e.kind),['clone']);
-  const expired=play('a',shoot(6),10);
+  const late=room.update('observer',gate,{},19.9).arena;
+  assert.equal(late.fighters.a.cloneUntil,20);
+  assert.deepEqual(late.fighters.a.echo,began.fighters.a.echo);
+  const expired=play('a',shoot(6),20);
   assert.equal(expired.fighters.a.cloneUntil,0);
-  assert.equal(expired.fighters.b.hp,42);
+  assert.equal(expired.fighters.b.hp,47);
   assert.equal(expired.events.length,2);
-  assert.equal(room.update('other',gate,{},10.95).arena.events.length,0);
+  assert.equal(room.update('other',gate,{},20.95).arena.events.length,0);
 });
 
-test('each mirror observes the angle of the shield from its own position',()=>{
+test('each burst observes the angle of the shield from its own position',()=>{
   const {play,room}=match();
   const a=place(room,'a',cx,cz);
-  const b=place(room,'b',cx,cz+6,Math.PI*.60);
+  const b=place(room,'b',cx,cz+6,Math.PI);
   play('a',summon,4,a);
   play('b',{shield:true},4.1,b);
-  const shot=play('a',shoot(3),4.2,a);
-  assert.deepEqual(shot.events.filter(e=>e.kind==='block').map(e=>e.echo),[undefined,1]);
-  assert.deepEqual(shot.events.filter(e=>e.kind==='hit').map(e=>e.echo),[-1]);
-  assert.equal(shot.fighters.b.hp,95);
+  const shot=play('a',{action:'burst',seq:3},6,a);
+  assert.deepEqual(shot.events.filter(e=>e.kind==='block').map(e=>e.echo),[undefined]);
+  assert.deepEqual(shot.events.filter(e=>e.kind==='hit').map(e=>e.echo),[1]);
+  assert.equal(shot.fighters.b.hp,85);
 });
 
-test('a covered echo cannot hit through the wall, even if the owner has a clear line',()=>{
-  const {play,room}=match();
-  const {x,z,w}=WALLS[0];
-  const a=place(room,'a',x-w/2-.5,z-2);
-  place(room,'b',a.x,z+4);
-  play('a',summon,4,a);
-  const volley=play('a',shoot(3),4.2,a);
-  assert.equal(volley.fighters.b.hp,79);
-  assert.ok(volley.events.find(e=>e.kind==='bolt'&&e.echo===1).to[2]<z);
-  const fire=play('a',{action:'flame',seq:4,aim:[0,0,1]},4.5,a);
-  assert.equal(fire.fighters.b.hp,40);
-  assert.equal(fire.fighters.a.mp,40);
-  const miss=play('a',shoot(5,[0,0,-1]),4.8,a);
-  assert.equal(miss.fighters.b.hp,40);
-});
-
-test('Q and R emit separate area attacks; low mana falls back to the unmodified base skill',()=>{
-  for(const [action,cost,damage] of [['flame',25,30],['burst',60,50],['bolt',0,16]]){
-    for(const full of [true,false]){
-      const {room,play}=match();
-      const a=place(room,'a',cx,cz);
-      place(room,'b',cx,cz+7);
-      play('a',summon,4,a);
-      if(!full)room.roster.get('a').mp=cost;
-      const shot=play('a',{action,seq:3,aim:[0,0,1]},4.2,a);
-      const count=full?3:1;
-      assert.equal(shot.events.filter(e=>e.kind===action).length,count);
-      assert.equal(shot.fighters.b.hp,100-damage-(count-1)*Math.round(.3*damage));
-      assert.equal(shot.fighters.a.mp,full?75-cost-({bolt:3,flame:7,burst:10})[action]:0);
-    }
+test('an echo held behind cover cannot hit through the wall, even if the owner steps clear',()=>{
+  for(const action of ['bolt','flame','burst']){
+    const {play,room}=match();
+    const {x,z,w}=WALLS[0];
+    const a=place(room,'a',x-w/2+1,z-2);
+    const lane=at(x-w/2-.56,z-2);
+    place(room,'b',lane.x,z+4);
+    play('a',summon,4,a);
+    const result=play('a',{action,seq:3,aim:[0,0,1]},5,lane);
+    assert.equal(result.events.filter(e=>e.kind==='hit').length,1);
+    const [original,mirror]=result.events.filter(e=>e.kind===action);
+    assert.equal(original.from[0],lane.x);
+    assert.equal(mirror.from[0],a.x);
+    assert.ok(mirror.to[2]<z);
+    assert.equal(mirror.echo,1);
   }
 });
 
-test('a simultaneous echo KO counts once, removes the defeated pair, and exit ends the other pair',()=>{
+test('Q, R and primary fire in parallel from independent positions at exactly the base cost',()=>{
+  for(const [action,cost,damage] of [['flame',25,30],['burst',60,50],['bolt',0,16]]){
+    const {room,play}=match();
+    const a=place(room,'a',cx,cz);
+    place(room,'b',cx,cz+22);
+    play('a',summon,4,a);
+    const f=room.roster.get('a');
+    f.mp=cost;f.regenMp=10;
+    const shot=play('a',{action,seq:3,aim:[0,0,1]},8,at(cx+2,cz));
+    const acts=shot.events.filter(e=>e.kind===action);
+    assert.equal(acts.length,2);
+    const [original,mirror]=acts;
+    assert.equal(original.from[0],cx+2);
+    assert.equal(mirror.from[0],cx);
+    assert.equal(mirror.from[2],cz+16.8);
+    assert.equal(mirror.to[0],mirror.from[0]);
+    assert.equal(original.to[0],original.from[0]);
+    assert.equal(mirror.time,original.time);
+    assert.equal(mirror.seq,original.seq);
+    assert.equal(shot.fighters.b.hp,100-Math.round(.3*damage));
+    assert.equal(shot.fighters.a.mp,0);
+    assert.equal(shot.fighters.a.ammo,AMMO-(action==='bolt'?1:0));
+  }
+});
+
+test('a simultaneous echo KO counts once, removes the defeated echo, and exit ends the other echo',()=>{
   const {room,play}=match();
   play('a',summon,4);
   play('b',summon,4);
@@ -395,4 +468,60 @@ test('a different connection triggers respawn, and the old pose cannot undo it o
   const attack=room.update('b',stale.pose,shoot(3),7.55).arena.fighters.b;
   assert.equal(attack.protect,0);
   assert.equal(attack.ammo,7);
+});
+
+test('late arrivals share the deadline and a remote update safely rolls everyone into the next round',()=>{
+  const room=new Arena();
+  assert.equal(ROUND_TIME,600);
+  assert.equal(room.update('watch',gate,null,10).arena.roundEnd,0);
+  const a=room.update('a',gate,join,30);
+  const b=room.update('b',gate,join,330);
+  assert.equal(a.arena.roundEnd,630);
+  assert.equal(b.arena.roundEnd,630);
+  room.update('a',a.pose,summon,628);
+  room.roster.get('b').hp=16;
+  room.roster.get('a').ammo=1;
+  const before=room.update('a',a.pose,shoot(3),629).arena.fighters;
+  assert.equal(before.b.respawn,632);
+  assert.equal(before.a.cloneUntil,643);
+  assert.equal(before.a.kills,1);
+  assert.equal(before.a.ammo,0);
+  const old=room.update('watch',gate,null,629.8).arena.events.at(-1).id;
+  assert.equal(room.update('a',a.pose,{shield:true},629.99).arena.fighters.a.shield,true);
+  assert.equal(room.update('far',at(1,1),null,630).arena,undefined);
+  const state=room.update('watch',gate,null,630.01).arena;
+  assert.equal(state.roundEnd,1230);
+  assert.deepEqual(state.events,[]);
+  assert.deepEqual(Object.keys(state.fighters),['a','b']);
+  const {a:one,b:two}=state.fighters;
+  assert.ok(Math.hypot(one.x-two.x,one.z-two.z)>5);
+  for(const f of [one,two]){
+    assert.ok(walkArena(f.x,f.z));
+    assert.deepEqual([f.hp,f.mp,f.st,f.ammo,f.reloadUntil,f.shield],[100,100,100,8,0,false]);
+    assert.deepEqual([f.kills,f.deaths,f.streak,f.respawn,f.protect,f.warp],[0,0,0,0,633,2]);
+    assert.deepEqual([f.cloneUntil,f.echo,f.swapReady],[0,undefined,undefined]);
+  }
+  const stale=room.update('a',a.pose,shoot(4),630.1);
+  assert.deepEqual(stale.arena.fighters.a,one);
+  assert.deepEqual(stale.arena.events,[]);
+  const fresh=room.update('a',stale.pose,{...summon,seq:5},630.2).arena;
+  assert.equal(fresh.fighters.a.cloneUntil,645.2);
+  assert.ok(fresh.events[0].id>old);
+  assert.deepEqual(room.update('watch',gate,null,630.3).arena.events,fresh.events);
+  assert.deepEqual(room.update('watch',gate,null,630.4).arena.events,[]);
+  assert.equal(room.update('watch',gate,null,632).arena.fighters.b.warp,2);
+});
+
+test('idle rounds skip elapsed deadlines and the clock stops on final exit or disconnect',()=>{
+  const {room,a}=match();
+  const idle=room.update('a',a,shoot(2),1825).arena;
+  assert.equal(idle.roundEnd,2400);
+  assert.equal(idle.fighters.a.warp,2);
+  assert.deepEqual(idle.events,[]);
+  room.remove('b');
+  assert.equal(room.roundEnd,2400);
+  assert.equal(room.update('a',a,{action:'leave',seq:3},1826).arena.roundEnd,0);
+  assert.equal(room.update('c',gate,join,1827).arena.roundEnd,2427);
+  room.remove('c');
+  assert.equal(room.update('watch',gate,null,1900).arena.roundEnd,0);
 });
