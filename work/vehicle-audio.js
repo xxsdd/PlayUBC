@@ -36,7 +36,13 @@ export function vehicleAudio(ctx,master,loadAudio){
     const bus=ctx.createGain(),motor=ctx.createBiquadFilter(),active=new Set();
     bus.gain.value=0;
     motor.type='lowpass';motor.Q.value=-2;motor.frequency.value=2400;
-    motor.connect(bus).connect(master);
+    // Tame the persistent exhaust band without dulling tyres or gear changes.
+    const tone=ctx.createBiquadFilter();
+    tone.type='peaking';
+    tone.frequency.value=moto?395:2800;
+    tone.Q.value=moto?1.1:.85;
+    tone.gain.value=moto?-2.6:-3.8;
+    motor.connect(tone).connect(bus).connect(master);
     function play(name,gain,rate=1,loop=false,out=bus){
       const node=ctx.createBufferSource(),level=ctx.createGain();
       node.buffer=bank[name];node.loop=loop;node.playbackRate.value=rate;
@@ -61,7 +67,8 @@ export function vehicleAudio(ctx,master,loadAudio){
         smooth(starter.volume,0,t,.115);
       }
       const cabin=!chase&&!moto;
-      smooth(bus.gain,cabin?.86:1,t);
+      // The entire vehicle, including starter, shifts and wind, shares the trim.
+      smooth(bus.gain,(moto?.31:.33)*(cabin?.86:1),t);
       smooth(motor.frequency,(cabin?.52:1)*(1320+load*6800+rpm*.16),t,.075);
       // Equal-power blend of two neighbouring RPM recordings, pitch matched.
       let lo=0;
