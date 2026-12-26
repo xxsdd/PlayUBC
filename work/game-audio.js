@@ -3,6 +3,8 @@ import {bicycleAudio} from './bicycle-audio.js';
 import {shoePlayer} from './footsteps.js';
 import {campusMusic} from './campus-music.js';
 import {campusAmbience} from './campus-ambience.js';
+import {arenaAudio} from './arena-audio.js';
+import {CENTER,WATCH} from './arena-rules.js';
 
 async function loadAudio(name){
   const url=globalThis.__playUBCAudio?.[name];
@@ -15,7 +17,7 @@ async function loadAudio(name){
 }
 export function gameAudio(storage){
   const key='ubc.muted.v1';
-  let selectMusic,environment;
+  let selectMusic,environment,duel;
   let muted=false,ctx,master,noise,bicycle,onMap=false,burstAt=0,motors,walk,lastMode='walk',startPending=false;
   try{muted=storage?.getItem(key)==='1'}catch{}
   function unlock(){
@@ -110,6 +112,7 @@ export function gameAudio(storage){
       if(muted||document.hidden||onMap)startPending=false;
       return;
     }
+    if(!duel&&Math.hypot(player.p[0]-CENTER[0],player.p[1]-CENTER[1])<WATCH)duel=arenaAudio(ctx,master,loadAudio);
     walk?.(mode==='walk'&&!player.jumpHeight&&!player.ride?distance:0,dt);
     if(mode!=='bike')bicycle.stop();
     if(powered){
@@ -125,24 +128,10 @@ export function gameAudio(storage){
   function ambience(player,buses,night,people,inside){
     environment?.(player,buses,night,people,inside||muted||document.hidden||onMap||ctx.state!=='running');
   }
-  let lastCombat=-1;
   function combat(event,eye,yaw){
     if(!ctx||ctx.state!=='running'||muted||document.hidden||onMap)return;
-    const now=ctx.currentTime;
-    if(now-lastCombat<.034)return;
-    const [x,,z]=event.from,dx=x-eye.x,dz=z-eye.z,d=Math.hypot(dx,dz);
-    if(d>90)return;
-    lastCombat=now;
-    const gain=.12/(1+(d/19)**2),pan=(dz*Math.sin(yaw)-dx*Math.cos(yaw))/Math.max(d,1);
-    const layer=(type,duration,v,a,b)=>hit(type,now,duration,v*gain,a,b,pan);
-    switch(event.kind){
-      case 'bolt':layer('sine',.155,.95,820,136);layer('noise',.098,.76,4600,1600);break;
-      case 'flame':layer('noise',.85,2,1500,215);layer('sine',.35,.8,130,52);break;
-      case 'burst':layer('sine',.8,1.85,110,31);layer('noise',1,1.9,2300,105);break;
-      case 'hit':layer('noise',.18,1.5,1200,180);layer('sine',.13,.9,160,42);break;
-      case 'block':layer('triangle',.21,.9,780,400);layer('noise',.08,1,4500,900);break;
-      default:layer('noise',.36,.9,410,3300);layer('sine',.22,.45,240,680);
-    }
+    duel??=arenaAudio(ctx,master,loadAudio);
+    duel(event,eye,yaw);
   }
   return {update,music,ambience,firework,combat,toggle,get enabled(){return !muted}};
 }

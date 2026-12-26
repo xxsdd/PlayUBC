@@ -1,4 +1,5 @@
 import {mapAround} from './campus-navigation.js';
+import {paintArena} from './arena-map.js';
 import {clamp,world,inside} from './simulation.js';
 
 // North-up map tile from the bundled survey. The consumer owns the canvas and its placement.
@@ -24,6 +25,7 @@ export function localMapPainter(routePoints){
       }
     }
     for(const b of data.buildings)polygon(b.rings,'#94a5a6','#788e90');
+    c.save();c.translate(...xy([0,0]));c.scale(scale,scale);paintArena(c,1.65/scale);c.restore();
     if(routePoints.length){c.beginPath();trace(routePoints);c.lineWidth=Math.max(2,scale*2.4);c.strokeStyle='#127e91';c.stroke();}
     for(const mark of data.markers){
       const [x,y]=xy(mark.p),s=Math.max(2,scale*2.4);

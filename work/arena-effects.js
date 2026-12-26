@@ -1,7 +1,8 @@
 import * as T from 'three';
-import {floorAt,RANGE,WALLS,echoOrigins} from './arena-rules.js';
+import {fireJets} from './arena-jet.js';
+import {DEM,floorAt,RANGE,WALLS,echoOrigins} from './arena-rules.js';
 
-// All impacts, flame sprites and tracers share one depth-tested billboard batch.
+// All impacts, sparks and tracers share one depth-tested billboard batch.
 const tau=Math.PI*2,fade=x=>Math.max(0,Math.min(1,x));
 const aqua=[.06,.8,.68],ink=[.003,.007,.01],white=[1,.94,.8];
 const sun=[1,.27,.016],gold=[1,.64,.18],rose=[.85,.034,.011];
@@ -19,29 +20,29 @@ function grain(){
 // Local light spill follows the same height triangles as the playing surface.
 // A single batch costs nothing off-field and adds no lights to campus shaders.
 function floorLight(parent){
-  const plane=new T.PlaneGeometry(2,2,8,8);
+  const plane=new T.PlaneGeometry(2,2,14,14);
   const geo=new T.InstancedBufferGeometry();
   geo.setAttribute('position',plane.attributes.position);geo.setIndex(plane.index);
-  const max=48;
+  const max=86;
   const stamp=new T.InstancedBufferAttribute(new Float32Array(max*4),4).setUsage(T.DynamicDrawUsage);
   const color=new T.InstancedBufferAttribute(new Float32Array(max*4),4).setUsage(T.DynamicDrawUsage);
   geo.setAttribute('stamp',stamp);geo.setAttribute('shine',color);
-  const heights=Float32Array.from({length:25},(_,i)=>floorAt(140+i%5*20,1400+Math.floor(i/5)*20));
+  const heights=new Float32Array(DEM.h);
   const material=new T.ShaderMaterial({
     transparent:true,depthWrite:false,uniforms:{heightField:{value:heights}},
     vertexShader:`
-      uniform float heightField[25];
+      uniform float heightField[${DEM.h.length}];
       attribute vec4 stamp,shine;
       varying vec4 tint;
       varying vec2 st;
       void main(){
         st=position.xy;tint=shine;
         vec2 xz=stamp.xy+stamp.zw*vec2(st.x,-st.y);
-        vec2 grid=clamp((xz-vec2(140.,1400.))*.05,vec2(0.),vec2(3.999));
-        int i=int(grid.x)+int(grid.y)*5;
+        vec2 grid=clamp((xz-vec2(${DEM.x}.,${DEM.z}.))/${DEM.step}.,vec2(0.),vec2(${DEM.nx-1}.,${DEM.nz-1}.)-.001);
+        int i=int(grid.x)+int(grid.y)*${DEM.nx};
         vec2 k=fract(grid);
-        float h=k.x+k.y<=1.?heightField[i]*(1.-k.x-k.y)+heightField[i+1]*k.x+heightField[i+5]*k.y:
-          heightField[i+6]*(k.x+k.y-1.)+heightField[i+1]*(1.-k.y)+heightField[i+5]*(1.-k.x);
+        float h=k.x+k.y<=1.?heightField[i]*(1.-k.x-k.y)+heightField[i+1]*k.x+heightField[i+${DEM.nx}]*k.y:
+          heightField[i+${DEM.nx+1}]*(k.x+k.y-1.)+heightField[i+1]*(1.-k.y)+heightField[i+${DEM.nx}]*(1.-k.x);
         gl_Position=projectionMatrix*viewMatrix*vec4(xz.x,h+.034,xz.y,1.);
       }`,
     fragmentShader:`
@@ -49,7 +50,15 @@ function floorLight(parent){
       varying vec2 st;
       void main(){
         float r=dot(st,st);
-        if(tint.a< -1.){
+        if(tint.a< -3.){
+          float d=sqrt(r),a=atan(st.y,st.x);
+          float petal=.59+.26*cos(8.*a);
+          float edge=min(abs(d-.95),min(abs(d-.89),min(abs(d-petal),abs(d-.76+.11*cos(8.*a)))));
+          float w=max(.002,fwidth(d));
+          float k=1.-smoothstep(.004,.004+w,edge);
+          float shade=(.17+.32*exp(-14.*abs(d-.91)))*(1.-smoothstep(.935,1.,d));
+          gl_FragColor=vec4(mix(vec3(.004,.013,.018),tint.rgb,k),(-tint.a-4.)*(shade+.67*k));
+        }else if(tint.a< -1.){
           gl_FragColor=vec4(tint.rgb,.78*exp(-4.2*r)*(1.-smoothstep(.52,1.,r)));
         }else if(tint.a<0.){
           float k=max(abs(st.x),abs(st.y));
@@ -73,6 +82,7 @@ function floorLight(parent){
   return {
     begin(){n=base},
     shadow(x,z){add(x,z,.64,.58,ink,-2)},
+    seal(x,z,r,f){add(x,z,r,r,gold,-4-f)},
     add(x,z,r,tint,amount){if(amount>0)add(x,z,r,r,tint,amount)},
     end(){
       geo.instanceCount=n;
@@ -114,7 +124,7 @@ function brushBatch(parent,noiseTex,lite){
         p.xy+=n*wash.z;
         uvb=wash.xy;
         colorB=pigment;
-        colorB.a*=smoothstep(.8,2.5,-p.z);
+        colorB.a*=smoothstep(1.16,3.1,-p.z);
         gl_Position=projectionMatrix*p;
         centre=p.xy;
       }`,
@@ -178,7 +188,7 @@ export function arenaEffects(parent){
   });
   const [start,end,color]=attrs;
   const material=new T.ShaderMaterial({
-    uniforms:{noiseTex:{value:grain()},tick:{value:0}},
+    uniforms:{noiseTex:{value:grain()}},
     transparent:true,depthWrite:false,side:T.DoubleSide,
     blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
     vertexShader:`
@@ -204,7 +214,6 @@ export function arenaEffects(parent){
       }`,
     fragmentShader:`
       uniform sampler2D noiseTex;
-      uniform float tick;
       varying vec2 coord;
       varying vec4 tint;
       varying float kind;
@@ -213,7 +222,6 @@ export function arenaEffects(parent){
         float d=dot(uv,uv),a=tint.a;
         float mode=floor(kind+.5);
         if(mode!=1.&&d>1.)discard;
-        vec3 ink=vec3(.003,.006,.009),ivory=vec3(1.,.88,.58);
         if(mode==1.){
           float y=abs(uv.y);
           a*=1.-smoothstep(.58,.98,y+abs(uv.x)*.6);
@@ -223,20 +231,10 @@ export function arenaEffects(parent){
           gl_FragColor=vec4(tint.rgb,0.);
         }else{
           vec2 p=uv*.068+vec2(kind*.227,kind*.659);
-          if(kind>2.)p.y-=tick*.23;
           float n=texture2D(noiseTex,p).r*.56+texture2D(noiseTex,p*2.2).r*.28+texture2D(noiseTex,p*5.76).r*.16;
           float v=1.-d+(n-.5)*1.22;
-          if(mode==2.){
-            // Wet droplets with a granular split rim.
-            a*=smoothstep(.38,.55,v);
-            gl_FragColor=vec4(tint.rgb,1.);
-          }else{
-            vec3 col=mix(vec3(.61,.014,.007),tint.rgb,smoothstep(.19,.72,v));
-            a*=.72*smoothstep(.21,.81,v);
-            col=mix(col,ivory,smoothstep(.85,1.18,v));
-            gl_FragColor=vec4(col,1.);
-            a*=smoothstep(.2,.32,v);
-          }
+          a*=smoothstep(.38,.55,v);
+          gl_FragColor=vec4(tint.rgb,1.);
           a*=1.-smoothstep(.76,1.,d);
         }
         #include <colorspace_fragment>
@@ -257,6 +255,7 @@ export function arenaEffects(parent){
   function line(x,y,z,X,Y,Z,r,col,a){quad(x,y,z,X,Y,Z,r,col,a,1)}
   const {sin,cos}=Math;
   const brush=brushBatch(parent,material.uniforms.noiseTex,lite),path=brush.path;
+  const jets=fireJets(parent,material.uniforms.noiseTex,lite);
   function splatter(x,y,z,seed,t,n,speed,col){
     for(let i=0;i<(lite?n*.55:n);i++){
       const a=i*2.39996+seed,q=.5+.5*cos(a*11.3),v=speed*(.36+.71*q),f=fade(1-t/(.23+q*.4));
@@ -275,26 +274,56 @@ export function arenaEffects(parent){
     });
   }
   function nova(x,y,z,t,side){
-    const f=fade(1-t/1.28),front=RANGE.burst*(1-Math.pow(1-fade(t/.86),2.4));
-    const a=t*5+side*2;
-    floor.add(x,z,4+front*.64,side?gold:rose,(side?.13:.39)*f);
-    whirl(x,y+.26,z,front,a,1.5*f,.45,side?ink:rose,side?f*.56:f,5.9);
-    whirl(x,y+.38,z,front*.98,a-.29,1.5*f,.17,gold,f,5.9);
-    // One sweeping advancing crest and two smaller flanking waves.
-    const n=side?4:11;
-    for(let i=0;i<n;i++){
-      const angle=i*tau/n+side*.51+t*.55;
-      const h=(1.6+1.05*cos(i*1.6))*(side?1.25:2.06)*f;
-      const radius=front*(.88+.12*sin(i*3.8));
-      for(let j=0;j<(side?2:3);j++){
-        path([ink,side?white:rose,gold][j],f,[.87,.32,.095][j]*f*(side?.63:1),18,u=>{
-          const b=angle+u*(.79-.52*u*u)+j*.021;
-          const r=radius*(.87+.14*sin(u*3))-.13*j;
-          const X=x+cos(b)*r,Z=z+sin(b)*r;
-          return [X,floorAt(X,Z)+.09+h*u*u+j*.081,Z];
+    const f=fade((1.61-t)*1.32),open=1-(1-fade(t*1.62))**3;
+    const front=RANGE.burst*(1-(1-fade(t*1.58))**3);
+    const base=side?.66:1;
+    if(!side){
+      floor.seal(x,z,front,f);
+      floor.add(x,z,6+3*open,sun,.44*f);
+      for(let i=0;i<3;i++){
+        const a=i*tau/3+t*2.6;
+        path(ink,f,.44,26,u=>{
+          const b=a+2.4*u,r=front*(1-.1*u);
+          const X=x+r*cos(b),Z=z+r*sin(b);
+          return [X,floorAt(X,Z)+.21+u*u*f,Z];
         });
+        whirl(x,y+.35,z,front,a,.77*f,.11,gold,f,2.9);
       }
-      if(t>.18)splatter(x+cos(angle)*radius,y+.5+h*.6,z+sin(angle)*radius,i,t-.18,side?4:9,5,gold);
+      splatter(x,y+.45,z,3,t,43,12,gold);
+    }
+    // Paired concave brush strokes grow from a common calyx. The outside
+    // tips open later, then their gold leaf lifts off as the ink dissolves.
+    const n=side?4:8;
+    for(let i=0;i<n;i++){
+      const a=i*tau/n+side*.49+.19*t,odd=i%2;
+      const rise=fade((t-.044*odd)*3.6);
+      const h=(odd?3.65:5.35)*base*rise*(1-.44*open+.22*t);
+      const len=(odd?9.6:6.75)*open*base;
+      for(const sign of [-1,1]){
+        const petal=(u,edge)=>{
+          const v=sin(Math.PI*u),b=a+sign*(.38*v+.085*edge*v)+.32*u*u;
+          const r=.71+len*(.28*u+.72*u*u);
+          const X=x+cos(b)*r,Z=z+sin(b)*r;
+          return [X,y+.12+h*(u**1.54-.145*sin(3*u))+.18*v*edge+t*t*u*.26,Z];
+        };
+        path(side||odd?ink:rose,f*(side?.45:.82),base*.42,21,u=>petal(u,0));
+        path(gold,f,base*.095,21,u=>petal(u,1));
+        if(!side)path(odd?gold:white,f*.82,.038,19,u=>petal(u,-1.25));
+      }
+      const X=x+cos(a+.32)*(.71+len),Z=z+sin(a+.32)*(.71+len);
+      const Y=y+.12+h+t*t*.26;
+      dot(X,Y,Z,1.82,gold,f*.96);
+      if(!side){
+        line(X-.42,Y,Z,X+.42,Y,Z,.029,white,f);line(X,Y-.7,Z,X,Y+.7,Z,.043,white,f);
+        dot(X,Y,Z,.088,white,f,2);
+      }
+      for(let j=0;j<(side?3:8);j++){
+        const k=i*19+j*3.63,v=(.52*t+.79*j)%1,b=a+.32+.44*sin(k)+v*.31;
+        const r=len*(.52+.5*sin(k*6)**2),xx=x+r*cos(b),zz=z+r*sin(b);
+        const yy=y+.14+v*(h+1.9),w=sin(v*Math.PI)*f;
+        line(xx,yy,zz,xx-.06,yy-.19-j%3*.19,zz+.08,.022,j%3?gold:white,w);
+        dot(xx,yy,zz,.062,j%4?gold:ink,w,2);
+      }
     }
   }
   function event(e,t,self){
@@ -329,8 +358,8 @@ export function arenaEffects(parent){
       return;
     }
     const reach=Math.max(.01,Math.hypot(dx,dy,dz)),span=Math.max(.01,Math.hypot(dx,dz));
-    const rx=-dz/span,rz=dx/span,off=self?.29:.24;
-    const ox=x+off*rx,oy=y-.085,oz=z+off*rz;
+    const rx=-dz/span,rz=dx/span,off=self?.29:e.kind==='flame'?.1:.24;
+    const ox=x+off*rx,oy=y-.045,oz=z+off*rz;
     const arc=(u,r,a,high=0)=>[ox+(X-ox)*u+rx*r*cos(a),oy+(Y-oy)*u+r*sin(a)+high,oz+(Z-oz)*u+rz*r*cos(a)];
     if(e.kind==='bolt'){
       const flight=.083+Math.min(.105,reach*.0035);
@@ -351,38 +380,33 @@ export function arenaEffects(parent){
       }
       return;
     }
-    if(e.kind!=='flame')return;
-    const f=fade((.91-t)*2.15),tip=fade(t/.235),width=side?.79:1;
-    // Distinct streams of cinnabar and soot peel away from the palm. The
-    // camera sees the opponent between the outer curling tongues.
-    for(let i=0;i<(side?5:8);i++){
-      const angle=seed+i*2.4-t*7;
-      const col=[ink,rose,gold,ink,sun,ink,rose,white][i];
-      path(col,f*(self?.65:1),[.28,.21,.067,.22,.16,.24,.19,.061][i]*width,28,v=>{
-        const u=tip*v,d=u*reach;
-        const a=angle+4.9*v+.42*sin(10*v-t*4),r=width*(.065+Math.min(1.26,d*.158))*(.82+.36*sin(v*4.));
-        const p=arc(u,r,a,r*(.13+.93*v)+t*t*v*.52);
-        const curl=side*Math.sin(v*3.14)*.66;
-        p[0]+=rx*curl;p[2]+=rz*curl;return p;
+    if(e.kind!=='flame'||reach<.1)return;
+    const f=fade((1.04-t)*2.2),tip=fade(t*5.6),width=side?.68:1;
+    jets.jet([ox,oy,oz],e.to,t,width);
+    for(let i=0;i<(side?3:6);i++){
+      const a=seed+i*2.4+sin(t*8+i)*.35;
+      path([ink,gold,rose][i%3],f*.91,[.14,.038,.066][i%3]*width,25,v=>{
+        const u=tip*v,k=a+v*3.8+.34*sin(v*11-t*13+i);
+        const r=(.1+Math.min(2.25,u*reach*.177))*width;
+        return arc(u,r,k,r*u*.91);
       });
     }
-    const n=lite?12:24;
-    for(let i=1;i<=n;i++){
-      const u=i/n*tip,d=u*reach,a=t*7-d*.75+seed,r=width*(.065+d*.042);
-      const [px,py,pz]=arc(u,r*1.05,a,r*(.13+u)+t*t*u*.65);
-      const alpha=f*fade((d-.16)*1.6)*(self?.35:.54)*(1-.65*u);
-      if(i%4===0)floor.add(px,pz,1.5+2*r,sun,(side?.15:.32)*f);
-      dot(px,py,pz,r*1.84,sun,alpha,3+i%6);
-      if(i%3===0)dot(px,py,pz,2.3*r,sun,.62*alpha);
-      const v=(t*1.9+i*.618)%1,b=i*9.42+v*3;
-      const spark=arc(v*tip,(.3+v*1.2)*width,b,.45*v+.13);
-      dot(...spark,.02+v*.028,i%2?ink:gold,f,2);
+    for(let j=1;j<=6;j++){
+      const u=tip*j/6,[px,py,pz]=arc(u,0,0),r=width*(.18+reach*u*.14);
+      if(j%2===0)floor.add(px,pz,1.8+r,sun,(side?.2:.44)*f);
+      dot(px,py+.4*r,pz,2.32*r,sun,f*.69);
     }
-    if(t>.18)splatter(X,Y,Z,seed,t-.18,24,6,gold);
+    for(let i=0;i<(side?18:46);i++){
+      const u=tip*((t*1.73+i*.618)%1),a=seed+2.4*i+3*u;
+      const r=(.09+Math.min(2.78,u*reach*(.168+.091*sin(i))))*width;
+      const p=arc(u,r,a,2.12*u*u),col=i%4?gold:ink;
+      line(...p,...arc(u*.931,r*.89,a-.16,2.05*u*u),.023,col,f);
+      dot(...p,.032+.035*u,col,f,2);
+    }
+    if(t>.16)splatter(X,Y,Z,seed,t-.16,side?9:27,7,gold);
   }
   return (events,time,id,third,fighters)=>{
-    count=0;floor.begin();brush.begin();
-    material.uniforms.tick.value=time%512;
+    count=0;floor.begin();brush.begin();jets.begin();
     for(let i=events.length-1;i>=0&&count<max;i--){
       const e=events[i];
       if(time>=e.time)event(e,time-e.time,e.owner===id&&!third&&!e.echo);
@@ -403,7 +427,7 @@ export function arenaEffects(parent){
         }
       }
     }
-    brush.end();floor.end();batch.visible=count>0;geo.instanceCount=count;
+    jets.end();brush.end();floor.end();batch.visible=count>0;geo.instanceCount=count;
     if(count)for(const attr of attrs){
       attr.clearUpdateRanges();attr.addUpdateRange(0,count*4);attr.needsUpdate=true;
     }

@@ -106,7 +106,9 @@ export function campusRoom(scene,bikes,readPose,fireworks,onClock,arena){
     }
     const blend=1-Math.exp(-16*dt);
     for(const [key,peer] of peers){
-      const {root,pose:p}=peer,pos=root.position;
+      const {root,pose:p}=peer,pos=root.position,fighter=arena?.fighter(key);
+      // A room tick can revive someone before their next ordinary pose packet.
+      if(fighter?.hp)Object.assign(p,{x:fighter.x,y:fighter.y,z:fighter.z,yaw:fighter.yaw,mode:'walk'});
       const distance=Math.hypot(p.x-pos.x,p.y-pos.y,p.z-pos.z);
       const jump=distance>6;
       const travel=jump?0:distance*blend;
@@ -122,8 +124,7 @@ export function campusRoom(scene,bikes,readPose,fireworks,onClock,arena){
       // Shared spawn and teleport points can put two guests in the same seat.
       const stacked=(motor||powered(own.mode))&&Math.abs(own.y-pos.y)<1.6&&
         Math.hypot(pos.x-own.x,pos.z-own.z)<(own.mode==='ferrari'||p.mode==='ferrari'?1.17:.5);
-      const fighter=arena?.fighter(key);
-      root.visible=range2<160*160&&!overlap&&!stacked&&!fighter?.respawn;
+      root.visible=range2<(fighter?190*190:160*160)&&!overlap&&!stacked&&!fighter?.respawn;
       if(!root.visible)continue;
       const far=motor&&range2>((globalThis.__ubcMobile?30:55)+(peer.far?0:7))**2;
       if(peer.mode!==p.mode||peer.far!==far){

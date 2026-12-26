@@ -50,7 +50,7 @@ import {addExchangeRoute} from './exchange-scene.js';
 import {ladnerClock} from './ladner-clock.js';
 import {localMapPainter} from './campus-map-tile.js';
 import {arenaPlay,stadium,approach} from './arena-play.js';
-import {CENTER,RADIUS,radial,outsidePoint} from './arena-rules.js';
+import {CENTER,edgeDistance,outsidePoint} from './arena-rules.js';
 import {mapAround,nearestStreet,indexLandmark,streetLabels as campusStreetLabels,streetDestinations,transitPlaces,searchCatalog,landingPoint,relocate,buildingLabel,mappedBuildings,campusViews,districtLookup,mapSelection} from './campus-navigation.js';
 
 const app=document.querySelector('.world > canvas[tabindex]'),actions=document.querySelector('nav');
@@ -260,7 +260,7 @@ function resetArrival(selection){
 }
 function travelTo(p,lookAt,name,selection=name,onFoot=false){
   if(arena.active||arena.prompt)return false;
-  if(radial(...p)<RADIUS+.35){p=outsidePoint(...p);lookAt=CENTER;onFoot=true;}
+  if(edgeDistance(...p)<.35){p=outsidePoint(...p);lookAt=CENTER;onFoot=true;}
   interiors.leave();
   if(!relocate(player,p,lookAt))return false;
   // A walking viewpoint has no vehicle footprint. Running parkingSpace()
@@ -304,7 +304,7 @@ if(west){
   places.add(new Option('Ponderosa Commons','Ponderosa Commons'));
 }
 places.add(new Option(stadium,stadium));landmarks.set(stadium,{pos:approach,center:CENTER});
-for(const [name,{pos}] of landmarks)indexLandmark(name,pos);
+for(const [name,{pos}] of landmarks)indexLandmark(name,name===stadium?CENTER:pos);
 let visited=new Set();try{visited=new Set(JSON.parse(localStorage.getItem('ubc.visits.v1')||'[]'));}catch{}
 const more=document.createElement('optgroup');more.label=ui.buildings;
 for(const b of [...mappedBuildings].sort((a,b)=>buildingLabel(a).localeCompare(buildingLabel(b)))){
@@ -326,7 +326,7 @@ const mapNames=exchangeRide?[{name:'Wesbrook Mall × Thunderbird Blvd',p:[route.
 if(exchangeRide){
   for(const i of [1,3,7]){const m=route.marks[i];mapNames.push({name:m.name,p:[m.p[0]+(i===7?-42:55),m.p[1]-12],minZoom:2});}
 }
-mapNames.unshift({name:stadium,p:CENTER,minZoom:1});
+mapNames.unshift({name:stadium,p:CENTER,minZoom:1,ring:true});
 for(const name of featuredPlaces){const target=landmarks.get(name);if(!mapNames.some(m=>m.name===name))mapNames.push({name,p:target.center,minZoom:1});}
 mapNames.push({name:'Hawthorn Place',p:[-83,1000],minZoom:1},{name:'Starbucks · UBC Bookstore',p:cafePoint(12,3.5),minZoom:4});
 for(const label of campusStreetLabels)if(!mapNames.some(m=>m.name===label.name))mapNames.push(label);
@@ -627,7 +627,7 @@ function syncHUD(state){
   const p=state.position;
   if(!miniView||dist(miniView.p,p)>.35||Math.abs(miniView.angle-state.heading)>.016||
     miniView.w!==miniSlot.width||miniView.h!==miniSlot.height){
-    campusAPI.drawNearby(miniSlot);
+    campusAPI.drawNearby(miniSlot,arena.active?{radius:164}:undefined);
     miniView={p,angle:state.heading,w:miniSlot.width,h:miniSlot.height};
   }
 }
@@ -738,7 +738,7 @@ function frame(now){
       tier:quality.active==='ultra'?'high':quality.active,audio:sound.enabled,online:room.online!==null,
       boost:boostPointer!==null||boosting()&&(held.has('KeyW')||held.has('ArrowUp')||stick.forward>.1),
       speed:Math.round(Math.abs(player.speed)*3.6),count:visited.size,total:featuredPlaces.size,
-      tip:arena.hint||(announcing||arena.active&&!chat.editing?'':hint)});
+      tip:mapMode?'':arena.hint||(announcing||arena.active&&!chat.editing?'':hint)});
     const state=snapshot();syncHUD(state);window.dispatchEvent(new CustomEvent('ubc:state',{detail:state}));
   }
   if(mapMode)paper.draw(atlas.position,metresPerPixel,atlasZoom,player);

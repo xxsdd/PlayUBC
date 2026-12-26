@@ -428,9 +428,10 @@ export function student(cycling=false){
     const bounce=weight*stride*stride;
     const breath=.5-.5*Math.cos(clock*2.09);
     const upright=.98-weight*(.009+.019*run)-(.052+.023*run)*bounce;
-    const pelvis=mix(upright,1.057+.005*effort*stroke*stroke,seat)+.025*transfer;
-    const lean=mix(.025+.006*breath+weight*(.063+.112*run),.49+effort*.039,seat);
-    const yaw=mix(.108*sway*weight,.024*stroke+steering*.035,seat);
+    const bloom=combat?.burst||0,jet=combat?.flame||0,plant=(bloom+jet)*(1-weight);
+    const pelvis=mix(upright,1.057+.005*effort*stroke*stroke,seat)+.025*transfer-.074*plant;
+    const lean=mix(.025+.006*breath+weight*(.063+.112*run),.49+effort*.039,seat)+.13*jet-.064*bloom;
+    const yaw=mix(.108*sway*weight,.024*stroke+steering*.035,seat)+.17*jet;
     const offsetX=mix(-.020*passing*weight+.004*breath,.013*stroke,seat)-.077*transfer;
     hips.position.set(offsetX,pelvis,-.226*seat);
     hips.rotation.y=-yaw*.52;
@@ -457,6 +458,16 @@ export function student(cycling=false){
         wrist.x=mix(wrist.x,side*(.215-.095*reach),.92);
         wrist.y=mix(wrist.y,shoulder.y-.16+reach*(.17+Math.sin(aim)*.53),.94);
         wrist.z=mix(wrist.z,shoulder.z+(.29+.258*reach)*Math.cos(aim),.96);
+        if(jet){
+          wrist.x=mix(wrist.x,side*.11,jet);
+          wrist.y=mix(wrist.y,shoulder.y-.04+.45*Math.sin(aim),jet);
+          wrist.z=mix(wrist.z,shoulder.z+(side<0?.55:.38)*Math.cos(aim),jet);
+        }
+        if(bloom){
+          wrist.x=mix(wrist.x,side*.71,bloom);
+          wrist.y=mix(wrist.y,shoulder.y+.17,bloom);
+          wrist.z=mix(wrist.z,shoulder.z+.15,bloom);
+        }
       }
       solveElbow(side,shoulder,wrist,elbow);
       link(upper,shoulder,elbow);link(fore,elbow,wrist);hand.position.copy(wrist);
@@ -470,6 +481,7 @@ export function student(cycling=false){
       pedalPos.set(side*.139,.415+Math.sin(a)*crankRadius,-.088+Math.cos(a)*crankRadius);
       if(motor)pedalPos.set(side*.238,.43,-.11);
       sole.set(side*(.102-.017*weight),.094+lift*(.118+.131*run),forward*(.316+.067*run));
+      sole.x+=side*.108*plant;sole.z+=side*.155*plant;
       foot.lerpVectors(sole,pedalPos,footBlend);
       foot.x+=side*transfer*(side>0?.138:.071);
       foot.z-=transfer*(side>0?.226:.058);

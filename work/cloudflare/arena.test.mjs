@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {Arena} from './arena.mjs';
-import {CENTER,RADIUS,WALLS,floorAt,radial,walkArena,wallRange,echoOrigins} from '../arena-rules.js';
+import {CENTER,WALLS,floorAt,radial,walkArena,wallRange,echoOrigins,
+  WATCH,AMMO,RELOAD,RESPAWN,DEM,edgePoint,edgeDistance,outsidePoint} from '../arena-rules.js';
 
 const [cx,cz]=CENTER;
 function at(x,z,yaw=0){return {x,y:floorAt(x,z),z,yaw,mode:'walk'}}
-const gate=at(cx,cz-RADIUS-2);
+const gate=at(...edgePoint(Math.PI,2));
 const join={action:'join',seq:1};
 const shoot=(seq,aim=[0,0,1])=>({seq,action:'bolt',aim});
 function match(){
@@ -24,11 +26,67 @@ function place(room,id,x,z,yaw=0){
   return p;
 }
 
+test('stadium DEM matches every source sample and interpolates along the same diagonal',()=>{
+  const {terrain}=JSON.parse(readFileSync(new URL('../world.json',import.meta.url),'utf8'));
+  assert.equal(DEM.step,terrain.step);
+  assert.equal(DEM.h.length,DEM.nx*DEM.nz);
+  for(let j=0;j<DEM.nz;j++)for(let i=0;i<DEM.nx;i++){
+    const x=DEM.x+i*DEM.step,z=DEM.z+j*DEM.step;
+    const base=(z-terrain.z)/terrain.step*terrain.nx+(x-terrain.x)/terrain.step;
+    assert.equal(DEM.h[j*DEM.nx+i],terrain.h[base]);
+    assert.equal(floorAt(x,z),terrain.h[base]);
+    if(i===DEM.nx-1||j===DEM.nz-1)continue;
+    const middle=(terrain.h[base+1]+terrain.h[base+terrain.nx])/2;
+    assert.ok(Math.abs(floorAt(x+5,z+5)-(terrain.h[base]+middle)/2)<1e-8);
+    assert.ok(Math.abs(floorAt(x+15,z+15)-(terrain.h[base+terrain.nx+1]+middle)/2)<1e-8);
+  }
+});
+
+test('rotated stadium ellipse shares its boundary with the gate, shots and exterior landings',()=>{
+  assert.deepEqual(CENTER,[165,1445]);
+  assert.ok(Math.abs(radial(...edgePoint(.39))-88)<1e-8);
+  assert.ok(Math.abs(radial(...edgePoint(.39+Math.PI/2))-62)<1e-8);
+  assert.ok(walkArena(...CENTER));
+  const {room,play}=match();
+  for(let i=0;i<48;i++){
+    const a=i*Math.PI/24;
+    const p=edgePoint(a,-3);
+    assert.ok(walkArena(...p));
+    assert.ok(!walkArena(...edgePoint(a,.1)));
+    assert.ok(Math.abs(edgeDistance(...p)+3)<1e-8);
+    assert.ok(Math.abs(edgeDistance(...outsidePoint(...p))-2)<1e-8);
+    const pose=place(room,'a',...p);
+    const hit=play('a',shoot(i+2,[Math.sin(a),0,Math.cos(a)]),4+i*2,pose);
+    const [x,,z]=hit.events[0].to;
+    assert.ok(Math.abs(edgeDistance(x,z))<.001);
+  }
+  const entry=room.update('guest',at(...edgePoint(1,2)),join,110);
+  assert.ok(entry.arena.fighters.guest);
+  assert.equal(room.update('fan',at(cx+WATCH,cz),null,111).arena.id,'fan');
+  assert.equal(room.update('fan',at(cx+WATCH+.1,cz),null,112).arena,undefined);
+});
+
+test('two open spawns, manual long shot, safe wider reinforcements and flanking cover',()=>{
+  const {a,b,room,play}=match();
+  assert.deepEqual([a.x,a.z,a.yaw,b.x,b.z,b.yaw],[165,1421,0,165,1469,Math.PI]);
+  assert.equal(play('a',shoot(2),4).fighters.b.hp,84);
+  assert.ok(WALLS.length>=12&&WALLS.length<=16);
+  for(const {x,z,w,d} of WALLS){
+    assert.ok(!walkArena(x,z));
+    for(const u of [-w/2,w/2])for(const v of [-d/2,d/2])assert.ok(edgeDistance(x+u,z+v)<-3);
+  }
+  for(let i=0;i<14;i++){
+    const {x,z}=room.update('guest'+i,gate,join,4.2).pose;
+    assert.ok(walkArena(x,z,2));
+    assert.ok(radial(x,z)>32);
+  }
+});
+
 test('arena needs an explicit join from the edge and excludes bystanders and vehicles',()=>{
   const room=new Arena();
   assert.equal(room.update('guest',at(0,0),join,0).arena,undefined);
   const result=room.update('guest',at(cx,cz),join,0);
-  assert.ok(radial(result.pose.x,result.pose.z)>RADIUS);
+  assert.ok(edgeDistance(result.pose.x,result.pose.z)>0);
   assert.deepEqual(result.arena.fighters,{});
   assert.deepEqual(room.update('car',{...gate,mode:'ferrari'},join,0).arena.fighters,{});
   const {pose}=room.update('fighter',gate,join,0);
@@ -39,7 +97,7 @@ test('arena needs an explicit join from the edge and excludes bystanders and veh
   assert.equal(s.events.length,0);
   assert.equal(s.fighters.fighter.hp,100);
   const out=room.update('fighter',pose,{action:'leave',seq:2},4);
-  assert.ok(radial(out.pose.x,out.pose.z)>RADIUS);
+  assert.ok(edgeDistance(out.pose.x,out.pose.z)>0);
   assert.deepEqual(out.arena.fighters,{});
   assert.deepEqual(room.update('fighter',gate,join,5).arena.fighters,{});
 });
@@ -49,12 +107,12 @@ test('manual bolt hits once, never retargets, ignores forged stats and clips the
   const early=play('a',shoot(2),1);
   assert.equal(early.fighters.a.protect,0);
   assert.equal(early.fighters.b.hp,100);
-  const miss=play('a',{...shoot(3,[1,0,0]),target:'b',damage:999,hp:999},3.1);
+  const miss=play('a',{...shoot(3,[Math.cos(.2),Math.sin(.2),0]),target:'b',damage:999,hp:999},3.1);
   assert.equal(miss.fighters.b.hp,100);
   assert.equal(miss.fighters.a.hp,100);
   assert.equal(miss.events.length,1);
   const [x,,z]=miss.events[0].to;
-  assert.ok(Math.abs(radial(x,z)-RADIUS)<.001);
+  assert.ok(Math.abs(edgeDistance(x,z))<.001);
   const hit=play('a',shoot(4),3.4);
   assert.deepEqual(hit.events.map(e=>e.kind),['bolt','hit']);
   assert.equal(hit.events[1].target,'b');
@@ -87,11 +145,38 @@ test('held fire survives packet jitter without granting sustained rapid fire',()
   const {play}=match();
   let shots=0;
   const fire=(seq,t)=>play('a',shoot(seq,[1,0,0]),t).events.filter(e=>e.kind==='bolt').length;
-  for(let i=0;i<16;i++)shots+=fire(i+2,4+Math.ceil(i*.262/.095)*.095);
+  for(let i=0;i<16;i++)shots+=fire(i+2,4+Math.ceil(i*.262/.095)*.095+(i>=8?RELOAD:0));
   assert.equal(shots,16);
   let spam=0;
   for(let i=0;i<100;i++)spam+=fire(i+20,10+i*.08);
   assert.ok(spam<=33);
+});
+
+test('a magazine counts actual manual casts, recharges after 1.6s and allows other skills',()=>{
+  const {play,room}=match();
+  assert.deepEqual([AMMO,RELOAD],[8,1.6]);
+  const aim=[1,0,0];
+  const summoned=play('a',summon,4);
+  assert.equal(summoned.fighters.a.ammo,AMMO);
+  for(let n=0;n<AMMO;n++){
+    const volley=play('a',shoot(3+n,aim),4.25+n*.25);
+    assert.equal(volley.events.filter(e=>e.kind==='bolt').length,3);
+    assert.equal(volley.fighters.a.ammo,AMMO-1-n);
+    assert.equal(volley.fighters.a.reloadUntil,n<7?0:6+RELOAD);
+  }
+  const forged=play('a',{...shoot(11,aim),ammo:8,reloadUntil:0},6.3);
+  assert.equal(forged.fighters.a.ammo,0);
+  assert.equal(forged.events.length,0);
+  assert.equal(play('a',{action:'flame',seq:12,aim},6.5).events[0].kind,'flame');
+  assert.equal(play('a',shoot(13,aim),7.599).events.length,0);
+  const full=room.update('watcher',gate,null,6+RELOAD).arena.fighters.a;
+  assert.deepEqual([full.ammo,full.reloadUntil],[8,0]);
+  const resumed=play('a',shoot(14,aim),7.6);
+  assert.equal(resumed.fighters.a.ammo,7);
+  assert.equal(play('a',shoot(14,aim),7.9).fighters.a.ammo,7);
+  assert.equal(play('a',shoot(15,[0,0,0]),8).fighters.a.ammo,7);
+  play('a',{action:'leave',seq:16},8.3);
+  assert.equal(play('a',{action:'join',seq:17},8.6,gate).fighters.a.ammo,8);
 });
 
 test('dodge only consumes stamina for a valid move and briefly evades return fire',()=>{
@@ -170,7 +255,7 @@ test('formation follows jump and heading, staying within the ring and on the nea
   Object.assign(f,at(x,z-.72,Math.PI/2));
   const flank=echoOrigins(f,5);
   assert.deepEqual(flank.map(e=>e.side),[1]);
-  for(const p of [f,at(cx+27.57,cz),at(cx,cz-27.57)]){
+  for(const p of [f,at(...edgePoint(Math.PI/2,-.43)),at(...edgePoint(Math.PI,-.43))]){
     for(let j=0;j<24;j++){
       const owner={...p,cloneUntil:10,yaw:j*Math.PI/12};
       for(const e of echoOrigins(owner,5)){
@@ -289,4 +374,25 @@ test('a KO awards one point and respawns the player after 3s with full resources
   assert.equal(revived.deaths,1);
   room.remove('b');
   assert.ok(!play('a',{},9,a).fighters.b);
+});
+
+test('a different connection triggers respawn, and the old pose cannot undo it or fire',()=>{
+  const {play,room,b}=match();
+  const f=room.roster.get('b');
+  Object.assign(f,{hp:1,ammo:0,reloadUntil:4.7,mp:20,st:6});
+  const out=play('a',shoot(2),4).fighters.b;
+  assert.equal(RESPAWN,3);
+  assert.deepEqual([out.hp,out.reloadUntil,out.respawn],[0,0,7]);
+  assert.equal(play('a',{},6.999).fighters.b.hp,0);
+  room.update('far',at(1,1),null,7);
+  assert.equal(f.hp,100);
+  const revived=room.update('observer',gate,null,7.01).arena.fighters.b;
+  assert.deepEqual([revived.mp,revived.st,revived.ammo,revived.reloadUntil,revived.protect],[100,100,8,0,10]);
+  const stale=room.update('b',b,shoot(2),7.4);
+  assert.deepEqual(stale.arena.fighters.b,revived);
+  assert.deepEqual([stale.pose.x,stale.pose.z],[f.x,f.z]);
+  assert.equal(stale.arena.events.length,0);
+  const attack=room.update('b',stale.pose,shoot(3),7.55).arena.fighters.b;
+  assert.equal(attack.protect,0);
+  assert.equal(attack.ammo,7);
 });

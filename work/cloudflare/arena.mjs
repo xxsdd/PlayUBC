@@ -1,5 +1,5 @@
-import {CENTER,RADIUS,RANGE,COST,COOLDOWN,radial,walkArena,floorAt,outsidePoint,wallRange,
-  ECHO_COST,ECHO_TIME,echoOrigins} from '../arena-rules.js';
+import {CENTER,RANGE,COST,COOLDOWN,radial,walkArena,floorAt,outsidePoint,wallRange,
+  ECHO_COST,ECHO_TIME,echoOrigins,WATCH,AMMO,RELOAD,RESPAWN,disk,edgeDistance,edgePoint} from '../arena-rules.js';
 
 // All times use the room clock. No timers, per-frame broadcasts, or database writes.
 const DAMAGE={bolt:16,flame:30,burst:50};
@@ -35,11 +35,11 @@ function contact(origin,d,f){
 // Clip the visible bolt to the perimeter, cover and turf. Targets outside the
 // ring are never in the contender map and cannot participate in hit tests.
 function trace(origin,d,limit){
-  const x=origin[0]-CENTER[0],z=origin[2]-CENTER[1];
-  const a=d[0]**2+d[2]**2,b=x*d[0]+z*d[2];
-  if(a>1e-8)limit=Math.min(limit,(Math.sqrt(b*b+a*(RADIUS**2-x*x-z*z))-b)/a);
+  const [x,z]=disk(origin[0]-CENTER[0],origin[2]-CENTER[1]),[u,v]=disk(d[0],d[2]);
+  const a=u*u+v*v,b=x*u+z*v;
+  if(a>1e-12)limit=Math.min(limit,(Math.sqrt(b*b+a*(1-x*x-z*z))-b)/a);
   limit=wallRange(origin,d,limit);
-  if(d[1]<.05){
+  if(d[1]<.3){
     for(let n=.5;n<limit;n+=.5){
       if(origin[1]+n*d[1]<=floorAt(origin[0]+d[0]*n,origin[2]+d[2]*n))return n;
     }
@@ -53,17 +53,19 @@ function spawn(f,roster,now,first){
   // The first pair face down the open centre lane. Later arrivals and
   // respawns favour empty space over a fixed, campable spawn point.
   let best=-1;
-  const offset=first&&others.length<2?0:Math.random()*Math.PI*2;
-  for(let i=0;i<16;i++){
-    const yaw=i*Math.PI/8+offset;
-    const x=CENTER[0]-21*Math.sin(yaw),z=CENTER[1]-21*Math.cos(yaw);
-    if(!walkArena(x,z,1.5))continue;
+  const opening=first&&roster.size<2,count=opening?2:24;
+  const offset=opening?0:Math.random()*Math.PI*2;
+  for(let i=0;i<count;i++){
+    const yaw=i*2*Math.PI/count+offset;
+    const [x,z]=opening?[CENTER[0],CENTER[1]+(i?24:-24)]:edgePoint(yaw+Math.PI,-16-(i%3)*6);
+    if(!walkArena(x,z,2))continue;
     let nearest=Infinity;
     for(const other of others)nearest=Math.min(nearest,(other.x-x)**2+(other.z-z)**2);
     if(nearest>best){best=nearest;Object.assign(f,{x,z,yaw})}
   }
   Object.assign(f,{y:floorAt(f.x,f.z),hp:100,mp:100,st:100,shield:false,
     respawn:0,protect:now+3,immune:0,cloneUntil:0,warp:f.warp+1,t:now,moved:now,
+    ammo:AMMO,reloadUntil:0,placed:!first,
     bank:1,ready:{},next:0,regenSt:0,regenMp:0,guardBreak:false});
 }
 
@@ -81,6 +83,7 @@ function tick(f,now){
   }
   if(f.protect<=now)f.protect=0;
   if(f.cloneUntil<=now)f.cloneUntil=0;
+  if(f.reloadUntil&&now>=f.reloadUntil){f.ammo=AMMO;f.reloadUntil=0}
   f.t=now;
 }
 
@@ -115,7 +118,7 @@ function describe(f){
   const {yaw,hp,shield,kills,deaths,streak,respawn,protect,warp}=f;
   return {x:round(f.x),y:round(f.y),z:round(f.z),yaw:round(yaw),hp,
     mp:Math.floor(f.mp),st:Math.floor(f.st),shield,kills,deaths,streak,respawn,protect,warp,
-    cloneUntil:f.cloneUntil};
+    cloneUntil:f.cloneUntil,ammo:f.ammo,reloadUntil:f.reloadUntil};
 }
 function exterior(pose){
   const [x,z]=outsidePoint(pose.x,pose.z);
@@ -129,6 +132,7 @@ export class Arena {
     this.cursors=new Map();
     this.serial=0;
     this.events=[];
+    this.nextRespawn=Infinity;
   }
   remove(id){
     this.roster.delete(id);
@@ -153,9 +157,11 @@ export class Arena {
     target.hp-=damage;
     this.emit(f.id,seq,'hit',now,from,to,{...echo,target:target.id,damage});
     if(target.hp===0){
-      target.respawn=now+3;
+      target.respawn=now+RESPAWN;
+      this.nextRespawn=Math.min(this.nextRespawn,target.respawn);
       target.shield=false;
       target.cloneUntil=0;
+      target.reloadUntil=0;
       target.deaths++;target.streak=0;
       f.kills++;f.streak++;
     }
@@ -179,6 +185,10 @@ export class Arena {
       if(f.shield||f.mp<COST[action])return;
       const aim=vector(packet.aim,3);
       if(!aim&&(action==='flame'||action==='bolt'))return;
+      if(action==='bolt'){
+        if(!f.ammo)return;
+        if(--f.ammo===0)f.reloadUntil=now+RELOAD;
+      }
       f.protect=0;
       f.mp-=COST[action];
       if(COST[action])f.regenMp=now+.8;
@@ -237,9 +247,18 @@ export class Arena {
     }
   }
   update(id,pose,packet,now){
+    // Revive on the first room tick, even when the knocked-out client's
+    // browser is throttled. Remote commuters do no roster work otherwise.
+    if(now>=this.nextRespawn){
+      this.nextRespawn=Infinity;
+      for(const member of this.roster.values()){
+        if(member.hp)continue;
+        if(now>=member.respawn)spawn(member,this.roster,now,false);
+        else this.nextRespawn=Math.min(this.nextRespawn,member.respawn);
+      }
+    }
     let f=this.roster.get(id);
-    const r=radial(pose.x,pose.z);
-    if(!f&&r>130)return {pose};
+    if(!f&&radial(pose.x,pose.z)>WATCH)return {pose};
     for(const other of this.roster.values())tick(other,now);
     const fresh=Number.isSafeInteger(packet?.seq)&&packet.seq>(this.sequences.get(id)||0)&&
       typeof packet.action==='string';
@@ -250,14 +269,17 @@ export class Arena {
       this.events=this.events.filter(e=>e.owner!==id&&e.target!==id);
       f=null;
     }else if(!f){
-      if(fresh&&packet.action==='join'&&r>=RADIUS-.2&&r<=RADIUS+6&&pose.mode==='walk'){
+      const gap=edgeDistance(pose.x,pose.z);
+      if(fresh&&packet.action==='join'&&gap>=-.2&&gap<=6&&pose.mode==='walk'){
         f={id,warp:0,kills:0,deaths:0,streak:0};
         spawn(f,this.roster,now,true);
         this.roster.set(id,f);
-      }else if(r<RADIUS)pose=exterior(pose);
-    }else if(f.hp===0){
-      if(now>=f.respawn)spawn(f,this.roster,now,false);
-    }else{
+      }else if(gap<0)pose=exterior(pose);
+    }else if(f.placed){
+      // Return the authoritative warp once before accepting owner movement.
+      // This packet is still from the previous life and may contain a shot.
+      f.placed=false;
+    }else if(f.hp){
       move(f,pose,now);
       f.shield=packet?.shield===true&&!f.guardBreak&&f.st>0&&now>=f.immune;
       if(fresh)this.cast(f,packet,now);

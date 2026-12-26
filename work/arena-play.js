@@ -1,10 +1,10 @@
 import * as T from 'three';
-import {CENTER,RADIUS,COST,COOLDOWN,radial,walkArena,floorAt,outsidePoint,wallRange} from './arena-rules.js';
+import {CENTER,WATCH,RANGE,COST,COOLDOWN,edgePoint,edgeDistance,radial,walkArena,floorAt,outsidePoint,wallRange} from './arena-rules.js';
 import {arenaWorld} from './arena-world.js';
 import {instruments} from './arena-instruments.js';
 
 export const stadium='⚔ PvP Arena';
-export const approach=[172,1414];
+export const approach=edgePoint(Math.PI,2);
 const direction=(yaw,pitch)=>[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)];
 const add=(v,d,l)=>v.map((x,i)=>x+l*d[i]);
 const unit=v=>v.map(x=>x/(Math.hypot(...v)||1));
@@ -13,7 +13,7 @@ const seconds=()=>performance.now()*.001;
 // player lookup, aim magnetism, camera rotation or steering toward opponents.
 export function aimRay(camera,origin,targets){
   const eye=camera.position.toArray(),dir=camera.getWorldDirection(new T.Vector3()).toArray();
-  let depth=wallRange(eye,dir,64);
+  let depth=wallRange(eye,dir,RANGE.bolt+10);
   for(const f of targets){
     if(!f.hp)continue;
     const dx=f.x-eye[0],dz=f.z-eye[2],s=dir[0]**2+dir[2]**2;
@@ -44,7 +44,7 @@ export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView
   }
   function cancel(){
     if(!prompt||waiting)return;
-    skip=prompt==='join'||radial(...player.p)>RADIUS-2;resume();
+    skip=prompt==='join'||edgeDistance(...player.p)>-2;resume();
   }
   function confirm(){
     if(!prompt||waiting)return;
@@ -81,7 +81,23 @@ export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView
       if(me?.warp!==self.warp){
         player.p=[self.x,self.z];
         if(!me||!me.hp){
-          player.yaw=self.yaw;player.pitch=-.014;land();drop();
+          player.yaw=self.yaw;
+          const ahead=self.z+48*Math.cos(self.yaw);
+          player.pitch=self.x===CENTER[0]&&Math.abs(self.z-CENTER[1])===24?
+            Math.atan2(floorAt(self.x,ahead)-self.y-.55,48):-.014;
+          land();drop();
+        }
+      }
+      if(me&&self.hp){
+        const cue=!me.hp?'respawn':self.shield&&!me.shield?'shield':
+          self.reloadUntil>at&&!me.reloadUntil?'reload':null;
+        if(cue){
+          const from=[self.x,self.y+1,self.z];
+          sound?.combat({kind:cue,owner:id,time:at,from,to:from},camera.position,player.yaw);
+        }
+        if(!me.hp){
+          last=-Infinity;for(const key in next)delete next[key];
+          casts.delete(id);
         }
       }
       if(!self.hp)drop();
@@ -105,7 +121,11 @@ export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView
     const action=casts.get(key);
     const t=key===id?Math.max(action?.time??-Infinity,last+clock):action?.time??-Infinity;
     const pitch=key===id?player.pitch:action?Math.atan2(action.to[1]-action.from[1],Math.hypot(action.to[0]-action.from[0],action.to[2]-action.from[2])):0;
-    return {pitch,cast:T.MathUtils.clamp(1.4-(clockNow()-t)*(action?.kind==='flame'?2.6:5),0,1),
+    const age=clockNow()-(action?.time??-Infinity);
+    const motion=(delay,hold,end)=>fighter.shield?0:Math.max(0,Math.min(1,age/delay,(end-age)/(end-hold)));
+    return {pitch,cast:T.MathUtils.clamp(1.4-(clockNow()-t)*5,0,1),
+      flame:action?.kind==='flame'?motion(.09,.53,.93):0,
+      burst:action?.kind==='burst'?motion(.22,.55,1.15):0,
       guard:Number(fighter.shield||key===id&&guard)};
   }
   function axis(){
@@ -116,6 +136,7 @@ export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView
   }
   function cast(action,buffer=true){
     if(!me?.hp||prompt||waiting||guard&&action!=='dodge')return;
+    if(action==='bolt'&&(me.ammo===0||me.reloadUntil>clockNow()))return;
     const t=seconds();
     if(packet||t<last+.135||t<(next[action]||0)){
       if(buffer)pending={action,until:t+.14};
@@ -180,14 +201,13 @@ export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView
     const p=player.p,old=p.slice();
     if(walkArena(p[0]+x,p[1]))p[0]+=x;
     if(walkArena(p[0],p[1]+z))p[1]+=z;
-    if(!skip&&radial(p[0]+x,p[1]+z)>RADIUS-.48)ask('leave');
-    if(radial(...p)<RADIUS-2)skip=false;
+    if(!skip&&edgeDistance(old[0]+x,old[1]+z)>-.48)ask('leave');
+    if(edgeDistance(...p)<-2)skip=false;
     return Math.hypot(p[0]-old[0],p[1]-old[1]);
   }
   function tick(playing){
-    const r=radial(...player.p);
     const wasNear=near;
-    near=r<130;
+    near=radial(...player.p)<WATCH;
     if(!near){
       // The scene owns these resources. Reuse them on the next visit.
       if(wasNear){bundle?.clear();displays?.clear();casts.clear();roots.clear()}
@@ -195,13 +215,14 @@ export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView
       skip=false;return;
     }
     if(!me){
-      if(r<RADIUS+.32){
+      const r=edgeDistance(...player.p);
+      if(r<.32){
         const yaw=Math.atan2(player.p[0]-CENTER[0],player.p[1]-CENTER[1]);
-        player.p=[CENTER[0]+Math.sin(yaw)*(RADIUS+.35),CENTER[1]+Math.cos(yaw)*(RADIUS+.35)];
+        player.p=edgePoint(yaw,.35);
         player.speed=0;
       }
-      if(r>33)skip=false;
-      if(playing&&!prompt&&!skip&&!player.ride&&r<30.7&&id)ask('join');
+      if(r>5)skip=false;
+      if(playing&&!prompt&&!skip&&!player.ride&&r<2.7&&id)ask('join');
     }else if(playing&&!prompt){
       if(pending&&seconds()>pending.until)pending=null;
       if(pending)cast(pending.action,false);
@@ -223,7 +244,7 @@ export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView
     pos[1]=Math.max(pos[1],floorAt(pos[0],pos[2])+.22);
     // An over-shoulder camera and the character's forward vector meet at a
     // fixed distance regardless of the presence or location of other players.
-    camera.position.fromArray(pos);camera.lookAt(...add(eye,dir,42));
+    camera.position.fromArray(pos);camera.lookAt(...add(eye,dir,48));
     if(reach<.72||!me.hp)walker.group.visible=false;
   }
   function draw(map,peers){
@@ -250,7 +271,7 @@ export function arenaPlay({scene,player,camera,walker,app,held,stop,view,setView
       if(waiting)return 'Connecting…';
       if(prompt==='join')return 'Thunderbird Stadium · Free-for-all';
       if(prompt==='leave')return 'Leave the arena?';
-      if(!me&&near&&id&&radial(...player.p)<33)return 'Step back and approach to join';
+      if(!me&&near&&id&&edgeDistance(...player.p)<5)return 'Step back and approach to join';
       return '';
     },
     snapshot:()=>({available:!!id,active:!!me,prompt,id,self:me&&{...me},

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {CENTER,RADIUS,WALLS,floorAt,echoOrigins} from './arena-rules.js';
+import {CENTER,WATCH,edgePoint,WALLS,floorAt,echoOrigins} from './arena-rules.js';
 import {arenaEffects} from './arena-effects.js';
 
 const tau=2*Math.PI,[cx,cz]=CENTER;
@@ -82,12 +82,12 @@ function place(parent,geometry,material,order){
 // Continuous UV ribbons sampled at the same ground height as the walkers.
 // Signed V packs the painted track and the rising field into one draw call.
 function perimeter(parent,clock){
-  const pos=[],uv=[],ix=[],n=320;
-  for(const [r0,r1,h,v] of [[RADIUS-.9,RADIUS+.55,0,-1],[RADIUS,RADIUS,2.8,1]]){
+  const pos=[],uv=[],ix=[],n=540;
+  for(const [r0,r1,h,v] of [[-.9,.55,0,-1],[0,0,2.8,1]]){
     for(let i=0;i<=n;i++){
       const a=i/n*tau,base=pos.length/3;
       for(let j=0;j<2;j++){
-        const r=j?r1:r0,x=cx+Math.sin(a)*r,z=cz+Math.cos(a)*r;
+        const [x,z]=edgePoint(a,j?r1:r0);
         pos.push(x,floorAt(x,z)+.052+j*h,z);uv.push(i/n,j*v);
       }
       if(i<n)ix.push(base,base+1,base+2,base+1,base+3,base+2);
@@ -98,7 +98,7 @@ function perimeter(parent,clock){
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(ix);geo.computeVertexNormals();
   const material=screen(clock,`
     void main(){
-      float u=st.x*12.56637-clock*.048;
+      float u=st.x*31.41593-clock*.048;
       float swell=.5+.5*sin(u*3.-clock*.63);
       if(st.y<0.){
         float x=(-st.y-.59)*1.92;
@@ -371,7 +371,7 @@ function doubles(parent,clock){
 }
 
 // Summon splash only. Character meshes use the room's cloneUntil deadline.
-const life={bolt:.46,flame:.91,dodge:.43,block:.54,hit:.42,burst:1.28,clone:.7};
+const life={bolt:.46,flame:1.06,dodge:.43,block:.54,hit:.42,burst:1.65,clone:.7};
 export function arenaWorld(scene){
   const clock={value:0},events=[];
   let parent,wallImpact,shields,decoys,fx;
@@ -391,7 +391,7 @@ export function arenaWorld(scene){
   }
   function draw({time,camera,fighters={},id,third,map,roots}){
     const {x,z}=camera.position;
-    if(map||Math.hypot(x-cx,z-cz)>130){clear();return}
+    if(map||Math.hypot(x-cx,z-cz)>WATCH+10){clear();return}
     if(!parent)build();
     parent.visible=true;clock.value=time;
     for(let i=0;i<events.length;i++){

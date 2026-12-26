@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {wallRange} from './arena-rules.js';
+import {AMMO,RELOAD,RESPAWN,RANGE,wallRange} from './arena-rules.js';
 
 // Camera-space sprites keep the same sight line in WebGL and the mobile renderer.
 // Only upload textures when their displayed values actually change.
@@ -87,12 +87,13 @@ export function instruments(scene){
     if(!self){clear();return}
     const hp=Math.ceil(self.hp),mp=Math.floor(self.mp),st=Math.floor(self.st),width=innerWidth,height=innerHeight;
     const hurt=performance.now()<hurtUntil,hit=performance.now()<hitUntil;
-    const respawn=Math.ceil(self.respawn-time),protect=Math.ceil(self.protect-time);
+    const respawn=Math.min(RESPAWN,Math.ceil(self.respawn-time)),protect=Math.ceil(self.protect-time);
     const scale=Math.min(height<480?.73:1,Math.max(.69,width/800)),compact=width<620;
     const bottom=(compact?96:height<420?90:94)+51*scale;
     const echo=hp>0?Math.max(0,Math.ceil((self.cloneUntil-time)*10)||0):0;
     vitals.screen(camera,-width/2+9+158*scale,-height/2+bottom,scale);
-    vitals.paint([hp,mp,st,hurt,guard,echo].join(),c=>{
+    const ammo=self.ammo??AMMO,wait=Math.max(0,Math.ceil((self.reloadUntil-time)*10)||0);
+    vitals.paint([hp,mp,st,hurt,guard,echo,ammo,wait].join(),c=>{
       sweep(c,38,65,270,78,'#e9dbac');
       sweep(c,35,65,276,76,ink);
       c.beginPath();c.arc(53,64,41,0,7);c.fillStyle=ink;c.fill();
@@ -110,6 +111,18 @@ export function instruments(scene){
         text(c,'× 2',118,17,12,paper);
         text(c,(echo/10).toFixed(1)+' s',191,16,13,paper,'right');
         sweep(c,99,26,98*echo/50,2,gold);
+      }
+      if(hp>0){
+        sweep(c,200,17,114,24,ink);
+        if(wait){
+          text(c,'0 / '+AMMO,210,16,13,gold);
+          text(c,(wait/10).toFixed(1)+' s',299,16,13,paper,'right');
+          sweep(c,209,25,91*(1-wait/(10*RELOAD)),3,gold);
+        }else for(let i=0;i<AMMO;i++){
+          const x=209+i*92/AMMO;
+          c.fillStyle=i<ammo?ammo<=2?'#ff8061':gold:'#5a6261';
+          c.beginPath();c.moveTo(x+5,10);c.lineTo(x+8,16);c.lineTo(x+3,23);c.lineTo(x,17);c.fill();
+        }
       }
     });
     reticle.sprite.visible=!prompt&&self.hp>0;
@@ -140,7 +153,7 @@ export function instruments(scene){
       const root=peer.root,p=root.position;
       const ray=[p.x-camera.position.x,p.y+1.36-camera.position.y,p.z-camera.position.z];
       const d=Math.hypot(...ray);
-      tag.sprite.visible=root.visible&&f.hp>0&&d<65&&wallRange(camera.position.toArray(),ray.map(v=>v/d),d)>=d-.02;
+      tag.sprite.visible=root.visible&&f.hp>0&&d<RANGE.bolt+9&&wallRange(camera.position.toArray(),ray.map(v=>v/d),d)>=d-.02;
       if(!tag.sprite.visible)continue;
       const name=peer.pose.nickname||key.slice(0,6),health=Math.ceil(f.hp),protectedNow=f.protect>time;
       tag.sprite.position.copy(p);tag.sprite.position.y+=2.12;

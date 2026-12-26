@@ -1,45 +1,62 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {buildSync} from 'esbuild';
 import {PerspectiveCamera} from 'three';
 import {arenaPlay,aimRay,approach} from './arena-play.js';
-import {floorAt,radial,CENTER,RADIUS} from './arena-rules.js';
+import {AMMO,RELOAD,edgeDistance,edgePoint,floorAt,CENTER} from './arena-rules.js';
+import {Arena} from './cloudflare/arena.mjs';
+
+const [cx,cz]=CENTER;
+const spawn={x:cx,y:floorAt(cx,cz-24),z:cz-24,yaw:0,hp:100,mp:100,st:100,
+  warp:1,cloneUntil:0,ammo:AMMO,reloadUntil:0};
 
 function client(){
   const player={p:[...approach],yaw:0,pitch:0,jumpHeight:0};
   const camera=new PerspectiveCamera(70,1,.1,300);
   let third=false;
-  const noop=()=>{};
+  const noop=()=>{},cues=[];
   const arena=arenaPlay({
     player,camera,app:{classList:{add:noop,remove:noop},focus:noop},
+    walker:{group:{visible:true}},sound:{combat:e=>cues.push(e.kind)},
     held:new Set(),stop:noop,view:()=>third,setView:t=>third=t,invalidate:noop,land:noop
   });
-  const receive=fighters=>arena.receive({fighters,id:'local',events:[]},100);
-  const ready=()=>receive({local:{x:172,y:floorAt(172,1423),z:1423,yaw:0,hp:100,mp:100,st:100,warp:1,cloneUntil:0}});
+  const receive=(fighters,time=100)=>arena.receive({fighters,id:'local',events:[]},time);
+  const ready=(state={},time)=>receive({local:{...spawn,...state}},time);
   function join(){
     receive({});arena.tick(true);arena.inputs({code:'Enter'});
     assert.equal(arena.take().action,'join');
     assert.equal(arena.active,false);
     ready();arena.follow();
   }
-  return {player,camera,arena,receive,join,third:()=>third};
+  return {player,camera,arena,receive,ready,join,cues,third:()=>third};
 }
 
-test('the arena elevation extract agrees with the campus DEM',()=>{
-  const {terrain:t}=JSON.parse(readFileSync(new URL('./world.json',import.meta.url)));
-  for(let x=140;x<=220;x+=20)for(let z=1400;z<=1480;z+=20){
-    const i=(x-t.x)/t.step+(z-t.z)/t.step*t.nx;
-    assert.ok(Math.abs(floorAt(x,z)-t.h[i])<.00001);
+test('the stadium, approach and exterior landings clear actual campus buildings and use the same ground',()=>{
+  const bundle=buildSync({
+    stdin:{resolveDir:fileURLToPath(new URL('.',import.meta.url)),contents:"export {canWalk,footHeight} from './simulation.js'"},
+    platform:'node',format:'cjs',bundle:true,write:false,loader:{'.bin':'binary','.jpg':'binary','.png':'binary'}
+  });
+  const mod={exports:{}};
+  new Function('module',bundle.outputFiles[0].text)(mod);
+  const {canWalk,footHeight}=mod.exports;
+  function check(p){
+    assert.ok(canWalk(p),'campus obstacle at '+p);
+    assert.ok(Math.abs(floorAt(...p)-footHeight(...p))<.00001,'terrain mismatch at '+p);
   }
+  check(approach);
+  for(let i=0;i<720;i++)for(const d of [-.5,.35,2])check(edgePoint(i*Math.PI/360,d));
+  for(let x=cx-88;x<=cx+88;x+=2)for(let z=cz-88;z<=cz+88;z+=2)
+    if(edgeDistance(x,z)<=0)check([x,z]);
 });
 test('no implicit join, no repeated modal when declining, no walking through the boundary',()=>{
   const {arena,receive,player}=client();
   arena.tick(true);assert.equal(arena.prompt,null);
   receive({});arena.tick(true);assert.equal(arena.prompt,'join');
   arena.escape();player.p=[...CENTER];arena.tick(true);
-  assert.equal(arena.prompt,null);assert.ok(radial(...player.p)>RADIUS);
+  assert.equal(arena.prompt,null);assert.ok(edgeDistance(...player.p)>0);
   assert.equal(arena.take(),undefined);
-  player.p=[172,1408];arena.tick(true);player.p=[...approach];arena.tick(true);
+  player.p=edgePoint(Math.PI,7);arena.tick(true);player.p=[...approach];arena.tick(true);
   assert.equal(arena.prompt,'join');
 });
 test('third person, single jump passes to campus, X never exits, Esc confirms and restores view',()=>{
@@ -49,11 +66,61 @@ test('third person, single jump passes to campus, X never exits, Esc confirms an
   assert.ok(arena.inputs({code:'KeyX'}));assert.equal(arena.prompt,null);
   arena.escape();assert.equal(arena.prompt,'leave');
   arena.escape();assert.equal(arena.prompt,null);
-  player.p=[172,1416.52];arena.step(0,-.13);
+  player.p=edgePoint(Math.PI,-.52);arena.step(0,-.13);
   assert.equal(arena.prompt,'leave');
   arena.inputs({code:'Enter'});assert.equal(arena.take().action,'leave');
   receive({});assert.equal(third(),false);assert.equal(arena.active,false);
-  assert.ok(radial(...player.p)>RADIUS);
+  assert.ok(Math.abs(edgeDistance(...player.p)-2)<.001);
+});
+test('holding fire waits for the room to refill the magazine, with one reload cue',()=>{
+  const {arena,join,ready,cues}=client();join();
+  ready({ammo:0,reloadUntil:100+RELOAD});
+  arena.press('bolt',true);arena.tick(true);
+  assert.equal(arena.urgent,false);
+  assert.deepEqual(arena.take(),{shield:false});
+  ready({ammo:0,reloadUntil:100+RELOAD},100.5);
+  assert.deepEqual(cues,['reload']);
+  arena.tick(true);
+  assert.equal(arena.take().action,undefined);
+  ready({ammo:0,reloadUntil:100+RELOAD},102);
+  arena.tick(true);
+  assert.equal(arena.take().action,undefined);
+  ready({ammo:AMMO,reloadUntil:0},102.1);
+  arena.tick(true);
+  assert.equal(arena.take().action,'bolt');
+  assert.equal(arena.snapshot().self.ammo,AMMO);
+  assert.deepEqual(cues,['reload']);
+});
+test('empty magazine blocks only primary shots, not shield, skills or retreat',()=>{
+  for(const [code,action] of [['KeyQ','flame'],['KeyF','clone'],['KeyR','burst'],['ShiftLeft','dodge']]){
+    const {arena,join,ready}=client();join();
+    ready({ammo:0,reloadUntil:100+RELOAD});
+    arena.press('guard',true);
+    assert.deepEqual(arena.take(),{shield:true});
+    arena.press('guard',false);
+    arena.press('bolt',true);
+    assert.equal(arena.inputs({code}),true);
+    assert.equal(arena.take().action,action);
+    arena.escape();
+    assert.equal(arena.prompt,'leave');
+  }
+});
+test('a knockout drops held input and respawn accepts the server warp and resources',()=>{
+  const {arena,join,ready,player,cues}=client();join();
+  arena.press('bolt',true);
+  ready({hp:0,ammo:0,respawn:103});
+  arena.tick(true);
+  assert.equal(arena.inputs({code:'Space'}),true);
+  assert.deepEqual(arena.take(),{shield:false});
+  const [x,z]=edgePoint(.39,-18);
+  ready({x,z,warp:2,protect:106},103);
+  arena.tick(true);
+  assert.deepEqual(cues,['respawn']);
+  assert.deepEqual(player.p,[x,z]);
+  assert.deepEqual(arena.take(),{shield:false});
+  assert.equal(arena.snapshot().self.ammo,AMMO);
+  arena.press('bolt',true);
+  assert.equal(arena.take().action,'bolt');
 });
 test('holding guard cancels firing, releasing it is urgent, no trusted damage in outgoing packets',()=>{
   const {arena,join}=client();join();
@@ -68,12 +135,33 @@ test('holding guard cancels firing, releasing it is urgent, no trusted damage in
 });
 test('no aim snap to an off-axis fighter and no client-side clone casts',()=>{
   const {camera,arena,join}=client();join();
-  const origin=[172,81.9,1423];
+  const origin=[spawn.x,spawn.y+1.35,spawn.z];
   const aim=aimRay(camera,origin,[]);
-  assert.deepEqual(aimRay(camera,origin,[{x:174,y:80,z:1439,hp:100}]),aim);
+  assert.deepEqual(aimRay(camera,origin,[{x:cx+2,y:floorAt(cx+2,cz),z:cz,hp:100}]),aim);
   arena.inputs({code:'KeyF'});
   assert.deepEqual(arena.take(),{action:'clone',shield:false,seq:2});
   assert.deepEqual(arena.take(),{shield:false});
   const copy=arena.snapshot();copy.fighters.local.hp=0;
   assert.equal(arena.snapshot().self.hp,100);
+});
+test('the unadjusted third-person camera can fire along either opening sightline',()=>{
+  for(const order of [['local','rival'],['rival','local']]){
+    const {arena,receive}=client(),room=new Arena();
+    const [x,z]=approach,gate={x,z,y:floorAt(x,z),yaw:0,mode:'walk'};
+    receive({},0);arena.tick(true);arena.inputs({code:'Enter'});
+    const poses={};
+    for(const id of order){
+      const request=id==='local'?arena.take():{action:'join',seq:1};
+      poses[id]=room.update(id,gate,request,0).pose;
+    }
+    const {fighters}=room.update('local',poses.local,{},4).arena;
+    receive(fighters,4);
+    arena.follow();
+    arena.press('bolt',true);
+    const packet=arena.take();
+    assert.equal(packet.action,'bolt');
+    const shot=room.update('local',poses.local,packet,4.1).arena;
+    assert.equal(shot.fighters.rival.hp,84);
+    assert.equal(shot.fighters.local.ammo,AMMO-1);
+  }
 });
