@@ -195,8 +195,8 @@ export function viewScope(renderer,scene,camera,mobile=false){
   // get a temporary diffuse finish, with their own colours and night lights.
   function preview(o){
     const m=o.material;
-    const grass=o.userData.groundDetail;
-    if(!grass&&(!o.isMesh||o.isSkinnedMesh||o.isBatchedMesh||!m?.isMeshStandardMaterial||
+    const overlay=o.userData.groundDetail;
+    if(!overlay&&(!o.isMesh||o.isSkinnedMesh||o.isBatchedMesh||!m?.isMeshStandardMaterial||
         m.alphaTest>0||o.name.endsWith('/sign')))return;
     const program=renderer.properties.get(m).currentProgram;
     const compiling=pending.has(m)||(!parallel&&linking.has(program));
@@ -204,13 +204,13 @@ export function viewScope(renderer,scene,camera,mobile=false){
     if(!o.layers.test(camera.layers)||o.frustumCulled&&!view.intersectsObject(o))return;
     if(!compiling&&!waiting.has(m)){
       const g=o.geometry;
-      if(!g.boundingBox)g.computeBoundingBox();
-      const priority=grass?12:box.copy(g.boundingBox).applyMatrix4(o.matrixWorld).distanceToPoint(camera.position);
+      if(!overlay&&!g.boundingBox)g.computeBoundingBox();
+      const priority=overlay?(m.isShaderMaterial?-2:12):box.copy(g.boundingBox).applyMatrix4(o.matrixWorld).distanceToPoint(camera.position);
       waiting.set(m,{o,priority});
     }
-    // The draped lawn is already present. Do not draw uncut litter cards
-    // or blades until their first alpha-tested program is usable.
-    if(grass){hidden.push(o);o.visible=false;return}
+    // The ground itself is already present. Its overlays have no useful
+    // diffuse fallback while their custom programs are being linked.
+    if(overlay){hidden.push(o);o.visible=false;return}
     let proxy=previews.get(m);
     if(!proxy){
       // A temporary translucent finish must not compile two new lighting
@@ -237,6 +237,13 @@ export function viewScope(renderer,scene,camera,mobile=false){
   function inspect(o){
     detail(o);
     if(progressive&&o.visible)preview(o);
+    // Warm dormant particle batches only while the arena is nearby.
+    // Actual casts and the arena walls always remain immediately visible.
+    if(progressive&&o.userData.streamEffects)for(const child of o.children){
+      const m=child.material;
+      if(!child.visible&&m?.isShaderMaterial&&!pending.has(m)&&!renderer.properties.get(m).currentProgram)
+        waiting.set(m,{o:child,priority:-1});
+    }
   }
   // A reflection can see cold surfaces behind the player. Share the queue
   // and temporary swaps with the main pass, using the mirror's own frustum.

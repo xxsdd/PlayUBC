@@ -25,6 +25,33 @@ test('a small turn reuses the terrain index, a reversal updates it and hidden ro
   camera.rotation.y=0;draw();assert.equal(g.index.array[0],0);
 });
 
+test('arena decals and idle particles link in the background without hiding cover',async()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(),arena=new T.Group();
+  const mesh=()=>new T.Mesh(new T.BoxGeometry(),new T.ShaderMaterial());
+  const floor=mesh(),wall=mesh(),jet=mesh();
+  arena.userData.streamEffects=true;arena.visible=false;arena.position.z=-10;
+  floor.userData.groundDetail=true;jet.visible=false;
+  scene.add(arena);arena.add(floor,wall,jet);
+  const ready=new Set(),batches=[];
+  const scope=viewScope({extensions:{has:()=>true},getRenderTarget:()=>null,setRenderTarget(){},
+    properties:{get:m=>({currentProgram:ready.has(m)})},
+    async compileAsync(group){
+      batches.push(group.children.map(c=>c.material));
+      for(const o of group.children)ready.add(o.material);
+    }},scene,camera);
+  for(let i=0;i<22;i++)scope(null,()=>{});
+  assert.equal(batches.length,0);
+  arena.visible=true;
+  scope(null,()=>{
+    assert.equal(wall.visible,true);assert.equal(floor.visible,false);assert.equal(jet.visible,false);
+  });
+  assert.equal(floor.visible,true);
+  assert.deepEqual(batches,[[floor.material,jet.material]]);
+  await new Promise(resolve=>setImmediate(resolve));
+  scope(null,()=>assert.equal(floor.visible,true));
+  assert.equal(batches.length,1);
+});
+
 test('nearby materials compile once per target and the original scene survives a jump',async()=>{
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(61,1,.1,1200);
   const box=new T.BoxGeometry(),mat=new T.MeshStandardMaterial();
