@@ -28,6 +28,15 @@ function drawCounts(scene){
   return {draws,triangles}
 }
 
+test('instanced folding doors and regular shells can link independently',()=>{
+  const {engine,eye,scene,update}=setup()
+  update(engine.active(12*3600),eye)
+  const bus=scene.children.find(o=>o.visible&&o.children.some(m=>m.isInstancedMesh))
+  const doors=bus.children.find(m=>m.isInstancedMesh),shell=bus.children.find(m=>m.castShadow)
+  assert.notEqual(shell.material,doors.material)
+  assert.equal(shell.material.onBeforeCompile,doors.material.onBeforeCompile)
+})
+
 test('the active campus fleet matches the timetable after trips rotate through the exchange',()=>{
   const {engine,eye,scene,update}=setup()
   let peak=0

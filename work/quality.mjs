@@ -13,6 +13,7 @@ export function qualityControl({query,phone,light,capable,storage,budget}){
     budget.quality=mode;
     budget.forceEco=mode==='eco';
     budget.economy=budget.forceEco;
+    budget.reduced=false;
   }
   apply(options.length===1?'eco':initial);
   return {
@@ -28,7 +29,7 @@ export function qualityControl({query,phone,light,capable,storage,budget}){
       const pixels=low?(phone?440000:1650000):budget.quality==='balanced'?1920*1080:
         budget.quality==='auto'?(budget.economy?1600*900:2160*1215):budget.quality==='ultra'?3840*2160:2560*1440;
       const limit=Math.sqrt(pixels/(width*height));
-      return Math.min(dpr||1,cap,limit);
+      return Math.min(dpr||1,cap,limit)*(budget.reduced?.8:1);
     },
     select(mode){
       if(!options.includes(mode))return false;

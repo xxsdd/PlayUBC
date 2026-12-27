@@ -344,7 +344,7 @@ export function campusGroundShader(shader){
     outgoingLight=max(vec3(0.),outgoingLight)*(1.-.095*rootShade*rootShade);
     // Block indirect sky at walls while leaving artificial light intact.
     outgoingLight-=indirect*vec3(.39,.35,.29)*contact;
-    outgoingLight*=1.-.11*contact*contact;
+    outgoingLight*=1.-(.14+.12*groundQuality)*contact*contact;
     float oakUnder=canopyCover*lawnStrip;
     outgoingLight*=1.-groveDay*oakUnder*.14;
     if(walkGlow>.001&&lightField.g>.002){

@@ -201,7 +201,7 @@ export function movePaving(eye,map,frame,land,road){
     if((x>-84&&x<123&&z>-123&&z<83)||!land||!road)return 0;
     if(active.left!==frame.x||active.top!==frame.y){
       active.left=frame.x;active.top=frame.y;
-      active.plan=sampleWindow(land,frame);active.ink=sampleWindow(road,frame);
+      active.plan=land();active.ink=sampleWindow(road,frame);
     }
     const {plan,ink}=active,i=plan.offset(x,z);
     if(plan.data[i]<239||plan.data[i+3]<238)return 0;

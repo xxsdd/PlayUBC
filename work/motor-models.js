@@ -370,6 +370,9 @@ export function motorGarage(scene,quality){
     const high=quality.active==='high'||quality.active==='ultra',key=high?mode+'-high':mode;
     if(!pool.has(key)){
       const model=motorModel(mode,true,false,high);
+      model.root.traverse(o=>{
+        if(o.material?.isShaderMaterial||o.material?.isMeshBasicMaterial)o.userData.primeShader=true;
+      });
       model.root.visible=false;
       pool.set(key,model);scene.add(model.root);
     }

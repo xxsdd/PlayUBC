@@ -11,7 +11,7 @@ import {ground} from './simulation.js';
 import {fitNorthPaving} from './north-paving.js';
 import {gardenBeds} from './library-planting.js';
 import {surfaceNoise} from './campus-rooms.js';
-import {readingRooms} from './north-glass.js';
+import {readingRooms,gardenElevations} from './north-glass.js';
 import {reflectiveGlass} from './glass-reflections.js';
 
 const [c,s]=site.axis,[ox,oz]=site.origin;
@@ -414,6 +414,8 @@ function gardenWater(group){
   return {dark,time};
 }
 export function libraryScene(scene){
+  // Rasterize the shared reflection atlas before the first playable frame.
+  gardenElevations();
   const root=new T.Group();root.name='North Main Mall and Library Garden';root.position.set(ox,0,oz);root.rotation.y=Math.atan2(s,c);scene.add(root);
   const lit=[],nightLevel={value:0},choose=siteMaterials(nightLevel);loadSiteModel(root,model,lit,choose,true);
   fitNorthPaving(root);

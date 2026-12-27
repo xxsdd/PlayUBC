@@ -71,6 +71,9 @@ function floorLight(parent,noiseTex){
       }`
   });
   const mesh=new T.Mesh(geo,material);mesh.frustumCulled=false;mesh.userData.noAutoCast=true;
+  // Initially just contact decals. Stream the large lotus/trail program
+  // off the landing frame without delaying any cover or playable geometry.
+  mesh.userData.groundDetail=true;
   mesh.renderOrder=4;parent.add(mesh);
   let n=0;
   function add(x,z,w,d,col,alpha){
@@ -189,6 +192,7 @@ function brushBatch(parent,noiseTex,lite){
 }
 
 export function arenaEffects(parent){
+  parent.userData.streamEffects=true;
   const noiseTex={value:grain()},floor=floorLight(parent,noiseTex);
   const lite=!!globalThis.__ubcMobile,max=lite?1100:3000;
   const geo=new T.InstancedBufferGeometry();

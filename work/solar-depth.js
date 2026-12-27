@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {handheldHDR} from './lighting-budget.js';
 
 // One directional emitter, two orthographic depth captures. The second light
 // contributes no energy. It gives Three the correct skinning, foliage cutouts,
@@ -217,7 +218,10 @@ export function prepareTerrain(renderer,mesh,camera,fog,quality){
   installLightLoops(T.ShaderChunk);
   if(useOuterSun(renderer,quality))rig.add(sun.clone());
   const prior=renderer.getRenderTarget();
-  const target=quality==='eco'?null:new T.WebGLRenderTarget(1,1);
+  // Match the first draw's output transfer. A default-framebuffer compile
+  // can't be reused when the phone resolves linear colour off screen.
+  const linear=quality!=='eco'||(globalThis.__ubcMobile&&handheldHDR(renderer));
+  const target=linear?new T.WebGLRenderTarget(1,1):null;
   try{
     renderer.setRenderTarget(target);
     renderer.compile(mesh,camera,rig);

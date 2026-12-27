@@ -39,6 +39,18 @@ const mat={
   brick:material('#947b6e','brick'),sage:material('#879982'),blue:material('#315575'),greenRoof:material('#77816d'),
   metalwall:material('#a8afb0','siding')
 };
+// Deck polygons and instanced trim use different vertex programs. Keep a
+// stable material for each variant so neither steals the other's warm-up.
+const trim=new WeakMap();
+function trimFinish(m){
+  if(!trim.has(m)){
+    const copy=m.clone();
+    copy.onBeforeCompile=m.onBeforeCompile;
+    copy.customProgramCacheKey=m.customProgramCacheKey;
+    trim.set(m,copy);
+  }
+  return trim.get(m);
+}
 function builder(group,ring){
   const parts=new Map(),polys=new Map(),o=new T.Object3D(),unit=new T.BoxGeometry();
   const points=ring.map(local),sign=Math.sign(points.reduce((s,a,i)=>{const b=points[(i+1)%points.length];return s+a[0]*b[1]-b[0]*a[1];},0));
@@ -64,7 +76,14 @@ function builder(group,ring){
   }
   function band(y0,y1,m){faces(({len,put})=>put(0,(y1+y0)/2,-.07,len+.03,y1-y0,.15,m));}
   function finish(){
-    for(const [m,ms] of parts){const mesh=new T.InstancedMesh(unit,m,ms.length);ms.forEach((v,i)=>mesh.setMatrixAt(i,v));mesh.castShadow=mesh.receiveShadow=true;group.add(mesh);}
+    for(const [m,ms] of parts){
+      const mesh=new T.InstancedMesh(unit,trimFinish(m),ms.length);
+      ms.forEach((v,i)=>mesh.setMatrixAt(i,v));
+      // One shared opaque trim program for the parkade, residences and
+      // stadium. Prime it even when the decks are just outside the lens.
+      if(m===mat.concrete)mesh.userData.primeShader=true;
+      mesh.castShadow=mesh.receiveShadow=true;group.add(mesh);
+    }
     for(const [m,v] of polys){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.computeVertexNormals();const mesh=new T.Mesh(g,m);mesh.castShadow=mesh.receiveShadow=true;group.add(mesh);}
   }
   return {box,tri,quad,cap,band,faces,points,finish};

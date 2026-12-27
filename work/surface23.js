@@ -85,7 +85,8 @@ export function applySurvey(mat,id,{scale=2,mix=.64,normal=.52,rough=.6,uv=null,
     diffuseColor.rgb*=mix(vec3(1.),siteRatio,siteF.y);
     `).replace('#include <roughnessmap_fragment>',`
     #include <roughnessmap_fragment>
-    roughnessFactor=clamp(mix(roughnessFactor,siteBump.b,siteF.w),.12,.99);
+    float siteFoot=smoothstep(.015,.11,max(length(dFdx(siteUV)),length(dFdy(siteUV))));
+    roughnessFactor=clamp(mix(roughnessFactor,siteBump.b,siteF.w)+.105*siteFoot*siteF.w,.12,.99);
     `).replace('#include <normal_fragment_maps>',`
     #include <normal_fragment_maps>
     {
@@ -93,7 +94,7 @@ export function applySurvey(mat,id,{scale=2,mix=.64,normal=.52,rough=.6,uv=null,
       vec3 tx=cross(dy,normal),ty=cross(normal,dx);
       vec2 du=dFdx(siteUV),dv=dFdy(siteUV);
       vec3 U=tx*du.x+ty*dv.x,V=tx*du.y+ty*dv.y;
-      vec2 xy=(siteBump.rg*2.-1.)*siteF.z;
+      vec2 xy=(siteBump.rg*2.-1.)*siteF.z*mix(1.14,.42,siteFoot);
       float invT=inversesqrt(max(1e-14,max(dot(U,U),dot(V,V))));
       normal=normalize(normal+(xy.x*U+xy.y*V)*invT);
     }

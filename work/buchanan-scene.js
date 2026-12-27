@@ -55,7 +55,19 @@ function masonry(kind,color,grain){
         vec2 courses=side/vec2(.36,.096);courses.x+=.5*mod(floor(courses.y),2.);
         vec2 dist=abs(fract(courses+.5)-.5),aa=max(vec2(.0001),fwidth(courses));
         vec2 mortar=1.-smoothstep(vec2(.015),vec2(.028)+aa*.6,dist);
-        diffuseColor.rgb*=1.-.24*max(mortar.x,mortar.y)*(1.-smoothstep(.07,.42,aa.y));`:''}`);
+        diffuseColor.rgb*=1.-.24*max(mortar.x,mortar.y)*(1.-smoothstep(.07,.42,aa.y));`:''}
+      float relief=.0018*fine+.0028*coarse-${plaza?'.006*groove':formwork?'.003*line':brick?'.004*max(mortar.x,mortar.y)':'0.'};
+      float nearField=1.-smoothstep(.02,.105,length(fwidth(artsPoint)));`)
+      .replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        roughnessFactor=clamp(roughnessFactor+nearField*(.12-.40*coarse-.12*fine),.61,.98);`)
+      .replace('#include <normal_fragment_maps>',`
+        #include <normal_fragment_maps>
+        vec3 tx=dFdx(-vViewPosition),ty=dFdy(-vViewPosition);
+        vec3 gx=cross(ty,normal),gy=cross(normal,tx);
+        float det=dot(tx,gx);
+        vec3 slope=(gx*dFdx(relief)+gy*dFdy(relief))*sign(det)/max(abs(det),1.e-9);
+        normal=normalize(normal-nearField*slope*min(1.,.32/max(length(slope),.001)));`);
   };
   mat.customProgramCacheKey=()=>brick?'buchanan-brick':plaza?'tower-plaza':formwork?'tower-formwork':'buchanan-mineral';
   return mat;
@@ -130,8 +142,11 @@ export function buchananScene(scene){
     }
     return materialFor(kind,color);
   });
-  const garden=new T.Group();
-  eastPlanting(garden);
+  const garden=new T.Group(),groundCover=new T.Group();
+  // A single instanced draw submits the entire stream bed, even when
+  // looking across campus. Keep its tall canopy separate from the pebbles.
+  eastPlanting(groundCover);
+  garden.add(groundCover);
   courtyardCanopies(garden);
   evergreenCores(garden);
   root.add(garden);
@@ -144,7 +159,9 @@ export function buchananScene(scene){
   return (eye,map,night)=>{
     dusk.value=night;
     root.visible=!map&&Math.hypot(eye.x-cx,eye.z-cz)<800;
-    if(globalThis.__ubcMobile)garden.visible=Math.hypot(eye.x-center.x,eye.z-center.z)<radius+(garden.visible?115:95);
+    const distance=Math.hypot(eye.x-center.x,eye.z-center.z)-radius;
+    if(globalThis.__ubcMobile)garden.visible=distance<(garden.visible?115:95);
+    groundCover.visible=distance<(groundCover.visible?162:145);
     if(root.visible)for(const [mat,intensity] of lights)mat.emissiveIntensity=night*intensity;
   };
 }
