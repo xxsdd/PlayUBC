@@ -1,13 +1,12 @@
 import * as T from 'three';
-import {winterInk} from './arena-lotus.js';
-import {plumMap} from './arena-plum.js';
+import {inkFloor,lotus} from './arena-lotus.js';
 import {fireJets} from './arena-jet.js';
 import {lightingBudget} from './lighting-budget.js';
-import {DEM,floorAt,RANGE,WALLS,echoOrigins} from './arena-rules.js';
+import {DEM,floorAt,RANGE,WALLS,echoOrigins,wallRange,ECHO_SPEED} from './arena-rules.js';
 
 const tau=Math.PI*2,fade=x=>Math.max(0,Math.min(1,x));
 const frost=[.62,.85,1],ink=[.003,.005,.012],white=[1,.995,.98];
-const jade=[.026,.69,.81],gold=[1,.51,.13];
+const gold=[1,.51,.13];
 const ember=[1,.24,.023],rose=[.96,.009,.037];
 function grain(){
   let n=12345;
@@ -30,7 +29,7 @@ function floorLight(parent,noiseTex){
   geo.setAttribute('stamp',stamp);geo.setAttribute('shine',color);
   const heights=new Float32Array(DEM.h);
   const material=new T.ShaderMaterial({
-    transparent:true,depthWrite:false,uniforms:{noiseTex,branches:{value:plumMap()},heightField:{value:heights}},
+    transparent:true,depthWrite:false,uniforms:{noiseTex,heightField:{value:heights}},
     vertexShader:`
       uniform float heightField[${DEM.h.length}];
       attribute vec4 stamp,shine;
@@ -51,14 +50,13 @@ function floorLight(parent,noiseTex){
     fragmentShader:`
       varying vec4 tint;
       varying vec2 st;
-      ${winterInk}
+      ${inkFloor}
       void main(){
         float r=dot(st,st);
-        if(tint.a< -5.5)gl_FragColor=flower(st,tint.r);
-        else if(tint.a< -4.5)gl_FragColor=trail(st,tint.r);
+        if(tint.a< -4.5)gl_FragColor=trail(st,tint.r);
         else if(tint.a< -3.){
           if(r>=1.)discard;
-          gl_FragColor=blizzard(st,tint.r);
+          gl_FragColor=bloom(st,tint.r);
         }
         else if(tint.a< -1.){
           gl_FragColor=vec4(tint.rgb,.78*exp(-4.2*r)*(1.-smoothstep(.52,1.,r)));
@@ -88,11 +86,7 @@ function floorLight(parent,noiseTex){
     shadow(x,z){add(x,z,.64,.58,ink,-2)},
     seal(x,z,t,seed){
       const axes=[t,Math.cos(seed),Math.sin(seed)];
-      if(t>.16)add(x,z,RANGE.burst,RANGE.burst,axes,-4);
-      if(t<.49){
-        const r=2.14+1.46*(1-fade(t*6))**2;
-        add(x,z,r,r,axes,-6);
-      }
+      add(x,z,RANGE.burst,RANGE.burst,axes,-4);
     },
     trail(x,z,dx,dz,t){
       const len=Math.hypot(dx,dz);
@@ -219,15 +213,14 @@ export function arenaEffects(parent){
         float r=aStart.w;
         vec4 p=a;
         air=aStart.y-aEnd.y+position.y*r*viewMatrix[1][1];
-        if(kind==1.||kind==6.){
+        if(kind==1.){
           vec2 d=b.xy*a.z-a.xy*b.z;
           vec2 n=length(d)>.00001?normalize(vec2(-d.y,d.x)):vec2(0.,1.);
           p=mix(a,b,position.x*.5+.5);
           p.xy+=n*position.y*r;
-          if(kind==6.)tint.a*=mix(.07,1.,max(smoothstep(-.61,.27,a.z-b.z),smoothstep(5.,9.,-a.z)));
         }else p.xy+=position.xy*r;
         tint.a*=smoothstep(.55,1.8,-p.z);
-        gl_Position=kind!=1.&&kind!=6.&&tint.a<=0.?vec4(2.,2.,2.,1.):projectionMatrix*p;
+        gl_Position=kind!=1.&&tint.a<=0.?vec4(2.,2.,2.,1.):projectionMatrix*p;
       }`,
     fragmentShader:`
       uniform sampler2D noiseTex;
@@ -239,12 +232,7 @@ export function arenaEffects(parent){
         float d=dot(uv,uv),a=tint.a;
         float mode=floor(kind+.5);
         if(mode!=1.&&d>1.)discard;
-        if(mode==6.){
-          float u=uv.x,v=abs(uv.y+.13*(1.-u*u));
-          float lip=u*u+v*(.91+.37*u)+.11*texture2D(noiseTex,uv*vec2(.06,.18)).r;
-          a*=(1.-smoothstep(.87,1.,lip))*(.42+.54*smoothstep(.59,.9,lip));
-          gl_FragColor=vec4(mix(tint.rgb,vec3(.79,.91,1.),smoothstep(.49,.89,lip)+.28*exp(-28.*v)),1.);
-        }else if(mode==1.){
+        if(mode==1.){
           float y=abs(uv.y);
           a*=1.-smoothstep(.58,.98,y+abs(uv.x)*.6);
           gl_FragColor=vec4(tint.rgb,1.);
@@ -258,13 +246,18 @@ export function arenaEffects(parent){
           float star=exp(-53.*min(v.x,v.y))*(1.-d);
           a*=max(core,star)+.38*exp(-5.*d);
           gl_FragColor=vec4(mix(tint.rgb,vec3(1.),core),.65*core);
-        }else if(mode==4.){
-          float angle=fract(kind)*15.708;
-          vec2 v=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*uv;
-          v.x*=1.38+1.51*abs(sin(2.4*angle));
-          v.y+=.19*abs(v.x)-.1;
-          a*=1.-smoothstep(.43,.89,dot(v,v)+.22*v.y-.3*abs(v.x));
-          gl_FragColor=vec4(tint.rgb*(.65+.49*v.y)+vec3(.17,.046,.033)*smoothstep(.0,.5,v.x),1.);
+        }else if(mode==7.){
+          float w=fract(kind)*15.708;
+          vec2 p=mat2(cos(w),sin(w),-sin(w),cos(w))*uv;
+          p.x=abs(p.x)*(1.+.46*abs(sin(w*2.)));
+          p.y+=.25;
+          float u=atan(p.x,p.y);
+          float lobe=abs(fract(u*1.41+.5)-.5);
+          float r=length(p);
+          float leaf=(1.15-.16*u)*(.99-1.05*lobe+.09*sin(36.*u))-.34*smoothstep(1.82,2.33,u);
+          float stem=step(p.x,.027)*(1.-smoothstep(.5,.66,r));
+          a*=max(stem,1.-smoothstep(leaf-.07,leaf,r));
+          gl_FragColor=vec4(mix(tint.rgb,vec3(1.,.27,.008),.62*r+.26*stem),1.);
         }else{
           vec2 p=uv*.068+vec2(kind*.227,kind*.659);
           float n=texture2D(noiseTex,p).r*.56+texture2D(noiseTex,p*2.2).r*.28+texture2D(noiseTex,p*5.76).r*.16;
@@ -298,6 +291,7 @@ export function arenaEffects(parent){
   function line(x,y,z,X,Y,Z,r,col,a){quad(x,y,z,X,Y,Z,r,col,a,1)}
   const {sin,cos}=Math;
   const brush=brushBatch(parent,material.uniforms.noiseTex,lite),path=brush.path;
+  const petals=lotus(parent,noiseTex,lite);
   const jets=fireJets(parent,material.uniforms.noiseTex,lite);
   function splatter(x,y,z,seed,t,n,speed,col){
     for(let i=0;i<(lite?n*.55:n)*detail;i++){
@@ -310,25 +304,17 @@ export function arenaEffects(parent){
       dot(X,Y,Z,(.052+.057*sin(a)**2)*f,color,f,2);
     }
   }
-  function petal(x,y,z,r,a,spin){
-    dot(x,y,z,r,rose,a,4+.4*((spin/tau%1+1)%1));
+  function maple(x,y,z,r,a,spin){
+    dot(x,y,z,r,rose,a,7+.4*((spin/tau%1+1)%1));
   }
   function nova(x,y,z,t,side,seed){
-    const ground=floorAt(x,z),age=t-.165;
+    const ground=floorAt(x,z),age=t-.075;
     floor.seal(x,z,t,seed);
-    const flash=fade(1-Math.abs(age)*5.4);
-    floor.add(x,z,3.2,rose,flash*.33);
-    dot(x,ground+.26,z,2.48,rose,flash*.89);
-    dot(x,ground+.14,z,1.06,white,flash);
-    if(age<.46)for(let i=0;i<16;i++){
-      const k=i%2,u=fade((age+.03-.052*k)*2.7),b=1-(1-u)**2;
-      const a=seed+i*tau/16+.48*b,c=cos(a),s=sin(a);
-      const r=1.57+1.18*Math.max(0,-age)*5+b*(3.45-1.25*k);
-      const h=ground+.24+(1-b)*(1.39+.8*k)+sin(Math.PI*u)*.89;
-      const f=fade(t*11)*fade(1.35-u*1.38)*(.47+.15*k);
-      quad(x+c*b,ground+.08,z+s*b,x+c*r,h,z+s*r,(.59-.14*k)*(1+b),k?rose:ink,f,6);
-      dot(x+c*r,h,z+s*r,.18,white,f,5);
-    }
+    petals.add(x,ground,z,t);
+    const flash=fade(1-Math.abs(age)*4.2);
+    floor.add(x,z,4.4,ember,flash*.62);
+    dot(x,ground+.36,z,2.61,ember,flash*2);
+    dot(x,ground+.21,z,1.23,gold,flash*2);
     if(age<=0)return;
     if(age<.93)for(let i=0;i<(lite?46:90)*(side?.65:1)*detail;i++){
       const a=seed+i*2.39996,h=.5+.5*sin(9.17*i),q=Math.abs(cos(4*(a-seed)));
@@ -336,21 +322,21 @@ export function arenaEffects(parent){
       if(v<=0||v>=1)continue;
       const r=RANGE.burst*k*(.48+.43*q),X=x+r*cos(a),Z=z+r*sin(a);
       const f=sin(v*Math.PI),Y=floorAt(X,Z)+.06+f*(.06+.98*q**6);
-      const col=q>.97?rose:q>.49?white:ink;
-      dot(X,Y,Z,.4+.71*h,col,.59*f,3+.33*q);
-      petal(X,Y+f*h,Z,.074+.11*q,f,a+t*6);
+      const col=q>.97?gold:q>.49?rose:ink;
+      dot(X,Y,Z,.4+.62*h,col,.49*f,3+.33*q);
+      maple(X,Y+f*h,Z,.074+.11*q,f,a+t*6);
     }
-    for(let i=0;i<(side?(lite?86:188):lite?149:324)*detail;i++){
+    for(let i=0;i<(side?(lite?64:126):lite?102:198)*detail;i++){
       const a=i*2.39996+seed,q=.5+.5*cos(i*19.27),h=.5+.5*sin(i*5.37+seed);
       const v=fade((age-h*.23)/(.43+.86*q));
       if(v<=0||v>=1)continue;
       const r=RANGE.burst*(.17+.83*h)*(1-(1-v)**4);
       const X=x+cos(a+.38*v*v)*r,Z=z+sin(a+.38*v*v)*r;
       const f=fade(7*v)*fade(3.4*(1-v)),Y=floorAt(X,Z)+.084+v*(1-v)*(.78+6.6*q*q);
-      if(i%5===0){petal(X,Y,Z,.056+.089*h,f,a+v*7);continue}
-      const col=i%6?white:ink;
+      if(i%5===0){maple(X,Y,Z,.085+.129*h,f,a+v*7);continue}
+      const col=i%6?i%4?gold:white:ink;
       dot(X,Y,Z,.011+.041*h,col,f,2);
-      if(i%4===1)dot(X,Y,Z,.135+.26*q,white,f*.76);
+      if(i%4===1)dot(X,Y,Z,.14+.36*q,ember,f*.76);
       if(v<.32)line(X,Y,Z,X-cos(a)*.41*h,Y-.06,Z-sin(a)*.41*h,.011,col,f*(1-3*v));
     }
   }
@@ -363,24 +349,31 @@ export function arenaEffects(parent){
       const f=fade(1-t/(dash?.54:.67));
       for(let k=0;k<=(dash||swap?1:0);k++){
         const px=k?X:x,pz=k?Z:z,py=floorAt(px,pz);
-        const hue=k?jade:swap?rose:ink;
+        const hue=k?ember:swap?rose:ink;
         floor.add(px,pz,1.9,hue,.82*f);
-        dot(px,py+.68,pz,1.33,k?frost:rose,f*f);
+        dot(px,py+.68,pz,1.56,k?gold:ember,f*f*1.64);
         for(let i=0;i<(lite?13:24)*detail;i++){
           const a=seed+2.4*i,q=.5+.5*sin(i*7),v=1-f;
           const r=.17+.25*q+(.57+.38*q)*(1-f**3);
           const h=(k?f:v)*(.63+1.71*q);
           const U=px+cos(a+v)*r,V=pz+sin(a+v)*r;
-          const col=i%5===2?white:i%2?hue:ink;
+          const col=i%5===2?gold:i%2?hue:ink;
           dot(U,py+h,V,(.19+.38*q)*f,col,.66*f,3+q*.33);
-          if(i%3)petal(U,py+.05+h,V,.059+.038*q,f,a+t*9);
+          if(i%3)maple(U,py+.05+h,V,.059+.038*q,f,a+t*9);
           else line(U,py+h,V,U,py+h+.41*f,V,.035,col,f);
         }
+      }
+      if(!dash)for(let i=0;i<3;i++){
+        const v=1-f,ground=floorAt(x,z);
+        path(i?i===1?rose:gold:ink,f,.21-i*.058,20,u=>{
+          const a=seed+u*4+5*v+i*.54,r=.41+.57*u+.38*v;
+          return [x+cos(a)*r,ground+.06+(u+v)*1.28,z+sin(a)*r];
+        });
       }
       if(dash){
         const w=Math.max(.1,Math.hypot(dx,dz)),a=fade(t*2.6);
         for(const k of [-1,1]){
-          path(k<0?jade:white,f,.28,18,u=>{
+          path(k<0?rose:gold,f,.28,18,u=>{
             const v=a+(1-a)*u,b=k*(.22+.31*sin(v*Math.PI));
             return [X-v*dx+dz*b/w,Y-dy*v+.96+k*(.74-v*1.46),Z-v*dz-dx*b/w];
           });
@@ -389,10 +382,25 @@ export function arenaEffects(parent){
       return;
     }
     if(e.kind==='block'||e.kind==='hit'){
-      const col=e.kind==='block'?frost:rose,f=fade(1-t/.42);
-      floor.add(X,Z,2,col,f*.61);
-      dot(X,Y,Z,1.36,col,f);
-      splatter(X,Y,Z,seed,t,side?10:30,7,col);
+      const block=e.kind==='block',f=fade(1-t/.39);
+      const s=Math.max(.1,Math.hypot(dx,dz)),c=dx/s,b=dz/s;
+      if(block){
+        // Catch the blow on the front of the barrier and shed light sideways.
+        const px=X-1.07*c,pz=Z-1.07*b;
+        dot(px,Y,pz,1.62,gold,f*f*2);
+        for(let j=0;j<10*detail;j++){
+          const a=j*2.4,u=(1-f*f)*1.25;
+          const x=px+b*u*cos(a),y=Y+u*sin(a),z=pz-c*u*cos(a);
+          line(x,y,z,x-.38*b*cos(a),y-.38*sin(a),z+.38*c*cos(a),.033,j%2?gold:white,f);
+        }
+      }else{
+        dot(X,Y,Z,1.1,ember,f*f*2);
+        splatter(X,Y,Z,seed,t,side?5:14,5,ember);
+        for(let j=0;j<4*detail;j++){
+          const a=j*2.4+seed,h=(1-f*f)*(.51+.18*j);
+          maple(X+cos(a)*h,Y+h*sin(a)+2*t-4*t*t,Z+sin(a)*h,.13+.037*j,f,a+5*t);
+        }
+      }
       return;
     }
     const reach=Math.max(.01,Math.hypot(dx,dy,dz)),span=Math.max(.01,Math.hypot(dx,dz));
@@ -406,15 +414,16 @@ export function arenaEffects(parent){
     };
     if(e.kind==='bolt'){
       const b=fade(t/e.flight),a=fade((t-.071)/e.flight),head=arc(b,0,0);
-      const color=side?gold:jade,dt=t-e.flight,glow=fade(1-dt*11);
+      const color=side?gold:ember,dt=t-e.flight,glow=fade(1-dt*11);
       const size=1+Math.min(1.45,b*reach*.072);
-      dot(...head,.6*size,color,glow*1.75);
-      dot(...head,.125*size,white,glow,2);
+      dot(...head,.47*size,color,glow*2.05);
+      dot(...head,.091*size,white,glow,2);
       if(b>a){
-        const len=Math.min(b-a,8.6/reach),w=.125*size*glow;
-        line(...head,...arc(b-len*.73,0,0),.052*size,white,glow);
-        path(color,.94,w,15,u=>arc(b-len*u,.088*size*sin(u*3.14),seed+u*3));
-        path(frost,.89,w*.36,12,u=>arc(b-len*u,.108*size*u,seed+u*5-18*t));
+        const len=Math.min(b-a,6.8/reach),w=.108*size*glow;
+        line(...head,...arc(b-len*.73,0,0),.035*size,white,glow);
+        path(ink,.9,w*1.3,15,u=>arc(b-len*u,.11*size*sin(u*3.14),seed+u*3));
+        path(rose,.98,w,14,u=>arc(b-len*u,.103*size*u,seed+u*5-18*t));
+        path(gold,.98,w*.53,12,u=>arc(b-len*u,.055*size*u,seed-u*3));
         for(let i=1,n=Math.ceil(8*detail);i<=n;i++){
           const u=i/(n+1),k=seed+i*2.4;
           const r=(.04+.13*sin(k)**2)*u;
@@ -422,10 +431,11 @@ export function arenaEffects(parent){
           line(...p,...arc(b-len*(u-.08),r*.85,k),.012,i%3?frost:gold,(1-u)*glow);
         }
       }
-      if(t<.047){
-        const v=1-t/.047;
-        dot(ox,oy,oz,.41,color,v*1.7);
+      if(t<.116){
+        const v=(1-t/.116)**2;
+        dot(ox,oy,oz,.36,color,v*2.55);
         dot(ox,oy,oz,.105,white,v,2);
+        path(rose,v,.077,10,u=>arc(Math.min(1,1.52/reach)*u,.09*sin(u*3.14),seed+u*4));
       }
       if(dt>=0&&!e.predicted&&!e.contact){
         if(Y-floorAt(X,Z)<2)floor.add(X,Z,1.25,color,fade(1-dt*5)*.4);
@@ -438,25 +448,42 @@ export function arenaEffects(parent){
     if(e.cut!=null)t+=.64-e.cut;
     if(Math.abs(dy)<span*.34)floor.trail(x,z,dx,dz,t);
     if(t>=1.03)return;
-    const f=fade((.93-t)*4),tip=fade(t/.28),width=(side?.92:1)*fade(reach/5);
-    jets.jet([ox,oy,oz],e.to,t,side,own);
-    if(t<.64)dot(ox,oy,oz,.34,ember,1.4*f);
+    const f=fade((.9-t)*5),tip=fade(t/.19),width=(side?.92:1)*fade(reach/5);
+    jets.jet([ox,oy,oz],e,t,side,own);
+    if(t<.68){
+      dot(ox,oy,oz,.48,ember,2.45*f);
+      dot(ox,oy,oz,.087,white,f,2);
+    }
     for(let j=1;j<=4;j++){
       const u=tip*j/4,[px,py,pz]=arc(u,0,0),r=width*(.25+reach*u*.12);
-      if(py<floorAt(px,pz)+3.2)floor.add(px,pz,.76+r,ember,width*f*.41);
-      dot(px,py+.27*r,pz,1.94*r,ember,f*.38);
+      if(py<floorAt(px,pz)+3.2)floor.add(px,pz,1.61+r,ember,width*f*.2);
+      dot(px,py,pz,.83*r,ember,f*.6);
     }
-    for(let i=0;i<(side?23:37)*detail;i++){
-      const v=(t*3+i*.618)%1,hit=i%2;
-      const u=tip*(hit?1-.09*v:v),a=seed+2.4*i+v;
-      const r=(.09+Math.min(2.35,u*reach*.176))*(hit?v:1)*width;
-      const p=arc(u,r,a,u*u*.9),col=i%3?gold:ember;
-      line(...p,...arc(hit?tip:u*.85,r*.63,a-.16,u*u*.71),.019,col,f);
-      dot(...p,.034+.023*u,col,f,2);
+    const impact=reach<RANGE.flame-.03;
+    if(impact&&tip===1)dot(...arc(fade(1-.16/reach),0,0),.62,gold,f*1.96);
+    for(let i=0;i<(side?20:42)*detail;i++){
+      const v=(t*2.65+i*.618)%1,hit=impact&&i%2;
+      const u=tip*(hit?1-.16*v:v),a=seed+2.4*i+v;
+      const r=(hit?1.42*v:.072+u*(.53+.53*sin(11*i)**2))*width;
+      const p=arc(u,r,a,hit?v*(1.1-v):u*u*.56),col=i%3?gold:ember;
+      if(hit&&i%4===1)maple(...p,.124+.21*v,f*(1-v*v),a+t*4);
+      else{
+        line(...p,...arc(hit?tip*(1-.1*v):u*.82,r*.74,a-.16),.012,col,f);
+        dot(...p,.014+.016*u,col,f,2);
+      }
+    }
+    // A broken fringe of hot embers follows the 23 degree half-angle.
+    if(own&&Math.abs(dy)<span*.34)for(const sign of [-1,1]){
+      const a=Math.atan2(dx,dz)+sign*23*Math.PI/180,c=sin(a),b=cos(a);
+      const d=wallRange(e.from,[c,dy/span,b],13.8)*tip;
+      for(let i=0;i<14;i++){
+        const u=d*((i*.618+t*.73)%1),j=.18*sin(i*5),px=x+c*u+b*j,pz=z+b*u-c*j,h=floorAt(px,pz)+.04;
+        line(px,h,pz,px+c*.12,h+.085+j*.38,pz+b*.12,.017,ember,f*.7*fade(u/3));
+      }
     }
   }
   return (events,time,id,third,fighters)=>{
-    count=0;floor.begin();brush.begin();jets.begin();
+    count=0;floor.begin();brush.begin();jets.begin();petals.begin();
     // Reduce sparks before jets, strokes or ground cues.
     let load=0;
     for(const e of events)if(time>=e.time)load+=e.kind==='burst'?(e.echo?7:11):1;
@@ -473,21 +500,30 @@ export function arenaEffects(parent){
     for(const key in fighters){
       const f=fighters[key];
       if(f.hp)floor.shadow(f.x,f.z);
-      if(f.shield)floor.add(f.x+sin(f.yaw)*.43,f.z+cos(f.yaw)*.43,1.6,frost,.32);
-      if(f.cloneUntil>time)for(const {x,y,z,side} of echoOrigins(f,time)){
+      if(f.shield)floor.add(f.x+sin(f.yaw)*.43,f.z+cos(f.yaw)*.43,1.65,ember,.39);
+      if(f.cloneUntil>time)for(const {x,y,z,side,yaw,moving} of echoOrigins(f,time)){
         floor.shadow(x,z);
         const v=fade((f.cloneUntil-time)*4);
-        floor.add(x,z,1.03,ink,v*.72);
+        floor.add(x,z,1.14,ember,v*.32);
+        if(moving){
+          const s=sin(yaw),c=cos(yaw),length=Math.min(1.85,(time-f.echo[3])*ECHO_SPEED);
+          for(let k=0;k<(detail>.6?2:1);k++){
+            path(k?gold:rose,v*.82,k?.052:.116,12,u=>{
+              const r=.26*sin(time*8-6*u+k*.28),d=length*u;
+              return [x-s*d+c*r,y+.91-.71*u+.14*cos(time*7+u*6),z-c*d-s*r];
+            });
+          }
+        }
         for(let j=0;j<17*detail;j++){
           const u=(time*.59+j*.618)%1,b=side*(u*2.3+j*3);
           const X=x+(.55-.23*u)*cos(b),Y=y+2.03*u,Z=z+.46*sin(b);
           const k=v*sin(u*Math.PI);
-          if(j%5===0)petal(X,Y,Z,.085,k,b+u*6);
-          else dot(X,Y,Z,.016+.047*(1-u)*sin(j)**2,j%3?ink:white,k,2+.28*u);
+          if(j%5===0)maple(X,Y,Z,.085,k,b+u*6);
+          else dot(X,Y,Z,.016+.047*(1-u)*sin(j)**2,j%3?gold:ink,k,2+.28*u);
         }
       }
     }
-    jets.end();brush.end();floor.end();batch.visible=count>0;geo.instanceCount=count;
+    petals.end();jets.end();brush.end();floor.end();batch.visible=count>0;geo.instanceCount=count;
     if(count)for(const attr of attrs){
       attr.clearUpdateRanges();attr.addUpdateRange(0,count*4);attr.needsUpdate=true;
     }

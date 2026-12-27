@@ -7,10 +7,6 @@ import {CENTER,WALLS,floorAt,WATCH,wallRange,walkArena} from './arena-rules.js';
 
 const [x,z]=CENTER;
 function setup(t,makeStudent){
-  const noop=()=>{};
-  const ctx={beginPath:noop,ellipse:noop,fill:noop,moveTo:noop,lineTo:noop,quadraticCurveTo:noop};
-  globalThis.document={createElement:()=>({getContext:()=>ctx})};
-  t.after(()=>{delete globalThis.document});
   const scene=new Scene(),camera=new PerspectiveCamera();
   camera.position.set(x,83,z);
   const arena=arenaWorld(scene,makeStudent);
@@ -70,6 +66,30 @@ test('cover tracks the banks and low shelves let a standing fighter aim over the
       assert.equal(ray.intersectObject(rock).length===0,b.h<1.2);
     }
   }
+});
+
+test('stadium parapets stay inside room bounds to within their shallow inlay and render as one batch each',t=>{
+  const {stage}=setup(t);
+  let triangles=0;
+  const p=new Vector3();
+  for(const [i,b] of WALLS.entries()){
+    const wall=stage.getObjectByName('Stadium cover '+i);
+    assert.equal(wall.children.length,0);
+    assert.equal(Array.isArray(wall.material),false);
+    assert.equal(wall.material.transparent,false);
+    const {index,attributes:{position}}=wall.geometry;
+    triangles+=index.count/3;
+    let top=-Infinity;
+    for(let j=0;j<position.count;j++){
+      p.fromBufferAttribute(position,j).applyMatrix4(wall.matrixWorld);
+      assert.ok(Math.abs(p.x-b.x)<=b.w/2+.03&&Math.abs(p.z-b.z)<=b.d/2+.03);
+      const y=p.y-b.y-b.slope*(b.w>b.d?p.x-b.x:p.z-b.z);
+      assert.ok(y>=-.221&&y<=b.h+.001);
+      top=Math.max(top,y);
+    }
+    assert.ok(Math.abs(top-b.h)<.001);
+  }
+  assert.ok(triangles<4000,'all sixteen covers including maple reliefs');
 });
 
 test('both spawns can reach the far side by either flank with two metres of clearance',()=>{
@@ -193,7 +213,7 @@ test('a moving shooter emits one bolt from the wrist and server confirmation nev
   assert.ok([...Array(mesh.geometry.instanceCount).keys()].every(i=>aStart.getZ(i)<z+1));
 });
 
-test('one full grounded snow burst at each independent cast origin',t=>{
+test('both lotus fans share one draw, then dissolve before the independent ground prints',t=>{
   const {arena,stage,draw,camera}=setup(t);
   const floor=stage.children.find(c=>c.geometry?.attributes.stamp).geometry;
   const base=floor.instanceCount;
@@ -202,12 +222,20 @@ test('one full grounded snow burst at each independent cast origin',t=>{
     arena.effect({kind:'burst',echo,time:0,from,to:from});
   }
   draw(.68);
+  const lotus=stage.children.find(c=>c.geometry?.attributes.fan);
+  const fans=lotus.geometry.attributes.fan;
+  assert.equal(lotus.geometry.instanceCount,2*fans.meshPerAttribute);
+  assert.deepEqual([fans.getX(0),fans.getX(1)],[x+14,x]);
+  assert.ok(Math.abs(fans.getY(0)-floorAt(x+14,z))<1e-4);
   assert.equal(floor.instanceCount,base+2);
   assert.deepEqual([base,base+1].map(i=>floor.attributes.stamp.getX(i)).sort((a,b)=>a-b),[x,x+14]);
   assert.equal(floor.attributes.stamp.getZ(base),floor.attributes.stamp.getZ(base+1));
-  camera.position.x+=WATCH+20;draw(.7);
+  draw(1);
+  assert.equal(floor.instanceCount,base+2);
+  assert.equal(lotus.visible,false);
+  camera.position.x+=WATCH+20;draw(1.1);
   assert.equal(stage.visible,false);
-  camera.position.x=x;draw(.72);
+  camera.position.x=x;draw(1.12);
   assert.equal(floor.instanceCount,base);
 });
 

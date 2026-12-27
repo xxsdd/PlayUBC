@@ -747,6 +747,7 @@ function frame(now){
     }else trackCanopyView(null);
     camera.position.y+=player.jumpHeight*(thirdPerson()?.5:1);
   }
+  if(firstCampusFrame&&settleSince&&!mapMode)arena.prime();
   // Publish the new phase before windows, vegetation and vehicles sample it.
   localSky=updateSun(westTime.date,mapMode,camera.position,now/1000);
   for(const s of stationSigns){s.visible=!mapMode&&s.position.distanceToSquared(camera.position)<150*150;if(s.visible)s.rotation.y=Math.atan2(camera.position.x-s.position.x,camera.position.z-s.position.z);}

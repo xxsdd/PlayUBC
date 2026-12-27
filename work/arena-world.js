@@ -99,86 +99,50 @@ function perimeter(parent,clock){
   place(parent,geo,material,5);
 }
 
-// Shared cuts prevent gaps in the cover mesh.
-function ridge(w,d,h,seed,slope){
+// The room tests rectangular slabs. Round the outer edges only and shear the
+// whole cross-section (including the relief) to the same surveyed slope.
+function parapet(w,d,h,slope,maple){
   const pos=[],uv=[],ix=[];
-  const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  const cuts=[-w/2];
-  while(w/2-cuts.at(-1)>w*.21)cuts.push(cuts.at(-1)+w*(.045+.147*rnd()));
-  cuts.push(w/2);
-  const rake=(rnd()>.5?-1:1)*(.36+.42*rnd());
-  const lean=cuts.map((x,i)=>{
-    const margin=w/2-Math.abs(x);
-    const base=Math.min(.9,margin*.78)*rake;
-    return i&&i<cuts.length-1?base+.29*(rnd()-.5):0;
-  });
-  function seam(i,v){
-    if(!i||i===cuts.length-1)return cuts[i];
-    return cuts[i]+lean[i]*(v-.31)+.086*Math.sin(i*7+v*8)+.037*Math.sin(v*25+i);
+  function vertex(x,y,z,u=x,v=y){
+    uv.push(u,v);
+    return pos.push(x,y+x*slope,z)/3-1;
   }
-  for(let i=0;i<cuts.length-1;i++){
-    const plane=.19+.59*rnd();
-    const profile=[[0,-.38],[.12,-.79],[plane,-1],[.89,-.83],[1,-.4],
-      [1,.41],[.88,.93],[1-plane,1],[.1,.78],[0,.35]];
-    const top=.202*(rnd()-.5),slope=.27*(rnd()-.5),depth=.82+.26*rnd();
-    const m=profile.length;
-    for(const v of [0,.155,.41,.55,.78,.94,1]){
-      const a=seam(i,v),b=seam(i+1,v);
-      for(let j=0;j<m;j++){
-        const [u,s]=profile[j],end=v===1;
-        const x=a+(b-a)*u+(u&&u<1?.099*(rnd()-.5):0);
-        const offset=end?top+slope*(u-.5)+.111*(rnd()-.5):.163*(rnd()-.5);
-        const y=v*(h+.22)-.22+(end||u>0&&u<1?offset:0);
-        const z=s*d*.5*depth*(1.25-.31*v+.39*(rnd()-.5));
-        const n=pos.length/3,k=j===m-1?n-m+1:n+1;
-        pos.push(x,y,z);uv.push(2*Math.min(u,1-u),y/h);
-        if(v)ix.push(n-m,n,k,k,k-m,n-m);
-        if(end&&j>0&&j<m-1)ix.push(n-j,k,n);
-      }
+  const a=w*.5,b=d*.5;
+  // Concrete plinth, shallow reveal under the coping, rolled concrete edge.
+  for(const [y,inset] of [[-.22,0],[h-.16,0],[h-.14,.022],[h-.12,0],[h-.049,0],[h-.012,.018],[h,.051]]){
+    const start=pos.length/3,A=a-inset,B=b-inset,r=.078-inset*.51;
+    for(const [x,z] of [[r-A,-B],[A-r,-B],[A,r-B],[A,B-r],[A-r,B],[r-A,B],[-A,B-r],[-A,r-B]]){
+      const i=vertex(x,y,z),j=i===start+7?start:i+1;
+      if(start)ix.push(i-8,i,j,j,j-8,i-8);
+      if(y===h&&i>=start+2)ix.push(start,i,i-1);
     }
   }
-  function facet(a,b,c,paint){
-    const j=pos.length/3;
-    for(const p of [a,b,c]){pos.push(...p);uv.push(-paint,rnd())}
-    ix.push(j,j+1,j+2);
-  }
-  function shoot([x,y,z],angle,r,len,sign,steps,depth){
-    for(let i=0;i<steps;i++){
-      const dx=Math.cos(angle),dy=Math.sin(angle);
-      const x1=x+len*dx,y1=y+len*dy;
-      const z1=sign*Math.max(.64*d,Math.abs(z)+.017*rnd()-.006);
-      const tip=Math.max(.005,r*(1-.82/(steps-i)));
-      const a=[x-r*dy,y+r*dx,z],b=[x+r*dy,y-r*dx,z];
-      const c=[x1-tip*dy,y1+tip*dx,z1],e=[x1+tip*dy,y1-tip*dx,z1];
-      const mid=[x,y,z+sign*r],end=[x1,y1,z1+sign*tip];
-      for(const [low,high,paint] of [[a,c,dx>.44&&i%3?2:1],[b,e,dx<-.44&&i%3?2:1]]){
-        facet(low,mid,high,paint);facet(mid,high,end,paint);
-      }
-      if(depth&&i>0&&i%2)
-        shoot([x1,y1,z1],angle+(rnd()<.47?-1:1)*(.58+.77*rnd()),Math.max(.011,tip*.75),len*.58,sign,4,depth-1);
-      if(!depth&&rnd()>.36){
-        const size=.018+.053*rnd();
-        const bud=[x1,y1,z1+sign*.021];
-        const lobe=(t,r)=>[x1+r*Math.sin(t),y1+r*Math.cos(t),z1+sign*.015];
-        for(let p=0;p<5;p++){
-          const t=p*tau/5+angle;
-          const a=lobe(t-.31,size*.97),b=lobe(t+.33,size*(.86+.15*Math.cos(p*3+angle)));
-          facet(bud,lobe(t-.61,size*.57),a,3);
-          facet(bud,a,b,3);
-          facet(bud,b,lobe(t+.61,size*.57),3);
+  // Raised copper maple inlay in the same indexed mesh as its cast stone.
+  // UV.x outside the wall's width tags copper and leaf facets.
+  if(maple)for(const s of [-1,1]){
+    const v=(x,y,z,pigment)=>vertex(x*w*s,y*h,s*(b+z),20,pigment);
+    const branch=[[.46,.16],[.3,.4],[.18,.47],[.056,.619],[-.116,.66],[-.26,.61]];
+    let last;
+    for(const [i,[x,y]] of branch.entries()){
+      const t=.024-i*.0044;
+      const n=v(x,y-t,.008,-1);
+      v(x,y+t,.008,-.48);
+      if(i)ix.push(last,last+1,n,n,last+1,n+1);
+      last=n;
+    }
+    for(const [x,y,r,rot] of [[.3,.434,.31,.92],[.18,.443,.27,2.6],[.075,.626,.43,.35],
+      [.012,.606,.24,-2.36],[-.136,.67,.32,-.41],[-.276,.59,.21,-1.6],[-.38,.44,.14,2]]){
+      const c=r*Math.cos(rot),k=r*Math.sin(rot),pivot=v(x,y,.026,.98);
+      for(const sign of [1,-1]){
+        let prev;
+        for(const [u,t] of [[0,1],[.21,.43],[.43,.55],[.32,.15],[.89,.31],[.8,.06],[1,-.03],[.56,-.36],[.6,-.56],[0,-.43]]){
+          const n=v(x+(c*u*sign+k*t)/w,y+(c*t-k*u*sign)/h,.013,.43+.25*sign+.12*t);
+          if(prev)ix.push(pivot,prev,n);
+          prev=n;
         }
-        facet([x1,y1+size*.25,bud[2]],[x1-.21*size,y1-size*.13,bud[2]],
-          [x1+.2*size,y1-size*.12,bud[2]],4);
       }
-      x=x1;y=y1;z=z1;r=tip;angle+=.84*(rnd()-.5);
     }
   }
-  for(const sign of [-1,1]){
-    const dir=rnd()<.5?1:-1;
-    const start=[-dir*w*(.19+.22*rnd()),h*(.36+.17*rnd()),sign*d*.24];
-    shoot(start,dir===1?.37:Math.PI-.37,.047,h<1.2?.09:.22,sign,8,2);
-  }
-  for(let i=0;i<pos.length;i+=3)pos[i+1]+=pos[i]*slope;
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
@@ -187,44 +151,49 @@ function ridge(w,d,h,seed,slope){
 function bunkers(parent,clock){
   const walls=WALLS.map((b,index)=>{
     const w=Math.max(b.w,b.d),d=Math.min(b.w,b.d);
+    const maple=index<2||index>=14;
     const mat=screen(clock,`
-      uniform vec3 sky;
+      uniform vec3 sky,slab;
       void main(){
-        vec3 N=normalize(cross(dFdx(world),dFdy(world)));
-        vec2 p=vec2(world.x+world.z+.21*world.y,world.y);
-        p.y+=.34*p.x+.13*grain(p*.009)+.05*grain(p*.036)+.11*st.x;
-        float fold=grain(p*vec2(.007,.041))+.21*grain(p*vec2(.011,.26));
-        float g=grain(p*vec2(.027,.012)),f=grain(p*.194),dust=grain(p*.57);
-        float r=g*.75+.72*fold+.44*grain(p*vec2(.085,.03)+.016*g)+.23*f+.16*dust;
-        float cut=smoothstep(-.13,.49,st.x+.19*r);
-        float key=dot(N,vec3(-.49,.78,.37));
-        float ao=smoothstep(-.08,.48,st.y)*(.42+.58*cut);
-        vec3 slate=mix(vec3(.005,.011,.018),vec3(.113,.153,.18),
-          clamp(.19+.49*key+.52*r+.33*N.y+.15*cut,0.,1.));
-        float fissure=grain(p*vec2(.013,.007)+.003*r)+.24*r;
-        float vein=1.-smoothstep(.003,.022+fwidth(fissure)*.25,abs(fissure+.125));
-        float cold=smoothstep(.19,.53,g+f*.38);
-        vec3 col=slate*(.28+1.14*ao)+vec3(.29,.64,.73)*vein*cold*.69;
-        float lip=smoothstep(.16,.45,fold+.36*r+.31*N.y);
-        col+=lip*vec3(.17,.25,.29)*smoothstep(.12,.65,st.y);
-        float ice=st.y+.16*r+.03*f+.045*dust+.054*N.y;
-        float drift=max(smoothstep(.896,.952,ice),smoothstep(.3,.58,N.y+.51*r));
-        col=mix(col,vec3(.69,.82,.91)*(.79+.17*key+.42*r),drift);
-        col+=vec3(.099,.24,.3)*smoothstep(.67,.96,ice)*cut;
-        col*=.41+.59*smoothstep(-.09,.23,st.y);
-        if(st.x<0.){
-          vec3 plum=mix(vec3(.36,.001,.014),vec3(1.,.109,.113),st.y);
-          col=st.x< -3.5?vec3(1.,.69,.27):st.x< -2.5?plum:st.x< -1.5?vec3(.61,.65,.68)*(.53+.61*st.y):vec3(.006,.004,.007);
+        vec3 n=normalize(cross(dFdx(world),dFdy(world)));
+        vec2 p=n.y>.8?world.xz:vec2(world.x+world.z,world.y);
+        float grit=grain(p*.32)+.7*grain(p*1.12);
+        float rain=grain(p*vec2(.089,.006));
+        float g=grain(p*.011)+.51*grain(p*.049)+.34*grit+.28*rain;
+        float y=st.y,h=slab.y,cap=h-y;
+        float px=max(.003,fwidth(st.x)+fwidth(y));
+        vec3 col;
+        if(st.x>16.){
+          col=st.y<0.?vec3(.31,.13,.045)*(1.2+st.y):mix(vec3(.17,.004,.002),vec3(.96,.067,.009),st.y);
+        }else{
+          float pitch=slab.x/floor(slab.x/2.38+.5);
+          float a=abs(fract((st.x+.5*slab.x)/pitch)-.5)*pitch;
+          float edge=.5*pitch-a;
+          float joint=(1.-smoothstep(.003,.016+.28*px,edge))/(1.+19.*px);
+          float socket=length(vec2(edge-.18,abs(fract(y*.89)-.5)-.29));
+          float tie=(1.-smoothstep(.013,.026+.29*px,socket))/(1.+17.*px);
+          float seam=1.-smoothstep(.006,.023+.3*px,abs(cap-.14));
+          float stain=smoothstep(.29,.45,rain+grit*.16)*exp(-cap*1.7);
+          col=mix(vec3(.49,.44,.368),vec3(.064,.072,.086),slab.z);
+          float band=abs(y-min(h*.57,h-.34));
+          float scale=h<1.2?.61:1.;
+          float paint=1.-smoothstep(.117*scale,.124*scale+.27*px,band);
+          paint+=1.-smoothstep(.008,.015+.19*px,abs(band-.181*scale));
+          if(slab.z<.5)col=mix(col,vec3(.012,.036,.079),min(1.,paint)*.94);
+          col*=1.-.61*joint-.68*tie;
+          col*=1.-.6*seam-.21*stain;
+          col*=.31+.69*smoothstep(-.06,.46,y+.13*rain+.06*g);
         }
-        col*=mix(vec3(.32,.43,.6),vec3(1.),smoothstep(.15,.75,sky.b));
-        col+=shock()*mix(vec3(.43,.8,1.),vec3(1.,.1,.03),vein)*(.7+1.4*r);
+        col*=(.81+.32*dot(n,vec3(-.49,.78,.37))+.2*n.y)*(1.+.33*g);
+        col*=mix(vec3(.19,.26,.39),vec3(1.),smoothstep(.15,.75,sky.b));
+        col+=shock()*vec3(1.,.26,.046)*(.81+.46*g);
         gl_FragColor=vec4(col,1.);
-      `,{sky:{value:parent.parent.fog?.color||new T.Color(0xffffff)}});
+      `,{sky:{value:parent.parent.fog?.color||new T.Color(0xffffff)},slab:{value:point(w,b.h,+maple)}});
     mat.transparent=false;mat.depthWrite=true;
-    const rock=place(parent,ridge(w,d,b.h,38+index*129,b.d>b.w?-b.slope:b.slope),mat,7);
-    rock.name='Stadium cover '+index;
-    rock.position.set(b.x,b.y,b.z);
-    rock.rotation.y=b.d>b.w?Math.PI/2:0;
+    const wall=place(parent,parapet(w,d,b.h,b.d>b.w?-b.slope:b.slope,maple),mat,7);
+    wall.name='Stadium cover '+index;
+    wall.position.set(b.x,b.y,b.z);
+    wall.rotation.y=b.d>b.w?Math.PI/2:0;
     return mat.uniforms.strike.value;
   });
   return (p,time)=>{
@@ -250,29 +219,37 @@ function guards(parent,clock){
           uniform float view,born;
           void main(){
             vec2 p=st*2.-1.;
-            float x=abs(p.x);
-            float crown=p.y+.18*x+.39*max(0.,x-.69);
-            float keel=-p.y+.52*x+.25*x*x;
-            float d=1.-max(max(crown,keel),x-.08*min(p.y,0.));
+            float x=p.x*p.x,y=p.y+.26*x;
+            float d=.5*(1.-length(vec2(p.x,y)));
             if(d<=0.)discard;
-            float open=smoothstep(0.,.17,clock-born);
-            float v=p.y-.46*x-.24*x*x;
-            float haze=grain(vec2(p.x*.042,v*.027-.024*clock));
-            float silk=grain(vec2(p.x*.05,v*.29-.043*clock));
-            float veil=smoothstep(-.8,-.07,-v-.86+.24*haze+.09*silk);
-            float ice=1.-smoothstep(.04,.31,d+.12*haze+.054*silk);
-            float glint=exp(-49.*sq(v+.87-.14*sin(clock*2.)+.11*haze));
-            float lip=1.-smoothstep(.007,.027,d);
+            float t=clock-born,w=p.x+.48*p.y;
+            float wash=grain(vec2(w*.031-clock*.009,d*.063));
+            float k=d+.085*wash+.044*sin(5.*w-2.*clock);
+            float silk=grain(vec2(.041*w+.023*clock,k*.59));
+            float stroke=k+.078*silk;
+            float rim=1.-smoothstep(.013,.14,stroke);
+            float gold=1.-smoothstep(.008,.034,d);
+            gold+=exp(-2200.*sq(stroke-.135))*(.41+wash);
+            float glint=exp(-18.*sq(w-.83*sin(clock*1.6)));
             float age=clock-strike.w,r=length((st-strike.xy)*vec2(3.59,2.9));
-            float pulse=(exp(-2.4*r)+1.6*exp(-38.*sq(r-age*5.8)))*exp(-5.*max(0.,age));
-            float sheen=exp(-23.*sq(p.x+.28*p.y-.62*sin(clock*1.42)));
-            vec3 tint=mix(vec3(.006,.087,.145),vec3(.028,.54,.59),.31+.42*veil+.22*sheen+.4*haze);
-            tint+=vec3(.39,.85,.89)*(ice*(.76+.57*silk)+.34*glint);
-            tint=mix(tint,vec3(1.,.83,.48),lip);
-            tint+=vec3(.86,1.,1.)*pulse;
-            float opacity=(view<.5?.49:view<1.5?.29:.16)+.18*veil+.34*ice+.12*sheen+.09*haze;
-            float a=mix(opacity,.94,lip)+pulse*.77;
-            gl_FragColor=vec4(tint,min(.96,a)*(.38+.62*open)*smoothstep(0.,.009,d));
+            float pulse=(2.*exp(-4.*r)+1.6*exp(-72.*sq(r-age*6.+.08*wash)))*exp(-4.*max(0.,age));
+            pulse+=.71*exp(-125.*sq(.5-d-3.*t));
+            vec3 tint=mix(vec3(.013,.009,.016),vec3(.88,.021,.002),rim*smoothstep(.03,.084,stroke));
+            tint+=vec3(.26,.091,.016)*(.2+glint+.38*wash);
+            float a=(view<.5?.49:view<1.5?.22:.1)+.55*rim+.1*glint+.12*wash;
+            if(view<.5){
+              float u=abs(p.x)*4.6,v=(p.y+.04)*3.7;
+              if(v>max(1.03*u-1.03,-.42-.19*u)&&
+                (v<max(1.-3.*u,.2+.8*u)&&u<.27+.28*v||
+                 v<min(.89*u-.12,.08+.4*u)&&u<.82-.3*v||v<.37*u-.19&&u<1.+v*.8)
+                 ||u<.034&&v<0.&&v>-.84){
+                tint=vec3(.69,.018,.003)*(.68+wash+.54*step(0.,p.x));
+                gold+=.14+.37*silk+exp(-33.*min(u,abs(v-.72*u+.2)));
+                a=.83;
+              }
+            }
+            tint+=vec3(1.,.45,.074)*gold*(1.+1.7*glint)+vec3(1.,.74,.32)*pulse;
+            gl_FragColor=vec4(tint,min(.96,a+.42*gold+.57*pulse)*smoothstep(-.08,.11,t)*smoothstep(0.,.009,d));
           `,{view:{value:1},born:{value:0}});
     const mesh=place(parent,geo,mat,13);mesh.visible=false;meshes.push(mesh);
   }
@@ -324,25 +301,27 @@ function doubles(parent,clock,student){
       vec3 n=normalize(normalW);
       float rim=1.-abs(dot(normalize(cameraPosition-world),n));
       float h=wash.x,u=wash.y,t=wash.z;
-      float w=h+.37*u+.056*sin(5.*u+h*2.8-clock*1.6);
-      float tide=grain(vec2(.027*u,w*.049-.017*clock));
-      float bristle=grain(vec2(u*.026,w*.48))+.43*grain(vec2(u*.045,w*1.01));
-      float wet=h+.39*tide;
-      float bloom=min((${ECHO_TIME.toFixed(2)}-t)*10.-wet,wet+t*5.-2.);
-      float cover=smoothstep(-.12,.2,bloom+.09*bristle);
-      if(cover<.07)discard;
-      float mass=.56*n.y-.32*n.x+.46*tide+.13*rim;
-      vec3 col=mix(vec3(.001,.003,.005),vec3(.022,.029,.037),smoothstep(-.1,.35,mass));
-      float sweep=abs(w-1.04-.07*tide);
-      float streak=(1.-smoothstep(.009,.129,sweep))*smoothstep(-.12,.29,bristle+.16*tide);
-      float tip=smoothstep(.42,.65,mass+.13*bristle+.055*sin(w*25.));
-      float paper=max(tip,max(streak,.88-cover));
-      col=mix(col,vec3(.83,.86,.82),clamp(paper,0.,1.));
-      float collar=abs(h-1.451-.14*u+.017*tide+.019*bristle);
-      float mark=(1.-smoothstep(.006,.021,collar))*(1.-smoothstep(.093,.23,abs(u+.03)));
-      col=mix(col,vec3(.78,.022,.013),mark);
-      gl_FragColor=vec4(col,cover*(.58+.39*smoothstep(.06,.76,wet)));
+      float w=h+.47*u+.063*sin(6.*u+3.*h+t*2.);
+      float tide=grain(vec2(.043*u,.066*w+t*.021));
+      float ink=grain(vec2(.053*u+t*.041,.52*w))+.45*tide;
+      float wet=h+.43*tide+.15*ink;
+      float bloom=min((${ECHO_TIME.toFixed(2)}-t)*7.-wet,wet+t*4.-2.);
+      if(bloom<0.)discard;
+      float sun=smoothstep(-.54,.91,n.y-.48*n.x+.27*ink);
+      float heat=sq(rim)*sun;
+      vec3 col=mix(vec3(.003,.002,.006),vec3(.06,.074,.089),sun*(.48+st.g));
+      float cut=w-1.14+.11*tide+.04*ink;
+      float red=1.-smoothstep(.039,.178,abs(cut)+.13*ink);
+      col=mix(col,vec3(.96,.025,.004),max(red,.41*st.r)*(.31+.69*sun));
+      float gold=max(1.-smoothstep(.013,.052,abs(cut+.098)),1.-smoothstep(.0,.22,bloom));
+      float fire=gold+.9*heat+.19*ink+.27*st.g;
+      col=mix(col,vec3(1.,.305,.019),smoothstep(.28,.94,fire));
+      col=mix(col,vec3(1.,.93,.7),smoothstep(.91,1.22,fire));
+      gl_FragColor=vec4(col,smoothstep(.0,.07,bloom)*(.78+.19*sun));
     `,{},false);
+  // Garments already carry their dye per vertex. Reuse the UV varying.
+  mat.vertexShader=surf.replace('st=uv;','st=color.rg;');
+  mat.vertexColors=true;
   mat.depthWrite=true;
   const limit=globalThis.__ubcMobile?4:10,order=[];
   const body=student?.(),links=[],hand=body?.group.getObjectByName('hand'),tip=point();
@@ -360,18 +339,19 @@ function doubles(parent,clock,student){
     }
     links.push({child,mesh});
   });
+  let active=false;
   return (fighters,id,camera,events)=>{
+    // Reserve the first slot for our echo.
+    order.length=0;
+    if(fighters[id]?.echo)order.push(id);
+    for(const key in fighters)if(key!==id&&fighters[key].echo)order.push(key);
+    if(!active&&!order.length)return;
     for(const mesh of parts.values())mesh.count=0;
     let used=0,ready=false;
-    // Reserve the first slot for our echo.
-    order.length=0;order.push(id);
-    for(const key in fighters)if(key!==id&&fighters[key].echo)order.push(key);
     for(const key of order){
-      if(!fighters[key])continue;
       const f=fighters[key],left=f.cloneUntil-clock.value;
       if(used>=limit)break;
-      if(!f.hp||!(left>0))continue;
-      if(!f.echo||!student)continue;
+      if(!f.hp||!(left>0)||!body)continue;
       if(key!==id&&!ready){
         camera.updateWorldMatrix(true,false);
         frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
@@ -396,12 +376,12 @@ function doubles(parent,clock,student){
             facing+=Math.atan2(Math.sin(delta),Math.cos(delta))*weight;
           }
           combat={age,pitch:Math.atan2(e.to[1]-e.from[1],Math.hypot(dx,dz)),
-            cast:weight,guard:0,flame:e.kind==='flame'?weight:0,burst:e.kind==='burst'?weight:0};
+            cast:e.kind==='bolt'?weight:0,guard:0,flame:e.kind==='flame'?weight:0,burst:e.kind==='burst'?weight:0};
           cast=e;
           break;
         }
         body.step((clock.value-f.echo[3])*10.9,moving?1:0,true,0,combat);
-        root.updateWorldMatrix(true,true);
+        root.updateWorldMatrix(false,true);
         pose.position.set(x,y,z);
         pose.rotation.y=facing;pose.updateMatrix();
         if(hand&&cast&&(cast.follow||cast.fresh))cast.palm=tip.setFromMatrixPosition(hand.matrixWorld).applyMatrix4(pose.matrix).toArray();
@@ -416,6 +396,7 @@ function doubles(parent,clock,student){
         used++;
       }
     }
+    active=used>0;
     for(const mesh of parts.values()){
       mesh.visible=mesh.count>0;
       if(mesh.visible){
@@ -449,6 +430,10 @@ export function arenaWorld(scene,student){
         e={...e,flight:.092+Math.min(.12,.0037*tip.fromArray(e.to).distanceTo(point(...e.from)))};
       }else if(shot){
         shot.contact=true;
+        if(e.kind==='block'){
+          const d=tip.fromArray(e.from).distanceTo(point(...e.to));
+          if(d>1)shot.to=e.to.map((x,i)=>x+(e.from[i]-x)*.94/d);
+        }
         e={...e,impact:shot};
       }
     }
