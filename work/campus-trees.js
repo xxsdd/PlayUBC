@@ -650,13 +650,23 @@ export function campusTrees(scene,plants){
     const meshes=parts.map((g,i)=>new T.InstancedMesh(g,i?(conifer(kind)?firMat:kind===3||leafOn?leafMat:twigMat):stemMaterial,limit));
     meshes.forEach(mesh=>{
       mesh.geometry.setAttribute('crownShift',shift);
-      mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=fine;mesh.receiveShadow=true;
-      if(fine){
+      mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=fine||!!globalThis.__ubcMobile;mesh.receiveShadow=true;
+      if(mesh.castShadow){
         // Match the PCF shadow pass from the very first compile, including
         // the bark map which Three copies even on solid trunk materials.
         const cutout=mesh.material.alphaTest?{map:mesh.material.map,alphaTest:.34,side:T.DoubleSide}:
           {map:mesh.material.map,side:T.BackSide};
         mesh.customDepthMaterial=crownMaterial(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,...cutout}),false,mesh===meshes[0]);
+        if(!fine){
+          // Mobile only builds coarse trees. Instances are sorted by range,
+          // so the local depth pass can reuse the nearest prefix directly.
+          let visibleCount=0;
+          mesh.onBeforeShadow=()=>{
+            visibleCount=mesh.count;
+            mesh.count=Math.min(mesh.userData.nearCount,lightingBudget.reduced?4:16);
+          };
+          mesh.onAfterShadow=()=>{mesh.count=visibleCount};
+        }
       }
       scene.add(mesh);
     });
@@ -750,7 +760,7 @@ export function campusTrees(scene,plants){
     for(let x=cx-span;x<=cx+span;x++)for(let z=cz-span;z<=cz+span;z++)for(const t of cells.get(x+','+z)??[]){
       const d=(eye.x-t.x)**2+(eye.z-t.z)**2;if(d<reach*reach)near.push([d,t]);
     }
-    near.sort((a,b)=>a[0]-b[0]);treeFeet(near,eye);for(const s of sets.values())s.count=0;
+    near.sort((a,b)=>a[0]-b[0]);treeFeet(near,eye);for(const s of sets.values())s.count=s.nearCount=0;
     budgetCounts.fill(0);
     const localWinter=!leafOn&&Math.hypot(eye.x-junction.center[0],eye.z-junction.center[1])<355;
     for(const [ds,t] of near){
@@ -791,12 +801,13 @@ export function campusTrees(scene,plants){
         }else s.stem.setXYZ(s.count,1,1,1);
       }
       matrix.rotation.y=t.angle;matrix.updateMatrix();
+      if(ds<44*44)s.nearCount++;
       for(const m of s.meshes)m.setMatrixAt(s.count,matrix.matrix);s.count++;
     }
     for(const s of sets.values()){
       if(s.count&&s.shift)s.shift.needsUpdate=true;
       if(s.count&&s.stem)s.stem.needsUpdate=true;
-      for(const m of s.meshes){m.visible=s.count>0;m.count=s.count;if(s.count)m.instanceMatrix.needsUpdate=true;}
+      for(const m of s.meshes){m.visible=s.count>0;m.count=s.count;m.userData.nearCount=s.nearCount;if(s.count)m.instanceMatrix.needsUpdate=true;}
     }
   };
 }

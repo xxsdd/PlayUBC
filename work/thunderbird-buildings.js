@@ -76,7 +76,14 @@ function builder(group,ring){
   }
   function band(y0,y1,m){faces(({len,put})=>put(0,(y1+y0)/2,-.07,len+.03,y1-y0,.15,m));}
   function finish(){
-    for(const [m,ms] of parts){const mesh=new T.InstancedMesh(unit,trimFinish(m),ms.length);ms.forEach((v,i)=>mesh.setMatrixAt(i,v));mesh.castShadow=mesh.receiveShadow=true;group.add(mesh);}
+    for(const [m,ms] of parts){
+      const mesh=new T.InstancedMesh(unit,trimFinish(m),ms.length);
+      ms.forEach((v,i)=>mesh.setMatrixAt(i,v));
+      // One shared opaque trim program for the parkade, residences and
+      // stadium. Prime it even when the decks are just outside the lens.
+      if(m===mat.concrete)mesh.userData.primeShader=true;
+      mesh.castShadow=mesh.receiveShadow=true;group.add(mesh);
+    }
     for(const [m,v] of polys){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.computeVertexNormals();const mesh=new T.Mesh(g,m);mesh.castShadow=mesh.receiveShadow=true;group.add(mesh);}
   }
   return {box,tri,quad,cap,band,faces,points,finish};

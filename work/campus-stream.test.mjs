@@ -4,6 +4,49 @@ import * as T from 'three';
 import {viewScope,wallShell} from './shader-warmup.js';
 import {campusAmbience} from './campus-ambience.js';
 import {reflectSauder,piperReflection} from './south-pool.js';
+import {pocketLight} from './pocket-light.js';
+import {temporalResolve} from './temporal-resolve.js';
+
+test('mobile resolve respects capability, pressure, rotation and framebuffer ownership',()=>{
+  assert.equal(pocketLight({extensions:{has:()=>false}}),null);
+  const prior={},camera=new T.PerspectiveCamera();
+  let target=prior,w=844,h=390,passes=0,full;
+  const renderer={extensions:{has:n=>n==='EXT_color_buffer_half_float'},
+    getDrawingBufferSize:s=>s.set(w,h),getRenderTarget:()=>target,setRenderTarget:t=>{target=t},
+    render(quad){assert.equal(target,prior);passes++;full=quad.material.uniforms.full.value}};
+  const finish=pocketLight(renderer);
+  function draw(active){
+    assert.equal(active,camera);assert.equal(target,finish.target);
+    assert.deepEqual([target.width,target.height],[w,h]);
+  }
+  finish.render(camera,0,false,draw);assert.equal(full,true);
+  [w,h]=[h,w];
+  finish.render(camera,1,true,draw);assert.equal(full,false);
+  assert.throws(()=>finish.render(camera,0,false,()=>{throw Error('interrupted')}),/interrupted/);
+  assert.equal(target,prior);assert.equal(passes,2);
+  finish.target.dispose();
+});
+
+test('temporal history clears on teleport and leaves the gameplay camera unchanged',()=>{
+  const camera=new T.PerspectiveCamera(),projection=camera.projectionMatrix.clone();
+  const uniforms={},buffers=[];
+  const taa=temporalResolve(()=>null,uniforms,()=>{
+    const b=new T.WebGLRenderTarget(1,1);buffers.push(b);return b;
+  },()=>{});
+  uniforms.colour={value:null};
+  function tick(time,speed,enabled=true){
+    taa.begin(camera,800,600,time,enabled,speed);
+    taa.accumulate();taa.finish(camera);
+    assert.ok(camera.projectionMatrix.equals(projection));
+  }
+  tick(1,1);assert.equal(uniforms.frameTrust.value,0);
+  tick(1.02,2);assert.ok(uniforms.frameTrust.value>0);assert.equal(uniforms.travelBlur.value,0);
+  tick(1.04,40);assert.equal(uniforms.travelBlur.value,1);
+  camera.position.x=400;
+  tick(1.06,0);assert.equal(uniforms.frameTrust.value,0);
+  tick(1.08,0,false);
+  for(const b of buffers){assert.equal(b.width,1);b.dispose()}
+});
 
 test('a small turn reuses the terrain index, a reversal updates it and hidden roots catch up',()=>{
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.1,1200);
@@ -93,6 +136,18 @@ test('the skyline keeps whole facade faces and shares the detailed vertex buffer
   assert.equal(lod.attributes.position,g.attributes.position);
   assert.equal(g.index.count,1320);
   assert.deepEqual(Array.from(lod.index.array),indices.filter((_,i)=>i%12<6));
+});
+
+test('a wall just outside the unjittered lens does not trigger synchronous compilation',()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(90,1,.1,100);
+  const saved=camera.projectionMatrix.clone(),material=new T.MeshStandardMaterial();
+  const wall=new T.Mesh(new T.BoxGeometry(.01,.01,.01),material);
+  wall.position.set(10.02,0,-10);scene.add(wall);
+  const renderer={extensions:{has:()=>false},properties:{get:()=>({})},compileAsync:async()=>{}};
+  const frame=viewScope(renderer,scene,camera);
+  frame(null,()=>assert.ok(wall.material.isMeshLambertMaterial));
+  assert.equal(wall.material,material);
+  assert.ok(camera.projectionMatrix.equals(saved));
 });
 
 test('mobile jumps keep signs readable, then stream the original surface without pausing the render loop',async()=>{
@@ -225,6 +280,13 @@ test('plaza mirror skips the empty sky and reuses a still view, then refreshes o
   camera.lookAt(0,0,0);draw(.1);draw(.16);assert.equal(draws,1);
   camera.position.x=.1;draw(.17);assert.equal(draws,2);
   draw(.35);assert.equal(draws,3);
+  camera.aspect=.4;camera.updateProjectionMatrix();
+  piperReflection(renderer,scene,camera,1,.5);
+  const u=water.material.uniforms;
+  assert.equal(u.plazaImage.value.image.width,288);
+  assert.equal(u.plazaImage.value.image.height,512);
+  piperReflection(renderer,scene,camera,1.7,.5);assert.equal(draws,4);
+  piperReflection(renderer,scene,camera,1.8,0);assert.equal(u.plazaFade.value,0);
   assert.equal(target,null);assert.equal(water.visible,true);
   assert.deepEqual(shadowMap,{autoUpdate:true,needsUpdate:true});
   water.geometry.dispose();

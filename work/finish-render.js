@@ -60,8 +60,8 @@ float obscurance(vec3 p,vec3 n,vec2 uv){
     foot+=max(0.,angle-.045)*max(0.,1.-32.*d2);
     dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
   }
-  float tight=tier>2.?1.82*foot*(1.-smoothstep(7.,23.,-p.z)):0.;
-  return min(tier>2.?.63:.54,(2.80*total+tight)/steps)*(1.-smoothstep(17.,53.,-p.z));
+  float tight=(tier>2.?2.14:1.42)*foot*(1.-smoothstep(7.,23.,-p.z));
+  return min(tier>2.?.64:.55,(2.94*total+tight)/steps)*(1.-smoothstep(17.,53.,-p.z));
 }
 vec3 reflected(vec3 p,vec3 n,vec3 base,float mask){
   vec3 view=normalize(p);
@@ -149,10 +149,11 @@ uniform vec4 lamps[8];
 // Integrate the illuminated haze in the camera ray's nearest segment. The
 // surface depth truncates the segment at intervening branches and walls.
 vec3 lampScatter(vec3 p){
-  if(tier<=2.||night<.01)return vec3(0.);
+  if(tier<2.||night<.01)return vec3(0.);
   vec3 dir=mat3(worldCamera)*normalize(p);
   float total=0.;
   for(int i=0;i<8;i++){
+    if(tier==2.&&i==4)break;
     vec4 f=lamps[i];
     if(f.w<=0.)continue;
     vec3 centre=f.xyz-worldCamera[3].xyz-vec3(0.,1.36,0.);
@@ -291,7 +292,14 @@ void main(){
   float level=lum(c);
   float zone=(1.-smoothstep(105.,340.,-z))*smoothstep(.003,.044,level)
              *(1.-smoothstep(.42,1.2,level));
-  c*=1.+zone*mix(-.155,.08,smoothstep(.075,.4,level))*(1.-.57*night);
+  c*=1.+zone*mix(-.19,.115,smoothstep(.056,.34,level))*(1.-.63*night);
+  // Sky bounce in occluded areas, warm direct sunlight and a separate
+  // distance veil. Apply before either display transfer, never to the sky.
+  float surface=1.-smoothstep(180.,520.,-z);
+  vec3 bounceTint=mix(vec3(.84,.956,1.09),vec3(1.06,1.025,.97),smoothstep(.025,.34,level));
+  c*=mix(vec3(1.),bounceTint,surface*(1.-smoothstep(.75,1.8,level)));
+  c=mix(c,mix(vec3(.45,.61,.84),vec3(.032,.058,.124),night),
+        surface*(1.-exp(-.00165*max(0.,-z-11.))));
   if(encodeEye>.5){
     // sRGB conversion is deferred to the WebGPU presenter. Preserve
     // highlights through the transfer with matched log companding.
@@ -355,7 +363,15 @@ function environment(renderer,scene){
         const a=((col+.5)/width-.5)*Math.PI*2;
         const align=Math.max(0,Math.cos(a)*r*dir.x+y*dir.y+Math.sin(a)*r*dir.z);
         const line=.028+.026*Math.sin(a*13)+.017*Math.cos(a*27)+.018*Math.sin(a*63);
-        if(y<line)radiance.copy(nadir).multiplyScalar(.54+.48*Math.min(1.,(line-y)*5.));
+        // A broken skyline gives polished surfaces a dark treeline and
+        // warm cladding under the sky. Bake once per lighting state.
+        const block=Math.floor(col/13),roof=.095+.072*Math.sin(block*7.1);
+        if(y>-.048&&y<roof&&col%13<9){
+          const sunlit=.6+.4*Math.cos(a)*dir.x+.4*Math.sin(a)*dir.z;
+          const room=night&&row%2&&((col*3+row*7)%11<3)?.82:0;
+          const bounce=day*(.048+sunlit*.19);
+          radiance.setRGB(bounce+room,.86*bounce+.54*room,.68*bounce+.22*room);
+        }else if(y<line)radiance.copy(nadir).multiplyScalar(.54+.48*Math.min(1.,(line-y)*5.));
         else radiance.copy(horizon.value).lerp(top.value,Math.sqrt(Math.min(y>0?y:0,1.))).multiplyScalar(1.25+.35*cloud);
         const disk=Math.pow(align,1980)*16+Math.pow(align,34)*.68;
         // Near-horizon indirect warmth at sunset is directional, independent
@@ -444,10 +460,13 @@ export function campusRenderer(renderer,scene,camera,display,quality,progress){
       if(map||rank===0){renderer.render(scene,active);display?.present?.(sky,night,u.solar.value,0,0);return;}
       renderer.getDrawingBufferSize(screen);
       const w=screen.x,h=screen.y,s=rank===1?3:2;
+      // Spend Auto's multisample budget on temporal stability at 1080p
+      // and below. The pressure fallback (Balanced) drops both.
+      const autoHistory=rank===2&&!quality.explicitHigh&&w*h<=1920*1080;
       if(w!==hdr.width||h!==hdr.height||rank!==prior||quality.explicitHigh!==priorHigh){
         priorHigh=quality.explicitHigh;
         const enhanced=rank===2&&quality.explicitHigh&&w*h<=1920*1080;
-        const msaa=Math.min(rank===3||enhanced?4:rank===2?2:0,renderer.capabilities.maxSamples);
+        const msaa=Math.min(rank===3||enhanced?4:rank===2&&!autoHistory?2:0,renderer.capabilities.maxSamples);
         if(msaa!==hdr.samples){hdr.dispose();hdr.samples=msaa;}
         hdr.setSize(w,h);effects.setSize(Math.ceil(w/s),Math.ceil(h/s));
         xGlow.setSize(Math.ceil(w/4),Math.ceil(h/4));yGlow.setSize(xGlow.width,xGlow.height);
@@ -463,7 +482,7 @@ export function campusRenderer(renderer,scene,camera,display,quality,progress){
       if(display)mirror(renderer,scene,camera.position,seconds,rank,display.stats,reflection);
       piperReflection(renderer,scene,camera,seconds,rank,reflection);
       const fine=rank===3||quality.enhanced;
-      temporal.begin(camera,w,h,seconds,fine&&w*h<=3686400,speed);
+      temporal.begin(camera,w,h,seconds,autoHistory||(fine&&w*h<=3686400),speed);
       renderer.setRenderTarget(hdr);renderer.render(scene,camera);
       u.upView.value.set(0,1,0).transformDirection(camera.matrixWorldInverse);
       const projected=u.solar.value.copy(sky.sunDir.value).transformDirection(camera.matrixWorldInverse);
@@ -479,7 +498,7 @@ export function campusRenderer(renderer,scene,camera,display,quality,progress){
         lightFromView.multiplyMatrices(keyLight.shadow.matrix,camera.matrixWorld);
         sunAxis.copy(sky.sunDir.value).transformDirection(camera.matrixWorldInverse);
       }else u.sunDepth.value=null;
-      if(night>.01&&fine){
+      if(night>.01&&rank>=2){
         for(let i=0;i<8;i++){
           const point=nearLights[i];
           if(point?.visible&&point.intensity>.01){

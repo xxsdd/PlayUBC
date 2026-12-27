@@ -2,8 +2,10 @@ import {streamTrim,streamStats} from '../atlas-stream.js';
 import {surfaceStats} from '../surface23.js';
 import {lightingBudget} from '../lighting-budget.js';
 import {viewScope} from '../shader-warmup.js';
+import {piperReflection} from '../south-pool.js';
+import {pocketLight} from '../pocket-light.js';
 
-// One drawing buffer, no HDR intermediates, shadow cascades or WebGPU copy.
+// No shadow cascades or WebGPU copy on the lightweight build.
 // Limit compilation to the player's view, including after a long jump.
 export async function prepareOutput(canvas){
   lightingBudget.forceEco=lightingBudget.economy=true;
@@ -13,8 +15,15 @@ export async function prepareOutput(canvas){
 export function campusRenderer(renderer,scene,camera,display){
   const scope=viewScope(renderer,scene,camera,true);
   const draw=active=>{renderer.render(scene,active);display.stats.frames++};
-  return active=>{
+  const finish=pocketLight(renderer);
+  return (active,night,seconds)=>{
     streamTrim(camera.position,active!==camera);
-    return active===camera?scope(null,()=>draw(active)):draw(active);
+    if(active!==camera)return draw(active);
+    if(!finish)return scope(null,()=>draw(active));
+    return scope(finish.target,reflection=>{
+      const reduced=!!lightingBudget.reduced;
+      piperReflection(renderer,scene,camera,seconds,reduced||display.stats.frames<2?0:.5,reflection);
+      finish.render(camera,night,reduced,draw);
+    });
   };
 }

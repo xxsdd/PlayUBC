@@ -417,7 +417,10 @@ export function reflectiveGlass(mat,mask='1.'){
         float cosine=clamp(abs(dot(paneNormal,paneRay)),0.,1.);
         float lod=clamp(log2(1.+paneDistance*.008/max(.10,cosine)),0.,3.);
         vec3 env=paneEnvironment(cameraPosition+paneIncident,paneNormal,paneRay,lod,paneDistance);
-        float weight=(.36+.57*pow(1.-cosine,3.))*paneMask*(1.-smoothstep(155.,260.,paneDistance));
+        // Schlick reflectance of the outer air/glass interface. The dark
+        // backing and solar film account for the remaining head-on return.
+        float outerPane=.04+.96*pow(1.-cosine,5.);
+        float weight=mix(.31,.97,outerPane)*paneMask*(1.-smoothstep(155.,260.,paneDistance));
         // Taller panes see more sky above the viewer, darker pavement below.
         // A neutral coating keeps reflections readable without whitening lit rooms.
         float optic=pane_finish*(1.-smoothstep(55.,135.,paneDistance));

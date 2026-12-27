@@ -207,6 +207,14 @@ export function viewScope(renderer,scene,camera,mobile=false){
       if(!overlay&&!g.boundingBox)g.computeBoundingBox();
       const priority=overlay?(m.isShaderMaterial?-2:12):box.copy(g.boundingBox).applyMatrix4(o.matrixWorld).distanceToPoint(camera.position);
       waiting.set(m,{o,priority});
+    }else if(waiting.has(m)&&!overlay&&!reflectionPass){
+      // A material shared by many buildings can first appear far away.
+      // Schedule it by the nearest visible instance, not traversal order.
+      const item=waiting.get(m),g=o.geometry;
+      if(item.priority>5&&g.boundingBox){
+        const near=box.copy(g.boundingBox).applyMatrix4(o.matrixWorld).distanceToPoint(camera.position);
+        if(near<item.priority){item.priority=near;item.o=o}
+      }
     }
     // The ground itself is already present. Its overlays have no useful
     // diffuse fallback while their custom programs are being linked.
@@ -221,7 +229,8 @@ export function viewScope(renderer,scene,camera,mobile=false){
       // shader. Without the mask the temporary building glows solid white.
       const bay=m.userData?.bayLight;
       proxy=new Surface({vertexColors:bay?false:m.vertexColors,side:DoubleSide,
-        ...(bay&&m.map?.image?{map:m.map,emissiveMap:m.emissiveMap?.image?m.emissiveMap:null}:{}),
+        ...(bay&&!m.transparent&&m.map?.image?{map:m.map,emissiveMap:m.emissiveMap?.image?m.emissiveMap:null}:{}),
+        ...(m.transparent&&m.map?.image?{map:m.map}:{}),
         transparent:m.transparent,depthWrite:m.depthWrite});
       proxy.forceSinglePass=true;
       previews.set(m,proxy);
@@ -247,7 +256,9 @@ export function viewScope(renderer,scene,camera,mobile=false){
   }
   // A reflection can see cold surfaces behind the player. Share the queue
   // and temporary swaps with the main pass, using the mirror's own frustum.
+  let reflectionPass=false;
   function reflection(lens){
+    reflectionPass=true;
     view.setFromProjectionMatrix(matrix.multiplyMatrices(lens.projectionMatrix,lens.matrixWorldInverse));
     return preview;
   }
@@ -304,11 +315,17 @@ export function viewScope(renderer,scene,camera,mobile=false){
     scene.matrixWorldAutoUpdate=false;
     try{
       camera.updateMatrixWorld();
-      view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      // Temporal jitter is applied after this traversal. Cover a narrow
+      // guard band so a subpixel shift can't draw a cold edge of a building
+      // synchronously. Never change the gameplay or picking projection.
+      matrix.copy(camera.projectionMatrix);
+      if(!mobile){matrix.elements[0]*=.994;matrix.elements[5]*=.994}
+      view.setFromProjectionMatrix(matrix.multiply(camera.matrixWorldInverse));
       // Turns and short movements can expose cold surfaces too. Rebuild
       // only the visible queue in the existing LOD traversal.
       if(jump)delay=changed?18:3;
       waiting.clear();
+      reflectionPass=false;
       scene.traverseVisible(inspect);
       if(jump&&parallel&&(changed||!progressive)){
         scene.traverseVisible(prepare);

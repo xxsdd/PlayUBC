@@ -20,7 +20,7 @@ export function vancouverTime(date){
   return new Intl.DateTimeFormat(ui.locale,{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(date);
 }
 // A fixed key light keeps paths and facades readable throughout each phase.
-const daylight=new T.Vector3(.115,.744,.657).normalize();
+const daylight=new T.Vector3(.44,.65,.64).normalize();
 const nightSky=new T.Vector3(-.7,-.55,.46).normalize();
 const preset=dir=>({...dir,elevation:Math.asin(dir.y)/rad});
 const daySun=preset(daylight),nightSun=preset(nightSky);

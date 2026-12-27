@@ -1,11 +1,17 @@
 // Under sustained pressure, spend fewer vertices on distant foliage and
 // refresh the nearest shadow less frequently. Auto can also trim large buffers.
 export const lightingBudget={economy:false};
+export function handheldHDR(renderer){
+  return renderer.extensions.has('EXT_color_buffer_float')||
+    renderer.extensions.has('EXT_color_buffer_half_float');
+}
 // Shared by existing materials so changing a preset never rebuilds the campus.
 export const finishQuality={value:0};
 export function updateFinishQuality(){
   const selected=lightingBudget.quality;
-  finishQuality.value=selected==='ultra'?1:selected==='high'?(lightingBudget.economy?.48:1):0;
+  finishQuality.value=lightingBudget.reduced?0:selected==='ultra'?1:
+    selected==='high'?(lightingBudget.economy?.48:1):
+    selected==='auto'&&!lightingBudget.economy?.76:selected==='eco'?.28:.44;
 }
 let slowSeconds=0,fastSeconds=0,lastQuality;
 export function observeLightingFrame(seconds){

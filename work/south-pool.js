@@ -23,7 +23,7 @@ export function reflectSauder(water){
   water.addEventListener('added',()=>{let scene=water;while(scene.parent)scene=scene.parent;basins.set(scene,draw)});
   function draw(renderer,scene,camera,seconds,tier,reflection){
     amount.value=0;
-    if(tier<1)return;
+    if(tier<=0)return;
     water.updateWorldMatrix(true,false);
     centre.setFromMatrixPosition(water.matrixWorld);
     const d=camera.position.distanceTo(centre);
@@ -40,16 +40,17 @@ export function reflectSauder(water){
     amount.value=1-T.MathUtils.smoothstep(d,29,52);
     // Ripples and jets animate in the main pass. Reuse the reflected
     // scene for a few frames when the camera and projection are identical.
-    const hz=tier===3?55:lastLens.equals(lens)?8:tier===1?14:23;
+    const pocket=tier<1,still=lastLens.equals(lens);
+    const hz=pocket?(still?1:8):tier===3?55:still?8:tier===1?14:23;
     if(seconds-previous<1/hz&&seconds>=previous&&target)return;
     previous=seconds;lastLens.copy(lens);
-    const w=tier===3?1280:720;
+    const w=pocket?288:tier===3?1280:720;
     if(!target){
       target=new T.WebGLRenderTarget(w,Math.round(w/camera.aspect),{
         type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
       image.value=target.texture;
     }
-    target.setSize(w,Math.max(64,Math.min(1536,Math.round(w/camera.aspect))));
+    target.setSize(w,Math.max(64,Math.min(pocket?512:1536,Math.round(w/camera.aspect))));
     reflect.setPosition(0,2*centre.y,0);
     mirror.matrix.multiplyMatrices(reflect,camera.matrixWorld).multiply(flip);
     mirror.matrix.decompose(mirror.position,mirror.quaternion,mirror.scale);
@@ -69,10 +70,14 @@ export function reflectSauder(water){
     transform.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
     const shadow=renderer.shadowMap,auto=shadow.autoUpdate,dirty=shadow.needsUpdate;
     const old=renderer.getRenderTarget(),hidden=[];
-    const preview=reflection?.(mirror);
+    const preview=pocket?null:reflection?.(mirror);
     try{
       scene.traverseVisible(obj=>{
-        if(obj===water||obj.isReflector||obj.material?.userData?.finishWater){obj.visible=false;hidden.push(obj)}
+        // A phone mirror may see an entire cold block behind the player.
+        // Only reuse already linked draws; never warm hidden materials here.
+        const cold=pocket&&obj.material&&renderer.properties&&
+          (obj.material.transparent||!renderer.properties.get(obj.material).currentProgram);
+        if(obj===water||obj.isReflector||obj.material?.userData?.finishWater||cold){obj.visible=false;hidden.push(obj)}
         else preview?.(obj);
       });
       shadow.autoUpdate=false;shadow.needsUpdate=false;
