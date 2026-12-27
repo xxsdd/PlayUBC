@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {CENTER,WATCH,RANGE,COST,COOLDOWN,ROUND_TIME,edgePoint,edgeDistance,radial,walkArena,floorAt,outsidePoint,wallRange} from './arena-rules.js';
+import {CENTER,WATCH,RANGE,COST,COOLDOWN,ROUND_TIME,edgePoint,edgeDistance,radial,walkArena,floorAt,outsidePoint,wallRange,trace,contact} from './arena-rules.js';
 import {arenaWorld} from './arena-world.js';
 import {instruments} from './arena-instruments.js';
 import {skillBar} from './arena-hud.js';
@@ -10,9 +10,8 @@ const direction=(yaw,pitch)=>[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math
 const add=(v,d,l)=>v.map((x,i)=>x+l*d[i]);
 const unit=v=>v.map(x=>x/(Math.hypot(...v)||1));
 const seconds=()=>performance.now()*.001;
-const copyFighter=f=>f&&({...f,...(f.echo&&{echo:[...f.echo]})});
-// Converge from the hand to the exact pixel under the crosshair. No closest
-// player lookup, aim magnetism, camera rotation or steering toward opponents.
+const copyFighter=f=>f&&({...f,...(f.echo&&{echo:[...f.echo]}),...(f.jet&&{jet:[...f.jet]})});
+// Manual crosshair convergence without steering.
 export function aimRay(camera,origin,targets){
   const eye=camera.position.toArray(),dir=camera.getWorldDirection(new T.Vector3()).toArray();
   let depth=wallRange(eye,dir,RANGE.bolt+10);
@@ -130,20 +129,20 @@ export function arenaPlay({scene,player,camera,walker,student,app,held,stop,view
   function take(){
     previousGuard=guard;
     if(!me&&!packet)return;
-    // A pose tick may have held the previous action for up to 84 ms.
-    // The room's 125 ms lockout starts on receipt. Keep a buffered follow-up
-    // out of that window even when both keys land on adjacent pose ticks.
+    // Count the 125 ms room lockout from transmission.
     if(packet&&Object.hasOwn(COOLDOWN,packet.action))last=seconds();
-    const out={shield:guard,...packet};packet=null;return out;
+    const out={shield:guard,...packet};packet=null;
+    if(me?.jet&&!guard&&!out.aim)out.aim=direction(player.yaw,player.pitch);
+    return out;
   }
   function pose(key=id){
     const fighter=fighters[key];if(!fighter?.hp)return null;
     const action=casts.get(key);
     const t=key===id?Math.max(action?.time??-Infinity,last+clock):action?.time??-Infinity;
-    const pitch=key===id?player.pitch:action?Math.atan2(action.to[1]-action.from[1],Math.hypot(action.to[0]-action.from[0],action.to[2]-action.from[2])):0;
+    const pitch=key===id?player.pitch:fighter.jet?Math.asin(fighter.jet[2]):action?Math.atan2(action.to[1]-action.from[1],Math.hypot(action.to[0]-action.from[0],action.to[2]-action.from[2])):0;
     const age=clockNow()-(action?.time??-Infinity);
     const motion=(delay,hold,end)=>fighter.shield?0:Math.max(0,Math.min(1,age/delay,(end-age)/(end-hold)));
-    return {age,pitch,cast:T.MathUtils.clamp(1.4-(clockNow()-t)*5,0,1),
+    return {age,pitch,cast:key===id&&packet?.action==='bolt'?1:T.MathUtils.clamp(1.4-(clockNow()-t)*5,0,1),
       flame:action?.kind==='flame'?motion(.09,.53,.93):0,
       burst:action?.kind==='burst'?motion(.22,.55,1.15):0,
       guard:Number(fighter.shield||key===id&&guard)};
@@ -175,6 +174,11 @@ export function arenaPlay({scene,player,camera,walker,student,app,held,stop,view
     if(action==='bolt'||action==='flame'){
       const others=Object.entries(fighters).filter(([k])=>k!==id).map(([,f])=>f);
       packet.aim=aimRay(camera,origin,others);
+      if(action==='bolt'&&bundle){
+        let d=trace(origin,packet.aim,RANGE.bolt);
+        for(const f of others)if(f.hp)d=Math.min(d,contact(origin,packet.aim,f));
+        bundle.effect({kind:action,seq,owner:id,time:clockNow(),from:origin,to:add(origin,packet.aim,d),predicted:true});
+      }
     }
     next[action]=t+COOLDOWN[action]+.012;pending=null;
   }
@@ -234,7 +238,6 @@ export function arenaPlay({scene,player,camera,walker,student,app,held,stop,view
     const wasNear=near;
     near=radial(...player.p)<WATCH;
     if(!near){
-      // The scene owns these resources. Reuse them on the next visit.
       if(wasNear){bundle?.clear();displays?.clear();casts.clear();roots.clear()}
       if(prompt&&!waiting)cancel();
       skip=false;return;
@@ -258,8 +261,7 @@ export function arenaPlay({scene,player,camera,walker,student,app,held,stop,view
     const [x,z]=player.p,y=floorAt(x,z)+player.jumpHeight;
     const {pitch,yaw}=player,dir=direction(yaw,pitch);
     const eye=[x,y+1.58,z],c=Math.cos(yaw),s=Math.sin(yaw);
-    // Preserve room for both flanks on portrait phones without changing
-    // the manual convergence point or clipping through cover.
+    // Give portrait screens more flank visibility.
     const distance=Math.max(3.45,Math.min(9,2.22*camera.projectionMatrix.elements[0]));
     const shoulder=.64*3.45/distance;
     const arm=dir.map((d,i)=>-distance*d+[-shoulder*c,.46+.13*(distance-3.45),shoulder*s][i]);
@@ -267,8 +269,7 @@ export function arenaPlay({scene,player,camera,walker,student,app,held,stop,view
     const reach=view()?Math.max(0,wallRange(eye,ray,length+.25)-.25):0;
     const pos=add(eye,ray,reach);
     pos[1]=Math.max(pos[1],floorAt(pos[0],pos[2])+.22);
-    // An over-shoulder camera and the character's forward vector meet at a
-    // fixed distance regardless of the presence or location of other players.
+    // Fixed convergence, independent of targets.
     camera.position.fromArray(pos);camera.lookAt(...add(eye,dir,48));
     if(reach<.72||!me.hp)walker.group.visible=false;
   }
@@ -280,7 +281,7 @@ export function arenaPlay({scene,player,camera,walker,student,app,held,stop,view
     if(me)roots.set(id,walker.group);
     for(const [key,peer] of peers)if(fighters[key])roots.set(key,peer.root);
     for(const [key,event] of casts)if(clockNow()-event.time>2)casts.delete(key);
-    bundle.draw({time:clockNow(),camera,fighters,id,active:!!me,third:view(),map:false,roots});
+    bundle.draw({time:clockNow(),camera,fighters,id,third:view(),roots,aim:me?.jet&&direction(player.yaw,player.pitch)});
     if(me){
       bar?.(me,clockNow(),deadlines);
       displays??=instruments(scene);

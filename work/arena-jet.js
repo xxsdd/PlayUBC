@@ -1,6 +1,6 @@
 import * as T from 'three';
 
-// A hot core wrapped by three streams. All emitters share one batch.
+// All emitters share one batch.
 export function fireJets(parent,noiseTex,lite){
   const grid=new T.PlaneGeometry(2,2),g=new T.InstancedBufferGeometry();
   g.setIndex(grid.index);g.setAttribute('position',grid.attributes.position);
@@ -23,10 +23,10 @@ export function fireJets(parent,noiseTex,lite){
         vec2 axis=speed>.001?dir/speed:vec2(0.,1.);
         vec2 right=vec2(axis.y,-axis.x);
         local=position.xy;
-        p.xy+=origin.w*(right*local.x+axis*local.y*(1.31+1.88*min(1.,speed)));
+        p.xy+=origin.w*right*local.x+axis*local.y*(origin.w*1.15+motion.w*min(1.,speed));
         state=phase;
         state.x*=smoothstep(.66,2.,-p.z);
-        gl_Position=state.x<=0.?vec4(2.,2.,2.,1.):projectionMatrix*p;
+        gl_Position=state.x==0.?vec4(2.,2.,2.,1.):projectionMatrix*p;
         screenPos=gl_Position.xy/max(.1,gl_Position.w);
       }`,
     fragmentShader:`
@@ -36,19 +36,19 @@ export function fireJets(parent,noiseTex,lite){
       float soot(vec2 p){return texture2D(noiseTex,p).r-.5;}
       void main(){
         vec2 p=local;
-        vec2 uv=p*vec2(.052,.024)+state.z+vec2(0.,-state.y*.14);
-        float curl=soot(uv);
-        uv+=vec2(curl*.018,.008*curl);
-        float grain=soot(uv*2.41-vec2(0.,state.y*.13));
-        p.x+=.76*curl+.19*grain;
-        float heat=1.-p.x*p.x*(1.12+.79*p.y)-p.y*p.y+.57*curl+.34*grain+.1*soot(uv*6.1);
-        float edge=smoothstep(.08,.36,heat)*(1.-smoothstep(.7,1.,max(abs(local.x),abs(local.y))));
-        float f=heat-.29*state.w;
-        vec3 col=mix(vec3(.23,.001,.017),vec3(1.,.053,.003),smoothstep(.06,.41,f));
-        col=mix(col,vec3(1.,.48,.035),smoothstep(.38,.77,f));
-        col=mix(col,vec3(1.,.98,.68),smoothstep(.71,1.06,f));
-        float sight=smoothstep(.015,.187,length(screenPos));
-        gl_FragColor=vec4(col,edge*state.x*(.016+.984*sight));
+        vec2 uv=p*vec2(.081,.023)+state.z-vec2(0.,state.y*.15);
+        float curl=soot(uv*.46);
+        uv.x+=curl*.023;
+        float grain=soot(uv);
+        p.x+=(curl+.3*grain)*(.54+.48*p.y);
+        float heat=1.-p.y*p.y-abs(p.x)*(1.25+.95*p.y)+(.42+.29*p.y)*grain+.18*soot(uv*2.6);
+        float edge=smoothstep(-.12,.28,heat)*(1.-smoothstep(.69,1.,max(abs(local.x),abs(local.y))));
+        float f=heat-.46*state.w;
+        vec3 col=mix(vec3(.34,.004,.012),vec3(1.,.094,.002),smoothstep(-.22,.28,f));
+        col=mix(col,vec3(1.,.57,.043),smoothstep(.22,.72,f));
+        col=mix(col,vec3(1.,.99,.76),smoothstep(.66,1.,f));
+        float sight=state.x<0.?1.:.02+.98*smoothstep(.0,.17,length(screenPos));
+        gl_FragColor=vec4(col,edge*abs(state.x)*sight);
         #include <colorspace_fragment>
       }`
   });
@@ -57,24 +57,22 @@ export function fireJets(parent,noiseTex,lite){
   mesh.renderOrder=13;mesh.frustumCulled=false;parent.add(mesh);
   const [origin,motion,phase]=attrs;
   let n=0;
-  function jet([x,y,z],[X,Y,Z],t,side,drift){
+  function jet([x,y,z],[X,Y,Z],t,side,own){
     const dx=X-x,dy=Y-y,dz=Z-z;
     const reach=Math.max(.001,Math.hypot(dx,dy,dz)),span=Math.max(.001,Math.hypot(dx,dz));
     const width=Math.min(1,reach/11)*(side?.92:1);
     const num=side?(lite?16:28):(lite?24:40),tick=num/.28;
     // Stable birth order makes the curl flow out of the hand.
     for(let i=Math.max(0,Math.floor(t*tick)-num+1);i<=Math.min(t,.64)*tick&&n<limit;i++){
-      const birth=i/tick,v=(t-birth)/.28,k=i%4;
-      const a=k*2.0944+v*8-15*t+side,wave=width*Math.sin(v*Math.PI);
-      const radial=k?width*v*(1.72+.34*Math.sin(birth*27))+.37*wave:.23*wave;
-      const lateral=radial*Math.sin(a),lift=radial*.71*Math.cos(a)+width*v*v*.84;
-      const alpha=Math.min(1,v*17,(1-v)*6,(.64-birth)*10)*(k?.7:.85);
-      const size=(.14+width*(.36+v*.86))*(k?.79:.87);
-      const slide=drift?(1-v)*Math.min(birth,drift.span):0;
-      origin.setXYZW(n,x+v*dx-dz/span*lateral+(slide?slide*drift.vx:0),
-        y+v*dy+lift+(slide?slide*drift.vy:0),z+v*dz+dx/span*lateral+(slide?slide*drift.vz:0),size);
-      motion.setXYZW(n,dx/reach-dz/span*lateral*.15,dy/reach+lift*.17,dz/reach+dx/span*lateral*.15,0);
-      phase.setXYZW(n++,alpha,t,i*.618,v+(k?.59:-.25));
+      const birth=i/tick,v=(t-birth)/.28,k=i%2;
+      const a=i*1.0472+v*7-13*t+side;
+      const radial=width*v*(k?1.65+.36*Math.sin(birth*27):.22);
+      const lateral=radial*Math.sin(a),lift=radial*.74*Math.cos(a)+width*v*v*.9;
+      const alpha=Math.min(1,v*26,(1-v)*6,(.64-birth)*10)*(k?.73:.92);
+      const size=Math.min(.12,reach*.12)+width*(.13+v*(k?.92:1.12));
+      origin.setXYZW(n,x+v*dx-dz/span*lateral,y+v*dy+lift,z+v*dz+dx/span*lateral,size);
+      motion.setXYZW(n,dx/reach-dz/span*lateral*.16,dy/reach+lift*.2,dz/reach+dx/span*lateral*.16,reach*1.65/num);
+      phase.setXYZW(n++,own?alpha:-alpha,t,i*.618,v*v+(k?.43:-.31));
     }
   }
   return {jet,begin(){n=0},end(){

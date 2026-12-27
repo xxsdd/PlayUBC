@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {CENTER,WATCH,ECHO_TIME,edgePoint,WALLS,floorAt,echoOrigins} from './arena-rules.js';
+import {CENTER,WATCH,ECHO_TIME,edgePoint,WALLS,floorAt,echoOrigins,trace,RANGE} from './arena-rules.js';
 import {arenaEffects} from './arena-effects.js';
 
 const tau=2*Math.PI,[cx,cz]=CENTER;
@@ -39,7 +39,6 @@ const preamble=`
   float sq(float f){return f*f;}
   uniform sampler2D fibres;
   float grain(vec2 p){return texture2D(fibres,p).r-.5;}
-  // Damped travelling pulse and fine interference fringe on struck surfaces.
   uniform vec4 strike;
   float shock(){
     float age=clock-strike.w;
@@ -61,8 +60,7 @@ function place(parent,geometry,material,order){
   return mesh;
 }
 
-// Continuous UV ribbons sampled at the same ground height as the walkers.
-// Signed V packs the painted track and the rising field into one draw call.
+// Signed V separates track and perimeter in one mesh.
 function perimeter(parent,clock){
   const pos=[],uv=[],ix=[],n=540;
   for(const [r0,r1,h,v] of [[-.9,.55,0,-1],[0,0,2.8,1]]){
@@ -101,13 +99,11 @@ function perimeter(parent,clock){
   place(parent,geo,material,5);
 }
 
-// Interlocking slate spines, held to the room's rectangular cover envelope.
-// Each cut is shared by its two neighbours so there are no shoot-through slits.
+// Shared cuts prevent gaps in the cover mesh.
 function ridge(w,d,h,seed,slope){
   const pos=[],uv=[],ix=[];
   const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   const cuts=[-w/2];
-  // Keep roughly the same number of spines on the longer banks.
   while(w/2-cuts.at(-1)>w*.21)cuts.push(cuts.at(-1)+w*(.045+.147*rnd()));
   cuts.push(w/2);
   const rake=(rnd()>.5?-1:1)*(.36+.42*rnd());
@@ -141,8 +137,6 @@ function ridge(w,d,h,seed,slope){
       }
     }
   }
-  // Gnarled plum sprigs grow out of a seam. Branches, snow and flowers
-  // are facets in the same mesh, so the silhouette survives a side view.
   function facet(a,b,c,paint){
     const j=pos.length/3;
     for(const p of [a,b,c]){pos.push(...p);uv.push(-paint,rnd())}
@@ -243,7 +237,6 @@ function bunkers(parent,clock){
 }
 
 function guards(parent,clock){
-  // The room protects 75 degrees either side of forward, never the back.
   const geo=new T.PlaneGeometry(1,1,36,8),pos=geo.attributes.position;
   const span=Math.PI*5/6,radius=1.37,height=2.9,lift=1.21;
   for(let i=0;i<pos.count;i++){
@@ -251,15 +244,13 @@ function guards(parent,clock){
     pos.setXYZ(i,radius*Math.sin(a),h,radius*Math.cos(a)-.062*h*h);
   }
   const meshes=[],blocks=new Map();
-  // Prepare a hidden slot for the existing arena shader queue. Only an
-  // authoritative shield state can make it visible.
+  // Prewarm hidden guards. Only room state shows them.
   function reserve(){
     const mat=screen(clock,`
           uniform float view,born;
           void main(){
             vec2 p=st*2.-1.;
             float x=abs(p.x);
-            // One unbroken surface. Faceted shoulders and a descending keel.
             float crown=p.y+.18*x+.39*max(0.,x-.69);
             float keel=-p.y+.52*x+.25*x*x;
             float d=1.-max(max(crown,keel),x-.08*min(p.y,0.));
@@ -269,7 +260,6 @@ function guards(parent,clock){
             float haze=grain(vec2(p.x*.042,v*.027-.024*clock));
             float silk=grain(vec2(p.x*.05,v*.29-.043*clock));
             float veil=smoothstep(-.8,-.07,-v-.86+.24*haze+.09*silk);
-            // Ice rising from the rim. Leave the sight line translucent.
             float ice=1.-smoothstep(.04,.31,d+.12*haze+.054*silk);
             float glint=exp(-49.*sq(v+.87-.14*sin(clock*2.)+.11*haze));
             float lip=1.-smoothstep(.007,.027,d);
@@ -290,7 +280,7 @@ function guards(parent,clock){
   return (fighters,id,third,events,roots)=>{
     let n=0;
     blocks.clear();
-    for(const e of events)if(e.kind==='block'&&clock.value-e.time<.49){
+    for(const e of events)if(e.kind==='block'&&clock.value>=e.time&&clock.value-e.time<.49){
       const last=blocks.get(e.target);
       if(!last||e.time>last.time||e.time===last.time&&!e.echo)blocks.set(e.target,e);
     }
@@ -323,8 +313,7 @@ function guards(parent,clock){
   };
 }
 
-// Reuse the campus student's actual articulated mesh parts and instance each
-// across active decoys. No copied textures, skeletons, nametags or shadows.
+// Instance the student rig across all echoes.
 function doubles(parent,clock,student){
   const parts=new Map(),pose=new T.Object3D(),matrix=new T.Matrix4();
   const anchor=new T.Color();
@@ -335,7 +324,6 @@ function doubles(parent,clock,student){
       vec3 n=normalize(normalW);
       float rim=1.-abs(dot(normalize(cameraPosition-world),n));
       float h=wash.x,u=wash.y,t=wash.z;
-      // Long dry striations follow the calligraphic sweep across the coat.
       float w=h+.37*u+.056*sin(5.*u+h*2.8-clock*1.6);
       float tide=grain(vec2(.027*u,w*.049-.017*clock));
       float bristle=grain(vec2(u*.026,w*.48))+.43*grain(vec2(u*.045,w*1.01));
@@ -350,7 +338,6 @@ function doubles(parent,clock,student){
       float tip=smoothstep(.42,.65,mass+.13*bristle+.055*sin(w*25.));
       float paper=max(tip,max(streak,.88-cover));
       col=mix(col,vec3(.83,.86,.82),clamp(paper,0.,1.));
-      // A short vermilion slash breaks the wash just below the collar.
       float collar=abs(h-1.451-.14*u+.017*tide+.019*bristle);
       float mark=(1.-smoothstep(.006,.021,collar))*(1.-smoothstep(.093,.23,abs(u+.03)));
       col=mix(col,vec3(.78,.022,.013),mark);
@@ -358,9 +345,7 @@ function doubles(parent,clock,student){
     `,{},false);
   mat.depthWrite=true;
   const limit=globalThis.__ubcMobile?4:10,order=[];
-  // Build the rig only once the arena exists. Warm the same instanced,
-  // coloured variant used in combat and cache the stable bone-to-batch map.
-  const body=student?.(),links=[];
+  const body=student?.(),links=[],hand=body?.group.getObjectByName('hand'),tip=point();
   body?.group.traverse(child=>{
     if(!child.isMesh||!child.name||child.isInstancedMesh)return;
     const geo=child.geometry;
@@ -378,7 +363,7 @@ function doubles(parent,clock,student){
   return (fighters,id,camera,events)=>{
     for(const mesh of parts.values())mesh.count=0;
     let used=0,ready=false;
-    // Keep the local echo visible when several players summon at once.
+    // Reserve the first slot for our echo.
     order.length=0;order.push(id);
     for(const key in fighters)if(key!==id&&fighters[key].echo)order.push(key);
     for(const key of order){
@@ -387,7 +372,6 @@ function doubles(parent,clock,student){
       if(used>=limit)break;
       if(!f.hp||!(left>0))continue;
       if(!f.echo||!student)continue;
-      // Cull each remote body before packing parts into shared batches.
       if(key!==id&&!ready){
         camera.updateWorldMatrix(true,false);
         frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
@@ -396,10 +380,9 @@ function doubles(parent,clock,student){
       for(const {x,y,z,yaw,moving} of echoOrigins(f,clock.value)){
         bounds.center.set(x,y+.94,z);
         if(key!==id&&!frustum.intersectsSphere(bounds))continue;
-        // Re-pose a single shared rig at absolute gait phase. No owner transform
-        // is read, including when the owner dodges, jumps or leaves the view.
+        // Drive gait from echo time, independent of the owner.
         const root=body.group;
-        let facing=yaw,combat=null;
+        let facing=yaw,combat=null,cast;
         for(let i=events.length-1;i>=0;i--){
           const e=events[i];
           if(!e.echo||e.owner!==key||e.time<f.echo[3])continue;
@@ -414,13 +397,15 @@ function doubles(parent,clock,student){
           }
           combat={age,pitch:Math.atan2(e.to[1]-e.from[1],Math.hypot(dx,dz)),
             cast:weight,guard:0,flame:e.kind==='flame'?weight:0,burst:e.kind==='burst'?weight:0};
+          cast=e;
           break;
         }
         body.step((clock.value-f.echo[3])*10.9,moving?1:0,true,0,combat);
         root.updateWorldMatrix(true,true);
         pose.position.set(x,y,z);
         pose.rotation.y=facing;pose.updateMatrix();
-        // Pack height, lateral brush coordinate and lifetime in the instance attribute.
+        if(hand&&cast&&(cast.follow||cast.fresh))cast.palm=tip.setFromMatrixPosition(hand.matrixWorld).applyMatrix4(pose.matrix).toArray();
+        // Pack height, brush offset and lifetime.
         anchor.setRGB(y,x+.77*z,left);
         for(const {child,mesh} of links){
           if(mesh.count>=mesh.instanceMatrix.count)continue;
@@ -441,10 +426,10 @@ function doubles(parent,clock,student){
   };
 }
 
-// Summon splash only. Character meshes use the room's cloneUntil deadline.
 const life={bolt:.46,flame:1.68,dodge:.54,swap:.68,block:.54,hit:.42,burst:1.65,clone:.7};
 export function arenaWorld(scene,student){
   const clock={value:0},events=[];
+  const tip=point();
   let parent,wallImpact,shields,decoys,fx;
   function build(){
     parent=new T.Group();parent.name='Stadium arena';scene.add(parent);
@@ -457,10 +442,20 @@ export function arenaWorld(scene,student){
   }
   function effect(e){
     if(!Object.hasOwn(life,e.kind)||!Number.isFinite(e.time)||!e.to||!e.from)return;
+    if(e.kind==='bolt'||e.kind==='hit'||e.kind==='block'){
+      const shot=events.find(s=>s.kind==='bolt'&&s.owner===e.owner&&s.seq===e.seq&&s.echo===e.echo);
+      if(e.kind==='bolt'){
+        if(shot?.predicted){shot.predicted=false;shot.to=e.to;return}
+        e={...e,flight:.092+Math.min(.12,.0037*tip.fromArray(e.to).distanceTo(point(...e.from)))};
+      }else if(shot){
+        shot.contact=true;
+        e={...e,impact:shot};
+      }
+    }
     if(events.length===64)events.shift();
     events.push({...e,fresh:true});
   }
-  function draw({time,camera,fighters={},id,third,map,roots}){
+  function draw({time,camera,fighters={},id,third,map,roots,aim}){
     const {x,z}=camera.position;
     if(map||Math.hypot(x-cx,z-cz)>WATCH+10){clear();return}
     if(!parent)build();
@@ -468,18 +463,37 @@ export function arenaWorld(scene,student){
     let kept=0;
     for(let i=0;i<events.length;i++){
       const e=events[i];
-      // The room settles hits immediately. Preserve a visible travelling head
-      // for a late first packet, without ever changing its hit or destination.
+      // Retain flight on late arrival without shifting impact coordinates.
       if(e.fresh&&e.kind==='bolt'&&time-e.time<.36)e.time=Math.max(e.time,time-.025);
+      if(e.fresh&&e.impact)e.time=Math.max(e.time,e.impact.time+e.impact.flight);
       const age=time-e.time;
-      if(age>life[e.kind]||age<-.6)continue;
+      if(age>(e.predicted?1:life[e.kind])||age<-.6)continue;
       events[kept++]=e;
-      if(e.fresh&&(e.kind==='bolt'||e.kind==='flame'))wallImpact(e.to,e.time);
-      e.fresh=false;
+      if(e.kind!=='bolt'&&e.kind!=='flame')continue;
+      const f=fighters[e.owner],root=roots?.get(e.owner);
+      if(e.kind==='flame'){
+        const jet=f?.jet,was=e.follow;
+        e.follow=age<.64&&jet&&jet[0]===e.seq&&(!e.echo||f.echo&&f.echo[3]<=e.time);
+        if(e.follow){
+          const p=e.echo?echoOrigins(f,time)[0]:root?.position||f;
+          if(p){
+            const dir=e.owner===id&&aim||jet.slice(1);
+            e.from=[p.x,p.y+1.35,p.z];
+            const d=trace(e.from,dir,RANGE.flame);
+            e.to=e.from.map((x,i)=>x+d*dir[i]);
+            e.palm=null;
+          }
+        }else if(was&&age<.64)e.cut=age;
+      }
+      if(!e.echo&&(e.fresh||e.follow))e.palm=root?.getObjectByName('hand')?.getWorldPosition(tip).toArray();
+      if(e.kind==='bolt'){
+        if(!e.predicted&&!e.landed&&age>=e.flight){wallImpact(e.to,time);e.landed=true}
+      }else if(e.fresh||e.follow)wallImpact(e.to,time);
     }
     events.length=kept;
     shields(fighters,id,third,events,roots);decoys(fighters,id,camera,events);
     fx(events,time,id,third,fighters);
+    for(const e of events)e.fresh=false;
   }
   return {draw,effect,clear};
 }

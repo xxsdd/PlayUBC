@@ -134,16 +134,63 @@ test('warm guard and echo batches stay hidden until needed and are reused',t=>{
 test('newly emitted flame follows a travelling echo without dragging old fire across a swap',t=>{
   const {arena,stage,camera}=setup(t);
   const flame=stage.children.find(c=>c.geometry?.attributes.motion);
-  const y=floorAt(x,z),self={hp:100,x,y,z,cloneUntil:15,echo:[x,z,Math.PI/2,0,12]};
+  const y=floorAt(x,z),self={hp:100,x,y,z,jet:[7,0,0,1],cloneUntil:15,echo:[x,z,Math.PI/2,0,12]};
   const draw=()=>arena.draw({time:.48,camera,third:true,id:'self',fighters:{self}});
-  arena.effect({kind:'flame',owner:'self',echo:1,time:0,from:[x,y+1.35,z],to:[x,y+1.35,z+15]});
+  arena.effect({kind:'flame',seq:7,owner:'self',echo:1,time:0,from:[x,y+1.35,z],to:[x,y+1.35,z+15]});
   draw();
   const {origin}=flame.geometry.attributes;
   const points=()=>Array.from({length:flame.geometry.instanceCount},(_,i)=>origin.getX(i));
   const initial=points();
   assert.ok(initial.some((v,i)=>v>x+1.25&&origin.getZ(i)<z+4));
   self.echo=[x-29,z,Math.PI/2,.3,10];
-  draw();assert.deepEqual(points(),initial);
+  delete self.jet;
+  draw();assert.ok(points().length&&points().every(v=>v>x-2));
+});
+
+test('a moving flame follows the live wrist and aim on both clients, then leaves its last trajectory',t=>{
+  const {arena,stage,camera}=setup(t);
+  const mesh=stage.children.find(c=>c.geometry?.attributes.motion);
+  const {origin,motion}=mesh.geometry.attributes;
+  const body=new Mesh(),hand=new Mesh();
+  hand.name='hand';hand.position.set(-.16,1.25,.45);body.add(hand);
+  body.position.set(x,floorAt(x,z),z);
+  const f={hp:100,jet:[8,0,0,1]};
+  const draw=(time,aim)=>arena.draw({time,camera,third:true,id:aim?'caster':'peer',
+    aim,fighters:{caster:f},roots:new Map([['caster',body]])});
+  const check=()=>{
+    const i=mesh.geometry.instanceCount-1;
+    assert.ok(i>0);
+    const p=new Vector3().fromBufferAttribute(origin,i);
+    assert.ok(p.distanceTo(hand.getWorldPosition(new Vector3()))<.52);
+    return new Vector3().fromBufferAttribute(motion,i);
+  };
+  arena.effect({kind:'flame',seq:8,owner:'caster',time:0,from:[x,82,z],to:[x,82,z+15]});
+  draw(.21);assert.ok(check().z>.96);
+  body.position.set(x+2,81.5,z+1);body.rotation.y=Math.PI/2;
+  draw(.36,[1,0,0]);assert.ok(check().x>.96);
+  f.jet=[8,-1,0,0];body.position.x-=1;body.rotation.y=-Math.PI/2;
+  draw(.54);assert.ok(check().x<-.96);
+  delete f.jet;body.position.x+=30;
+  draw(.71);
+  assert.ok(mesh.visible&&origin.getX(mesh.geometry.instanceCount-1)<x+2);
+  draw(1);assert.equal(mesh.visible,false);
+});
+
+test('a moving shooter emits one bolt from the wrist and server confirmation never restarts it',t=>{
+  const {arena,stage,camera}=setup(t);
+  const mesh=stage.children.find(c=>c.geometry?.attributes.aStart);
+  const {aStart}=mesh.geometry.attributes;
+  const hand=new Mesh();hand.name='hand';hand.position.set(x+1.2,82.3,z+.49);
+  const draw=time=>arena.draw({time,camera,id:'self',third:true,roots:new Map([['self',hand]])});
+  const e={kind:'bolt',owner:'self',seq:9,time:0,from:[x,82,z],to:[x+20,82,z]};
+  arena.effect({...e,predicted:true});draw(0);
+  const head=()=>new Vector3().fromBufferAttribute(aStart,0);
+  const start=hand.position.clone();assert.ok(start.distanceTo(head())<.0001);
+  hand.position.z+=3;draw(.06);
+  const mid=head();assert.ok(mid.x>start.x&&mid.z<=start.z);
+  arena.effect({...e,time:.081,from:[x+2,82,z+2],to:[x+18,82,z]});draw(.09);
+  assert.ok(head().x>mid.x&&head().z<start.z);
+  assert.ok([...Array(mesh.geometry.instanceCount).keys()].every(i=>aStart.getZ(i)<z+1));
 });
 
 test('one full grounded snow burst at each independent cast origin',t=>{

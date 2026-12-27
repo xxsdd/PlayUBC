@@ -1,5 +1,5 @@
 import {CENTER,RANGE,COST,GUARD_DRAIN,COOLDOWN,radial,walkArena,floorAt,outsidePoint,wallRange,
-  ECHO_TIME,ECHO_SPEED,ROUND_TIME,echoOrigins,WATCH,AMMO,RELOAD,RESPAWN,disk,edgeDistance,edgePoint} from '../arena-rules.js';
+  ECHO_TIME,ECHO_SPEED,ROUND_TIME,echoOrigins,WATCH,AMMO,RELOAD,RESPAWN,trace,contact,edgeDistance,edgePoint} from '../arena-rules.js';
 
 // All times use the room clock. No timers, per-frame broadcasts, or database writes.
 const DAMAGE={bolt:16,flame:30,burst:50};
@@ -12,39 +12,6 @@ function vector(v,n){
   if(!Array.isArray(v)||v.length!==n||!v.every(Number.isFinite))return null;
   const len=Math.hypot(...v);
   return Math.abs(len-1)<.02?v.map(x=>x/len):null;
-}
-
-// First intersection of a manual ray and the upright target capsule. No snapping.
-function contact(origin,d,f){
-  const x=origin[0]-f.x,y=origin[1]-f.y,z=origin[2]-f.z;
-  const radius=.44,lo=.38,hi=1.47;
-  const a=d[0]**2+d[2]**2,b=x*d[0]+z*d[2],c=x*x+z*z-radius**2;
-  let distance=Infinity;
-  if(a>1e-8&&b*b>=a*c){
-    const t=Math.max(0,(-b-Math.sqrt(b*b-a*c))/a);
-    if((c<=0||b<=0)&&y+t*d[1]>=lo&&y+t*d[1]<=hi)distance=t;
-  }
-  for(const end of [lo,hi]){
-    const h=y-end,u=b+h*d[1],v=c+h*h;
-    if(v<=0)return 0;
-    if(u<0&&u*u>=v)distance=Math.min(distance,-u-Math.sqrt(u*u-v));
-  }
-  return distance;
-}
-
-// Clip the visible bolt to the perimeter, cover and turf. Targets outside the
-// ring are never in the contender map and cannot participate in hit tests.
-function trace(origin,d,limit){
-  const [x,z]=disk(origin[0]-CENTER[0],origin[2]-CENTER[1]),[u,v]=disk(d[0],d[2]);
-  const a=u*u+v*v,b=x*u+z*v;
-  if(a>1e-12)limit=Math.min(limit,(Math.sqrt(b*b+a*(1-x*x-z*z))-b)/a);
-  limit=wallRange(origin,d,limit);
-  if(d[1]<.3){
-    for(let n=.5;n<limit;n+=.5){
-      if(origin[1]+n*d[1]<=floorAt(origin[0]+d[0]*n,origin[2]+d[2]*n))return n;
-    }
-  }
-  return limit;
 }
 
 function spawn(f,roster,now,first){
@@ -65,7 +32,7 @@ function spawn(f,roster,now,first){
   }
   Object.assign(f,{y:floorAt(f.x,f.z),hp:100,mp:100,st:100,shield:false,
     respawn:0,protect:now+3,immune:0,cloneUntil:0,echo:null,swapped:false,warp:f.warp+1,t:now,moved:now,
-    ammo:AMMO,reloadUntil:0,placed:!first,
+    ammo:AMMO,reloadUntil:0,placed:!first,jet:null,
     bank:1,ready:{},next:0,regenSt:0,regenMp:0,guardBreak:false});
 }
 
@@ -82,6 +49,7 @@ function tick(f,now){
     if(f.st>=15)f.guardBreak=false;
   }
   if(f.protect<=now)f.protect=0;
+  if(f.jet&&now>=f.jet.until)f.jet=null;
   if(f.echo&&f.cloneUntil<=now){f.cloneUntil=0;f.echo=null}
   if(f.reloadUntil&&now>=f.reloadUntil){f.ammo=AMMO;f.reloadUntil=0}
   f.t=now;
@@ -146,6 +114,7 @@ function describe(f){
     mp:Math.floor(f.mp),st:Math.floor(f.st),shield,kills,deaths,streak,respawn,protect,warp,
     cloneUntil:f.cloneUntil,...(f.echo&&{echo:f.echo,swapReady:f.ready.swap}),
     ...(f.hp&&f.ready.clone>f.t&&{cloneReady:f.ready.clone}),
+    ...(f.jet&&{jet:[f.jet.seq,...f.jet.aim.map(round)]}),
     ammo:f.ammo,reloadUntil:f.reloadUntil};
 }
 function exterior(pose){
@@ -177,8 +146,10 @@ export class Arena {
     if(this.events.length>=128)this.events.shift();
     this.events.push({id:++this.serial,owner,seq,kind,time,from:from.map(round),to:to.map(round),...detail});
   }
-  damage(f,target,seq,amount,now,from,to,echo){
+  damage(f,target,seq,amount,now,from,to,echo,touched){
     if(target.protect>now||target.immune>now||target.hp===0)return;
+    // A successful block consumes the contact, even if the target drops guard.
+    touched?.add(target.id);
     const dx=from[0]-target.x,dz=from[2]-target.z;
     if(target.shield&&dx*Math.sin(target.yaw)+dz*Math.cos(target.yaw)>=COVER*Math.hypot(dx,dz)){
       target.st=Math.max(0,target.st-Math.ceil(amount*.4));
@@ -195,6 +166,7 @@ export class Arena {
       target.shield=false;
       target.cloneUntil=0;
       target.echo=null;
+      target.jet=null;
       target.reloadUntil=0;
       target.deaths++;target.streak=0;
       f.kills++;f.streak++;
@@ -212,7 +184,7 @@ export class Arena {
       if(!echo||!walkArena(echo.x,echo.z))return;
       const from=[f.x,floorAt(f.x,f.z),f.z];
       // Consume the echo atomically. Keep the original summon deadline.
-      f.echo=null;f.cloneUntil=0;
+      f.echo=null;f.cloneUntil=0;f.jet=null;
       f.x=echo.x;f.z=echo.z;f.y=echo.y;
       f.warp++;f.swapped=true;f.bank=0;f.shield=false;
       this.emit(f.id,seq,action,now,from,feet(f));
@@ -222,7 +194,7 @@ export class Arena {
       const from=feet(f);
       if(travel(f,dir[0],dir[1],4.5)===0)return;
       f.y=floorAt(f.x,f.z);
-      f.warp++;f.shield=false;f.st-=COST.dodge;f.regenSt=now+.5;f.immune=now+.2;
+      f.warp++;f.shield=false;f.st-=COST.dodge;f.regenSt=now+.5;f.immune=now+.2;f.jet=null;
       this.emit(f.id,seq,action,now,from,feet(f));
     }else{
       if(f.shield||f.mp<COST[action])return;
@@ -241,6 +213,9 @@ export class Arena {
         sendEcho(f,f.x,f.z,f.yaw,now);
         const from=[f.x,floorAt(f.x,f.z),f.z];
         this.emit(f.id,seq,action,now,from,along(from,[Math.sin(f.yaw),0,Math.cos(f.yaw)],1));
+      }else if(action==='flame'){
+        // Only the echo present at ignition can emit this cast.
+        f.jet={seq,aim,until:now+.64,hit:new Set(),echo:f.echo,mirror:f.echo&&new Set()};
       }else{
         // Only the owner pays. Mirror the same manual direction from the
         // independent position, with its own range, victims and cover.
@@ -251,7 +226,7 @@ export class Arena {
     f.ready[action]=Math.max(now,due)+COOLDOWN[action];
     f.next=now+.125;
   }
-  attack(f,action,seq,aim,now,source=f){
+  attack(f,action,seq,aim,now,source=f,touched,launch=true){
     const origin=[source.x,source.y+1.35,source.z],range=RANGE[action];
     const echo=source===f?undefined:{echo:source.side};
     const damage=echo?Math.round(.3*DAMAGE[action]):DAMAGE[action];
@@ -267,14 +242,16 @@ export class Arena {
       if(victim)this.damage(f,victim,seq,damage,now,origin,to,echo);
       return;
     }
-    if(action==='flame')this.emit(f.id,seq,action,now,origin,along(origin,aim,trace(origin,aim,range)),echo);
+    if(action==='flame'){
+      if(launch)this.emit(f.id,seq,action,now,origin,along(origin,aim,trace(origin,aim,range)),echo);
+    }
     else this.emit(f.id,seq,action,now,feet(source),feet(source),echo);
     for(const other of this.roster.values()){
-      if(other===f||!other.hp)continue;
+      if(other===f||!other.hp||touched?.has(other.id))continue;
       const to=chest(other),v=to.map((x,i)=>x-origin[i]),length=Math.hypot(...v);
       if(length>range||action==='flame'&&dot(v,aim)<length*FLAME)continue;
       if(wallRange(origin,v,1)<1)continue;
-      this.damage(f,other,seq,damage,now,origin,to,echo);
+      this.damage(f,other,seq,damage,now,origin,to,echo,touched);
     }
   }
   update(id,pose,packet,now){
@@ -321,7 +298,18 @@ export class Arena {
       f.placed=false;
     }else if(f.hp&&move(f,pose,now)){
       f.shield=packet?.shield===true&&!f.guardBreak&&f.st>0&&now>=f.immune;
+      if(f.shield)f.jet=null;
+      const previous=f.jet;
       if(fresh)this.cast(f,packet,now);
+      // Sweep only on accepted owner poses. Never repeat the launch events.
+      const jet=f.jet;
+      if(jet){
+        const launch=jet!==previous;
+        if(!launch)jet.aim=vector(packet?.aim,3)??jet.aim;
+        this.attack(f,'flame',jet.seq,jet.aim,now,f,jet.hit,launch);
+        if(f.echo&&f.echo===jet.echo)for(const echo of echoOrigins(f,now))
+          this.attack(f,'flame',jet.seq,jet.aim,now,echo,jet.mirror,launch);
+      }
     }
     if(f)pose={...pose,x:f.x,y:f.y,z:f.z,yaw:f.yaw,mode:'walk'};
     const fighters={};

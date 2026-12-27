@@ -207,6 +207,24 @@ test('no aim snap to an off-axis fighter and no client-side clone casts',()=>{
   const copy=arena.snapshot();copy.fighters.local.hp=0;
   assert.equal(arena.snapshot().self.hp,100);
 });
+test('Q steers in existing poses only during emission and never sends a second cast',()=>{
+  const {arena,player,join,ready}=client();join();
+  arena.inputs({code:'KeyQ'});
+  const shot=arena.take();
+  assert.equal(shot.action,'flame');
+  ready({jet:[shot.seq,...shot.aim]});
+  arena.snapshot().self.jet[0]=999;
+  assert.equal(arena.snapshot().fighters.local.jet[0],shot.seq);
+  player.yaw=Math.PI/2;player.pitch=.2;
+  assert.equal(arena.urgent,false);
+  const steering=arena.take();
+  assert.deepEqual(Object.keys(steering).sort(),['aim','shield']);
+  assert.ok(Math.abs(steering.aim[0]-Math.cos(.2))<1e-6&&Math.abs(steering.aim[1]-Math.sin(.2))<1e-6);
+  arena.press('guard',true);
+  assert.deepEqual(arena.take(),{shield:true});
+  ready({});arena.press('guard',false);
+  assert.deepEqual(arena.take(),{shield:false});
+});
 test('the unadjusted third-person camera can fire along either opening sightline',()=>{
   for(const order of [['local','rival'],['rival','local']]){
     const {arena,receive}=client(),room=new Arena();

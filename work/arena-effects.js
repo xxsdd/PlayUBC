@@ -3,15 +3,13 @@ import {winterInk} from './arena-lotus.js';
 import {plumMap} from './arena-plum.js';
 import {fireJets} from './arena-jet.js';
 import {lightingBudget} from './lighting-budget.js';
-import {DEM,floorAt,RANGE,WALLS,echoOrigins,ECHO_SPEED} from './arena-rules.js';
+import {DEM,floorAt,RANGE,WALLS,echoOrigins} from './arena-rules.js';
 
-// All impacts, sparks and tracers share one depth-tested billboard batch.
 const tau=Math.PI*2,fade=x=>Math.max(0,Math.min(1,x));
 const frost=[.62,.85,1],ink=[.003,.005,.012],white=[1,.995,.98];
 const jade=[.026,.69,.81],gold=[1,.51,.13];
 const ember=[1,.24,.023],rose=[.96,.009,.037];
 function grain(){
-  // Fixed turbulence tile. The seed is visual only and shared across clients.
   let n=12345;
   const data=new Uint8Array(64*64);
   for(let i=0;i<data.length;i++){n=Math.imul(n,1664525)+1013904223|0;data[i]=n>>>24}
@@ -21,8 +19,7 @@ function grain(){
   return map;
 }
 
-// Local light spill follows the same height triangles as the playing surface.
-// A single batch costs nothing off-field and adds no lights to campus shaders.
+// Batched spill uses the terrain height triangles.
 function floorLight(parent,noiseTex){
   const plane=new T.PlaneGeometry(2,2,14,14);
   const geo=new T.InstancedBufferGeometry();
@@ -75,8 +72,7 @@ function floorLight(parent,noiseTex){
       }`
   });
   const mesh=new T.Mesh(geo,material);mesh.frustumCulled=false;mesh.userData.noAutoCast=true;
-  // Initially just contact decals. Stream the large lotus/trail program
-  // off the landing frame without delaying any cover or playable geometry.
+  // Warm the full shader after landing.
   mesh.userData.groundDetail=true;
   mesh.renderOrder=4;parent.add(mesh);
   let n=0;
@@ -113,8 +109,7 @@ function floorLight(parent,noiseTex){
   };
 }
 
-// World-space brush paths. Project the tangent before expanding the two
-// bristle edges so glancing strokes still have width from a chase camera.
+// Expand after projection to preserve stroke width.
 function brushBatch(parent,noiseTex,lite){
   const count=lite?1400:3600;
   const geo=new T.BufferGeometry(),indices=[];
@@ -223,14 +218,12 @@ export function arenaEffects(parent){
         vec4 b=viewMatrix*vec4(aEnd.xyz,1.);
         float r=aStart.w;
         vec4 p=a;
-        // Height over the local turf at this corner of a rising cloud.
         air=aStart.y-aEnd.y+position.y*r*viewMatrix[1][1];
         if(kind==1.||kind==6.){
           vec2 d=b.xy*a.z-a.xy*b.z;
           vec2 n=length(d)>.00001?normalize(vec2(-d.y,d.x)):vec2(0.,1.);
           p=mix(a,b,position.x*.5+.5);
           p.xy+=n*position.y*r;
-          // Ghost the near petals in the chase view, retaining the far crown.
           if(kind==6.)tint.a*=mix(.07,1.,max(smoothstep(-.61,.27,a.z-b.z),smoothstep(5.,9.,-a.z)));
         }else p.xy+=position.xy*r;
         tint.a*=smoothstep(.55,1.8,-p.z);
@@ -259,7 +252,6 @@ export function arenaEffects(parent){
           a*=.26*(1.-d)*exp(-4.*d);
           gl_FragColor=vec4(tint.rgb,0.);
         }else if(mode==5.){
-          // Bright faceted seed and four small rays at a bolt's point.
           vec2 v=abs(uv);
           float facet=v.x+.67*v.y;
           float core=1.-smoothstep(.18,.29,facet);
@@ -294,7 +286,6 @@ export function arenaEffects(parent){
   batch.userData.noAutoCast=true;batch.visible=false;batch.frustumCulled=false;batch.renderOrder=16;
   parent.add(batch);
   let count=0,detail=1;
-  // Brush tangents need only the previous, current and next points.
   const points=[[0,0,0],[0,0,0],[0,0,0]];
   function quad(x,y,z,X,Y,Z,size,col,a,kind){
     if(count>=max||!(a>.004)||size<=0)return;
@@ -329,7 +320,6 @@ export function arenaEffects(parent){
     floor.add(x,z,3.2,rose,flash*.33);
     dot(x,ground+.26,z,2.48,rose,flash*.89);
     dot(x,ground+.14,z,1.06,white,flash);
-    // Two staggered crowns open from the ground into the shock front.
     if(age<.46)for(let i=0;i<16;i++){
       const k=i%2,u=fade((age+.03-.052*k)*2.7),b=1-(1-u)**2;
       const a=seed+i*tau/16+.48*b,c=cos(a),s=sin(a);
@@ -340,7 +330,6 @@ export function arenaEffects(parent){
       dot(x+c*r,h,z+s*r,.18,white,f,5);
     }
     if(age<=0)return;
-    // Snow rolls over the tips of eight unfurling petals.
     if(age<.93)for(let i=0;i<(lite?46:90)*(side?.65:1)*detail;i++){
       const a=seed+i*2.39996,h=.5+.5*sin(9.17*i),q=Math.abs(cos(4*(a-seed)));
       const v=fade((age-h*.052)/(.57+.28*h)),k=1-(1-v)**4;
@@ -365,14 +354,13 @@ export function arenaEffects(parent){
       if(v<.32)line(X,Y,Z,X-cos(a)*.41*h,Y-.06,Z-sin(a)*.41*h,.011,col,f*(1-3*v));
     }
   }
-  function event(e,t,self,owner){
+  function event(e,t,self,own){
     const [x,y,z]=e.from,[X,Y,Z]=e.to,side=e.echo||0,seed=(e.seq||0)*1.863+side;
     const dx=X-x,dy=Y-y,dz=Z-z;
     if(e.kind==='burst'){nova(x,y,z,t,side,seed);return}
     if(e.kind==='dodge'||e.kind==='swap'||e.kind==='clone'){
       const dash=e.kind==='dodge',swap=e.kind==='swap';
       const f=fade(1-t/(dash?.54:.67));
-      // Two separate splashes for an exchange. Never draw a cut through cover.
       for(let k=0;k<=(dash||swap?1:0);k++){
         const px=k?X:x,pz=k?Z:z,py=floorAt(px,pz);
         const hue=k?jade:swap?rose:ink;
@@ -408,8 +396,8 @@ export function arenaEffects(parent){
       return;
     }
     const reach=Math.max(.01,Math.hypot(dx,dy,dz)),span=Math.max(.01,Math.hypot(dx,dz));
-    const rx=-dz/span,rz=dx/span,off=self?.29:e.kind==='flame'?.1:.24;
-    const ox=x+off*rx,oy=y-.045,oz=z+off*rz;
+    const rx=-dz/span,rz=dx/span,off=self?.25:.12;
+    const [ox,oy,oz]=e.palm&&reach>.7?e.palm:[x+off*rx,y-.045,z+off*rz];
     let slot=0;
     const arc=(u,r,a,high=0)=>{
       const p=points[slot++%3],d=r*cos(a);
@@ -417,50 +405,45 @@ export function arenaEffects(parent){
       return p;
     };
     if(e.kind==='bolt'){
-      const flight=.092+Math.min(.12,reach*.0037);
-      const b=fade(t/flight),a=fade((t-.134)/flight),head=arc(b,0,0);
-      const color=side?gold:jade,glow=fade(1-(t-flight)*6.8);
-      dot(...head,1.14,color,glow);
-      dot(...head,.56,white,glow,5);
+      const b=fade(t/e.flight),a=fade((t-.071)/e.flight),head=arc(b,0,0);
+      const color=side?gold:jade,dt=t-e.flight,glow=fade(1-dt*11);
+      const size=1+Math.min(1.45,b*reach*.072);
+      dot(...head,.6*size,color,glow*1.75);
+      dot(...head,.125*size,white,glow,2);
       if(b>a){
-        // A narrow white-hot shaft wrapped in a single tapering brush stroke.
-        const len=Math.min(b-a,10/reach),w=.19*fade((b-a)*5);
-        line(...head,...arc(b-len*.78,0,0),.077,white,glow);
-        path(color,.94,w,16,u=>arc(b-len*u,.08*sin(u*3.14),seed+u*2.1));
-        for(let i=1,n=Math.ceil(13*detail);i<=n;i++){
+        const len=Math.min(b-a,8.6/reach),w=.125*size*glow;
+        line(...head,...arc(b-len*.73,0,0),.052*size,white,glow);
+        path(color,.94,w,15,u=>arc(b-len*u,.088*size*sin(u*3.14),seed+u*3));
+        path(frost,.89,w*.36,12,u=>arc(b-len*u,.108*size*u,seed+u*5-18*t));
+        for(let i=1,n=Math.ceil(8*detail);i<=n;i++){
           const u=i/(n+1),k=seed+i*2.4;
-          const r=(.05+.22*sin(k)**2)*u;
+          const r=(.04+.13*sin(k)**2)*u;
           const p=arc(b-len*u,r,k);
-          line(...p,...arc(b-len*(u-.05),r*.85,k),.023,i%3?frost:gold,1-u);
-          dot(...p,.078,color,(1-u)*.9,5);
+          line(...p,...arc(b-len*(u-.08),r*.85,k),.012,i%3?frost:gold,(1-u)*glow);
         }
       }
-      if(t>=flight){
-        const dt=t-flight;
-        floor.add(X,Z,1.8,color,fade(1-dt*4)*.46);
-        dot(X,Y,Z,.28+dt*2,color,glow,5);
-        splatter(X,Y,Z,seed,dt,side?11:19,5.1,color);
+      if(t<.047){
+        const v=1-t/.047;
+        dot(ox,oy,oz,.41,color,v*1.7);
+        dot(ox,oy,oz,.105,white,v,2);
+      }
+      if(dt>=0&&!e.predicted&&!e.contact){
+        if(Y-floorAt(X,Z)<2)floor.add(X,Z,1.25,color,fade(1-dt*5)*.4);
+        dot(X,Y,Z,.54+dt*3,color,glow);
+        splatter(X,Y,Z,seed,dt,side?6:11,4,color);
       }
       return;
     }
     if(e.kind!=='flame'||reach<.1)return;
+    if(e.cut!=null)t+=.64-e.cut;
     if(Math.abs(dy)<span*.34)floor.trail(x,z,dx,dz,t);
     if(t>=1.03)return;
-    const f=fade((.96-t)*3),tip=fade(t/.28),width=side?.92:1;
-    // Move only newly emitted fire with the echo's hands. The impact point
-    // and the trail stay where the room resolved this cast. A later swap
-    // must never stretch the cone from one end of the field to the other.
-    if(side&&owner?.echo&&owner.echo[3]<=e.time&&!e.drift){
-      const yaw=owner.echo[2],duration=Math.min(.64,owner.echo[4]-e.time);
-      if(duration>0){
-        const vx=sin(yaw)*ECHO_SPEED,vz=cos(yaw)*ECHO_SPEED;
-        e.drift={vx,vz,vy:(floorAt(x+vx*duration,z+vz*duration)-floorAt(x,z))/duration,span:duration};
-      }
-    }
-    jets.jet([ox,oy,oz],e.to,t,side,e.drift);
+    const f=fade((.93-t)*4),tip=fade(t/.28),width=(side?.92:1)*fade(reach/5);
+    jets.jet([ox,oy,oz],e.to,t,side,own);
+    if(t<.64)dot(ox,oy,oz,.34,ember,1.4*f);
     for(let j=1;j<=4;j++){
       const u=tip*j/4,[px,py,pz]=arc(u,0,0),r=width*(.25+reach*u*.12);
-      if(py<floorAt(px,pz)+3.2)floor.add(px,pz,1.66+r,ember,width*f*.46);
+      if(py<floorAt(px,pz)+3.2)floor.add(px,pz,.76+r,ember,width*f*.41);
       dot(px,py+.27*r,pz,1.94*r,ember,f*.38);
     }
     for(let i=0;i<(side?23:37)*detail;i++){
@@ -469,13 +452,12 @@ export function arenaEffects(parent){
       const r=(.09+Math.min(2.35,u*reach*.176))*(hit?v:1)*width;
       const p=arc(u,r,a,u*u*.9),col=i%3?gold:ember;
       line(...p,...arc(hit?tip:u*.85,r*.63,a-.16,u*u*.71),.019,col,f);
-      dot(...p,.07+.04*u,col,f,5);
+      dot(...p,.034+.023*u,col,f,2);
     }
   }
   return (events,time,id,third,fighters)=>{
     count=0;floor.begin();brush.begin();jets.begin();
-    // Thin secondary particles first. Even a full particle buffer must
-    // leave other casts' jets, brush strokes and ground cues intact.
+    // Reduce sparks before jets, strokes or ground cues.
     let load=0;
     for(const e of events)if(time>=e.time)load+=e.kind==='burst'?(e.echo?7:11):1;
     const scale=lightingBudget.reduced?.42:lightingBudget.economy?.72:1;
@@ -484,7 +466,8 @@ export function arenaEffects(parent){
       const e=events[i];
       if(time<e.time)continue;
       detail=e.detail=Math.min(e.detail??1,density);
-      event(e,time-e.time,e.owner===id&&!third&&!e.echo,fighters[e.owner]);
+      const own=e.owner===id&&!e.echo;
+      event(e,time-e.time,own&&!third,own);
     }
     detail=scale;
     for(const key in fighters){

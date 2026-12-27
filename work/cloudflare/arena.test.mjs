@@ -249,6 +249,116 @@ test('area attacks respect angle, distance, cost and cooldown; clones only reach
 
 const summon={action:'clone',seq:2};
 const swap=seq=>({action:'swap',seq});
+const flame=(seq,aim=[0,0,1])=>({seq,action:'flame',aim});
+
+test('moving and turning Q hits new contacts once without another cue, cost or cooldown',()=>{
+  const {room,play}=match();
+  room.update('c',gate,join,0);
+  room.update('d',gate,join,0);
+  const a=place(room,'a',cx,cz),step=at(cx,cz+2);
+  place(room,'b',cx,cz+7);
+  place(room,'c',cx+7,cz+2);
+  place(room,'d',cx,cz+16.5);
+  const begin=play('a',flame(2),4,a);
+  assert.deepEqual(begin.events.map(e=>e.kind),['flame','hit']);
+  assert.deepEqual(begin.fighters.a.jet,[2,0,0,1]);
+  const moved=play('a',{aim:[0,0,99]},4.2,step);
+  assert.deepEqual(moved.events.map(e=>[e.kind,e.target,e.from[2]]),[['hit','d',step.z]]);
+  assert.deepEqual(moved.fighters.a.jet,[2,0,0,1]);
+  const turned=play('a',{aim:[1.01,0,0]},4.32,step);
+  assert.deepEqual(turned.events.map(e=>[e.kind,e.seq,e.target]),[['hit',2,'c']]);
+  assert.deepEqual(turned.fighters.a.jet,[2,1,0,0]);
+  const view=room.update('watch',gate,null,4.35).arena;
+  assert.deepEqual(view.fighters.a.jet,[2,1,0,0]);
+  assert.equal(view.events.filter(e=>e.kind==='flame').length,1);
+  const again=play('a',flame(3),4.51,step);
+  assert.deepEqual(again.events,[]);
+  assert.deepEqual(Object.values(again.fighters).map(f=>f.hp),[100,70,70,70]);
+  assert.equal(again.fighters.a.mp,75);
+  assert.equal(room.roster.get('a').ready.flame,5.3);
+  assert.equal(play('a',{},4.64,step).fighters.a.jet,undefined);
+  assert.deepEqual(play('a',{aim:[1,0,0]},4.7,step).events,[]);
+});
+
+test('moving fire respects cover and a single block even when the guard drops',()=>{
+  const {room,play}=match();
+  const {x,z,w}=WALLS[0];
+  const a=place(room,'a',x-w/2+1,z-2),lane=at(x-w/2-.56,z-2);
+  const b=place(room,'b',lane.x,z+4,Math.PI);
+  play('b',{shield:true},3.95,b);
+  const start=play('a',flame(2),4,a);
+  assert.deepEqual(start.events.map(e=>e.kind),['flame']);
+  assert.ok(start.events[0].to[2]<z);
+  const clear=play('a',{},4.21,lane);
+  assert.deepEqual(clear.events.map(e=>[e.kind,e.from[0]]),[['block',lane.x]]);
+  assert.deepEqual(play('a',{},4.28,lane).events,[]);
+  play('b',{},4.38,b);
+  const last=play('a',{},4.52,lane);
+  assert.deepEqual(last.events,[]);
+  assert.equal(last.fighters.b.hp,100);
+});
+
+test('the original moving echo sweeps independently and never burns its owner',()=>{
+  const {room,play}=match();
+  const a=place(room,'a',cx,cz);
+  place(room,'b',cx,cz+20);
+  play('a',summon,4,a);
+  const start=play('a',flame(3),5,a);
+  assert.deepEqual(start.events.map(e=>e.kind),['flame','flame']);
+  const hit=play('a',{},5.3,a);
+  assert.deepEqual(hit.events.map(e=>[e.kind,e.echo,e.damage,e.from[2]]),[['hit',1,9,cz+5.46]]);
+  assert.equal(hit.fighters.a.mp,start.fighters.a.mp);
+  const reverse=play('a',{aim:[0,0,-1]},5.4,a);
+  assert.equal(reverse.fighters.a.hp,100);
+  assert.deepEqual(reverse.events,[]);
+  assert.deepEqual(play('a',{aim:[0,0,1]},5.5,a).events,[]);
+  const expired=play('a',flame(4,[1,0,0]),18.88,a);
+  assert.ok(expired.fighters.a.echo);
+  place(room,'b',cx,cz+69);
+  const after=play('a',{aim:[0,0,1]},19.05,a);
+  assert.ok(after.fighters.a.jet&&!after.fighters.a.echo);
+  assert.deepEqual(after.events,[]);
+});
+
+test('each Q source gets one contact and a later summon cannot duplicate a running jet',()=>{
+  const {room,play}=match();
+  const a=place(room,'a',cx,cz);
+  place(room,'b',cx,cz+10);
+  assert.equal(play('a',flame(2),4,a).fighters.b.hp,70);
+  const summoned=play('a',{...summon,seq:3},4.2,a);
+  assert.deepEqual(summoned.events.map(e=>e.kind),['clone']);
+  assert.deepEqual(play('a',{},4.5,a).events,[]);
+  const both=play('a',flame(4),5.4,a);
+  assert.equal(both.fighters.b.hp,31);
+  assert.deepEqual(both.events.filter(e=>e.kind==='hit').map(e=>e.damage),[30,9]);
+  for(const t of [5.41,5.52,5.64,5.96])assert.deepEqual(play('a',{},t,a).events,[]);
+});
+
+test('flame stops on guard, dodge, swap, knockout, exit and a new round',()=>{
+  for(const end of ['shield','dodge','swap','ko','leave','round']){
+    const {room,play}=match();
+    const a=place(room,'a',cx,cz);
+    const b=place(room,'b',cx,cz+7,Math.PI);
+    play('a',summon,3,a);
+    const start=end==='round'?599.8:4.1;
+    assert.ok(play('a',flame(3,[1,0,0]),start,a).fighters.a.jet);
+    let stop;
+    if(end==='ko'){
+      room.roster.get('a').hp=1;
+      stop=play('b',shoot(2,[0,0,-1]),start+.25,b);
+      assert.equal(stop.fighters.a.hp,0);
+    }else{
+      const actions={shield:{shield:true},dodge:{action:'dodge',move:[1,0],seq:4},swap:swap(4),
+        leave:{action:'leave',seq:4},round:{}};
+      stop=play('a',actions[end],start+.25,a);
+    }
+    assert.equal(stop.fighters.a?.jet,undefined,end);
+    const later=play('a',{aim:[0,0,1]},start+.43,a);
+    assert.equal(later.fighters.b.hp,100,end);
+    assert.equal(later.fighters.a?.jet,undefined,end);
+  }
+});
+
 test('a grounded echo advances independently through turns, walking, jumps and dodges',()=>{
   const {room,play}=match();
   const a=place(room,'a',cx,cz);

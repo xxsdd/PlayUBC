@@ -33,21 +33,13 @@ export const winterInk=`
   }
 
   vec4 trail(vec2 p,float t){
-    vec2 uv=p*.5+.5;
-    float w=wash(p*vec2(.068,.142)),dry=n(p*vec2(.4,2.2));
-    float front=uv.x+.13*w;
-    float burn=t-front*.28;
-    float edge=abs(p.y+.28*w+.11*dry)+.75*pow(abs(p.x),5.)+.12*w;
-    float opacity=1.-smoothstep(.39,.97,edge);
-    vec4 b=texture2D(branches,uv);
-    float heat=(1.-smoothstep(0.,.51,burn))*smoothstep(.23,.72,edge+w);
-    vec3 col=mix(coal,snow,.64*smoothstep(.04,.31,w+.12*dry+.16*edge));
-    col+=vec3(.8,.066,.004)*heat;
-    float ink=b.a*smoothstep(.19,.52,burn);
-    col=mix(col,b.rgb,ink);
-    float a=max(.9*opacity,ink)*(1.-smoothstep(.93,1.,abs(p.x)))*smoothstep(-.02,.13,burn);
-    a*=1.-smoothstep(.90,1.46,burn+.43*w+.07*dry);
-    return vec4(col,.74*a);
+    float u=.5+.5*p.x,w=wash(p*vec2(.37,.14));
+    float age=t-.28*u;
+    float edge=abs(p.y+.16*w)/(.17+.63*u)+.71*w;
+    float a=smoothstep(.08,.45,u)*(1.-smoothstep(.77,1.,u));
+    a*=smoothstep(.0,.12,age)*(1.-smoothstep(.67,1.28,age+.31*w));
+    float heat=(.24+smoothstep(.16,.41,w))*(1.-smoothstep(.31,.92,age));
+    return vec4(coal+vec3(1.,.18,.009)*heat,.57*a*(1.-smoothstep(.35,1.,edge)));
   }
 
   vec4 blizzard(vec2 p,float t){
