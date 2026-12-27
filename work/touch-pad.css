@@ -1,0 +1,132 @@
+/* Only mounted for phone input. Existing menus, atlas and join prompts use
+   the normal action bar, and a collapsed overlay never intercepts a drag. */
+.thumb-dial,nav button[data-id="jump"]{display:none}
+.console[data-pad]{
+  --gap:max(17px,env(safe-area-inset-bottom));--edge:max(5px,env(safe-area-inset-right));
+  --u:clamp(49px,min(8vw,16.8dvh),77px);
+  inset:0;transform:none;max-width:none;width:auto;pointer-events:none;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+}
+.console[data-pad] nav{display:block;position:absolute;inset:0;pointer-events:none;isolation:auto;background:none;border:0;box-shadow:none;padding:0;max-width:none;width:100%;height:auto}
+.console[data-pad] nav:before,.console[data-pad] nav:after{display:none}
+.console[data-pad] .status{position:absolute;left:50%;bottom:var(--gap);transform:translateX(-50%);max-width:36vw;pointer-events:none;font-size:11px;margin:0}
+.console[data-pad] .thumb-dial{
+  position:absolute;display:grid;place-items:center;left:0;top:0;
+  width:clamp(86px,min(18vw,35dvh),160px);aspect-ratio:1;border-radius:50%;color:#ffffffdf;
+  transform:translate(max(13vw,calc(55px + env(safe-area-inset-left))),calc(100dvh - var(--gap) - max(59px,22dvh))) translate(-50%,-50%);
+  background:radial-gradient(circle,#10233230 22%,#0c1c2985 64%,#f2faff42 69%,transparent 70%);
+  border:1px solid #ecfeff96;box-shadow:inset 0 0 0 4px #07172241,0 1px 6px #0002;
+  pointer-events:none
+}
+.thumb-dial svg{position:absolute;width:100%;height:100%}
+.thumb-dial i{position:absolute;inset:17%;border:1px dashed #fff7;border-radius:50%}
+.thumb-dial b{position:absolute;width:40%;aspect-ratio:1;border-radius:50%;background:linear-gradient(#f0fcffde,#91afbec7);border:1px solid #ffffffcf;box-shadow:inset 0 0 0 4px #17344421,0 2px 6px #08192180}
+.thumb-dial.moving b{background:linear-gradient(#f8fffd,#5ceac6)}
+.thumb-dial.moving{border-color:#c7fff1}
+.console[data-pad] nav :is(button,label){
+  --bg:radial-gradient(ellipse at 64% 90%,#375a6a,#0d2437ef 72%);
+  --rim:#e3f2f8a8;--fg:#fff7df;
+  --d:max(44px,calc(var(--u) * var(--scale,.87)));
+  position:absolute;right:calc(var(--edge) + var(--rx) * var(--u));
+  bottom:calc(var(--gap) + var(--ry) * var(--u));
+  transform:translate(50%,50%);width:var(--d);height:var(--d);min-height:0;min-width:0;
+  pointer-events:auto;touch-action:none;background:none;color:var(--fg);font-size:0;
+  padding:0;margin:0;gap:0;border-radius:50%;border:0;
+  -webkit-tap-highlight-color:transparent;
+}
+.console[data-pad] nav :is(kbd,button span){display:none}
+.console[data-pad] nav :is(button,label)>svg{width:50%;height:50%}
+.console[data-pad] nav :is(i,button:not(:has(i)),label){
+  background:var(--bg);border:1.6px solid var(--rim);color:var(--fg);border-radius:50%;
+  box-shadow:0 0 0 1.5px #061621c4,0 3px 8px #0006,inset 0 0 0 2px #06162166,inset 0 1px 3px #ffffff6b;
+  outline-offset:2px;
+}
+.console[data-pad] nav button i{
+  width:98%;height:98%;margin:0;outline:none;font-size:17px;transform:none;
+}
+.console[data-pad] nav i svg{width:74%;height:74%;fill:currentColor;stroke:none;filter:drop-shadow(0 1px 2px #07111d75)}
+.console[data-pad] nav :is(.lit i,.lit i.clone,[aria-pressed="true"]){border-color:#91ffde;box-shadow:0 0 10px #49edb3,inset 0 0 10px #44dca2}
+.console[data-pad] nav button:active{transform:translate(50%,50%) scale(.93);filter:brightness(1.4)}
+.console[data-pad] .clone svg:first-child,.console[data-pad] .lit .clone svg:nth-child(2){display:none}
+.console[data-pad] .lit .clone svg:first-child{display:block}
+.console[data-pad] nav button small{
+  position:absolute;z-index:2;bottom:-4px;left:50%;transform:translateX(-50%);margin:0;font:700 clamp(10px,1.45vw,13px)/1.22 "Segoe UI",sans-serif;
+  padding:1px 5px;height:auto;min-height:0;width:auto;white-space:nowrap;border-radius:20px;background:#071a2cef;box-shadow:0 0 0 1px #aecbd64f
+}
+.console[data-pad] nav button small:empty,.console[data-pad] nav button :is(i.jump,i.exit,i.view,i.score)~small{display:none}
+.console[data-pad] nav [data-id="arena-bolt"],.console[data-pad] nav [data-id="jump"],.console[data-pad][data-travel="moto"] nav [data-id="boost"],.console[data-pad][data-travel="ferrari"] nav [data-id="boost"]{
+  --rx:1.49;--ry:1.2;--scale:1.28;--rim:#ffe49e;--bg:radial-gradient(ellipse at 64% 90%,#ed9122,#7a261a 72%)
+}
+.console[data-pad] nav [data-id="arena-bolt"] small{bottom:2px}
+.console[data-pad] nav [data-id="jump"] svg{fill:currentColor;stroke:none;width:72%;height:72%}
+.console[data-pad] nav [data-id="arena-jump"],.console[data-pad] nav [data-id="boost"]{--rx:.59;--ry:2.22;--scale:.79}
+.console[data-pad] nav [data-id="arena-flame"],.console[data-pad] nav [data-id="bike"]{--rx:3;--ry:.91;--scale:.97;--rim:#ffda99}
+.console[data-pad] nav [data-id="arena-flame"]{--bg:radial-gradient(ellipse at bottom,#f85b2f,#56141d 80%)}
+.console[data-pad] nav [data-id="arena-clone"],.console[data-pad] nav [data-id="moto"]{--rx:2.7;--ry:2.24;--scale:.97;--rim:#ffda99}
+.console[data-pad] nav [data-id="arena-clone"]{--bg:radial-gradient(ellipse at bottom,#587fcf,#121f45 80%)}
+.console[data-pad] nav [data-id="arena-burst"],.console[data-pad] nav [data-id="ferrari"]{--rx:1.55;--ry:3.01;--scale:1;--rim:#ffe09a}
+.console[data-pad] nav [data-id="arena-burst"]{--bg:radial-gradient(ellipse at bottom,#ce4b24,#40152a 75%)}
+.console[data-pad] nav [data-id="arena-guard"],.console[data-pad] nav [data-id="camera"]{--rx:4.25;--ry:.79;--rim:#a9fff7;--bg:radial-gradient(ellipse at bottom,#1ea8ab,#0c3042 80%)}
+.console[data-pad] nav [data-id="arena-dodge"],.console[data-pad] nav [data-id="firework"]{--rx:4.02;--ry:2.02;--scale:.79}
+.console[data-pad] nav [data-id="interact"]{--rx:.57;--ry:2.23;--rim:#ffe09a}
+.console[data-pad]:is([data-travel="walk"],[data-travel="bike"]) nav [data-id="jump"],
+.console[data-pad] nav :is([data-id="ferrari"],[data-id="moto"],[data-id="boost"]){display:flex}
+.console[data-pad][data-travel="bike"] nav [data-id="boost"]{display:none}
+.console[data-pad] nav :is([data-id="settings"],[data-id="chat"],[data-id="map"],label,[data-id="arena-view"],[data-id="arena-score"],[data-id="arena-exit"]){
+  --d:44px;top:calc(var(--bar,62px) - 22px);bottom:auto;right:calc(50% + var(--slot-x) * 47px);transform:translateX(50%);--bg:#09212fd9;
+}
+.console[data-pad] nav :is([data-id="settings"],[data-id="chat"],[data-id="map"],label,[data-id="arena-view"],[data-id="arena-score"],[data-id="arena-exit"]):active{transform:translateX(50%) scale(.91)}
+.console[data-pad] nav label{--slot-x:2}
+.console[data-pad] nav label small{display:none}
+.console[data-pad] nav [data-id="map"]{--slot-x:1}
+.console[data-pad] nav [data-id="chat"]{--slot-x:-1}
+.console[data-pad] nav [data-id="settings"]{--slot-x:-2}
+.console[data-pad] nav [data-id="arena-view"]{--slot-x:1}
+.console[data-pad] nav [data-id="arena-score"]{--slot-x:0}
+.console[data-pad] nav [data-id="arena-exit"]{--slot-x:-1}
+.console[data-pad="duel"]{--bar:31px}
+.console[data-pad] nav .gauges{position:absolute;display:grid;left:50%;bottom:var(--gap);transform:translateX(-50%);margin:0;width:min(34vw,330px);font-size:11px;text-shadow:0 1px 3px black}
+.console[data-pad] nav .gauges span{display:none}
+body[data-touch-mode] .world{--map-width:clamp(92px,15vw,145px);--inset:7px}
+body[data-touch-mode] .locator{font-size:11px}
+body[data-touch-mode] .online{padding:5px 8px;font-size:12px;gap:6px}
+body[data-touch-mode] .online svg{width:18px;height:18px}
+body[data-touch-mode] .readouts{gap:5px}
+body[data-touch-mode] .clockbox{padding:4px 8px;font-size:19px}
+body[data-touch-mode] .clockbox small{font-size:10px}
+body[data-touch-mode] #marine-trial{top:3px;left:50%;right:auto;transform:translateX(-50%);width:min(46vw,370px);max-width:calc(100vw - 22px);height:35px;padding:0 2px;gap:2px}
+body[data-touch-mode]:has(#nextBus .nbtag[aria-expanded="true"]) :is(.console,#arrival){visibility:hidden}
+body[data-touch-mode] #marine-trial>:is(select,button){height:32px;font-size:12px}
+body[data-touch-mode] .credit{font-size:9px}
+body[data-touch-mode] #nextBus{right:50%;top:36px;transform:translateX(50%)}
+body[data-touch-mode] #nextBus .nbtag{width:44px;height:44px;border-radius:50%;padding:0;gap:0;justify-content:center;margin:auto;background:#09212fd9;border:1.6px solid #e3f2f8a8;box-shadow:0 0 0 1.5px #061621c4,0 3px 8px #0006}
+body[data-touch-mode] #nextBus .nbtag>:not(svg){display:none}
+body[data-touch-mode] #nextBus .nbtag svg{width:21px;height:21px}
+body[data-touch-mode] #nextBus section{max-height:calc(100dvh - 118px)}
+body[data-touch-mode] #arrival{bottom:max(53px,env(safe-area-inset-bottom));max-width:32vw;pointer-events:none;font-size:clamp(16px,2.4vw,24px)}
+body[data-touch-mode] #arrival:not(.show){bottom:auto;top:96px;max-width:38vw}
+@media(max-width:760px),(max-height:343px){
+ .console[data-pad] nav .gauges{top:61px;bottom:auto;width:min(37vw,230px)}
+ .console[data-pad] .status{bottom:var(--gap);max-width:28vw}
+ body[data-touch-mode] #arrival{max-width:27vw}
+ body[data-touch-mode] .world{--map-width:94px}
+}
+@media(max-width:530px){
+ .console[data-pad] nav .gauges{top:103px;width:min(68vw,270px)}
+ .console[data-pad="duel"]{--bar:75px}
+ body[data-touch-mode] #marine-trial{top:104px;width:95vw}
+ body[data-touch-mode] #nextBus{top:41px}
+ body[data-touch-mode] #nextBus section{max-height:calc(100dvh - 220px)}
+ body[data-touch-mode] #arrival,body[data-touch-mode] #arrival:not(.show){top:auto;bottom:clamp(324px,42dvh,calc(100dvh - 232px));max-width:79vw}
+ .console[data-pad="roam"]{--bar:168px}
+ .console[data-pad] .thumb-dial{transform:translate(16vw,calc(100dvh - 105px)) translate(-50%,-50%)}
+ .console[data-pad] .status{bottom:228px;max-width:75vw}
+}
+@media(max-width:490px){
+ .console[data-pad]{--u:50px}
+ .console[data-pad="duel"]{--bar:133px}
+ .console[data-pad] nav .gauges{top:166px}
+ .console[data-pad] nav :is([data-id="arena-guard"],[data-id="camera"]){--rx:1.3;--ry:4.31}
+ .console[data-pad] nav :is([data-id="arena-dodge"],[data-id="firework"]){--rx:2.48;--ry:3.82}
+ .console[data-pad] .status{bottom:265px}
+}

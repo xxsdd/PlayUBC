@@ -24,7 +24,10 @@ function gameDocument(contents,online){
  const bundle=result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script');
  const surfaces=require('./read-surfaces.cjs')();
  if(!/^[a-zA-Z0-9:;,_={}./+"\[\]-]+$/.test(surfaces))throw Error('Unexpected surface data');
- const intro=renderTemplate('campus-intro.js');
+ // Ship the phone input adapter once in the host, outside both Studio bundles.
+ const pad=esbuild.buildSync({entryPoints:[path.join(root,'touch-pad.mjs')],bundle:true,write:false,
+  format:'iife',globalName:'PlayUBCTouch',target:'es2021',minify:true,loader:{'.css':'text','.svg':'text'}});
+ const intro=renderTemplate('campus-intro.js')+';'+pad.outputFiles[0].text.replace(/<\/script/gi,'<\\/script');
  const html=renderTemplate('game-frame.html').replace('<!-- GAME_BUNDLE -->',()=>'<script>'+intro+'</script>'+(online?online(bundle,JSON.parse(surfaces)):'<script>'+audioManifest()+'globalThis.__ubcSurfaces23='+surfaces+';</script><script>'+bundle+'</script>'));
  const licenses=['three','suncalc'].map(p=>fs.readFileSync(path.join(root,'node_modules',p,'LICENSE'),'utf8')).join('\n\n');
  const game=html.replace('</html>','<!-- '+fs.readFileSync(path.join(root,'terrain-attribution.md'),'utf8').replace(/-->/g,'-- >')+'\n\n'+licenses.replace(/-->/g,'--&gt;')+'\n--></html>');

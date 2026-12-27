@@ -27,7 +27,7 @@ export function aimRay(camera,origin,targets,limit=RANGE.bolt+10){
   const delta=p.map((v,i)=>v-origin[i]);
   return delta.reduce((a,v,i)=>a+v*dir[i],0)>.01?unit(delta):dir;
 }
-export function arenaPlay({scene,player,camera,walker,student,app,held,stop,view,setView,invalidate,land,sound,jump,jadeArt,deck}){
+export function arenaPlay({scene,player,camera,walker,student,app,held,stick,stop,view,setView,invalidate,land,sound,jump,jadeArt,deck}){
   let bundle=null,displays=null,me=null,id=null,fighters={},prompt=null,seq=0,clock=0;
   let savedView=false,near=false,skip=false,guard=false,shoot=false,score=false;
   let previousGuard=false;
@@ -159,8 +159,8 @@ export function arenaPlay({scene,player,camera,walker,student,app,held,stop,view
       guard:Number(fighter.shield||key===id&&guard)};
   }
   function axis(){
-    const x=Number(held.has('KeyA'))-Number(held.has('KeyD'));
-    const z=Number(held.has('KeyW'))-Number(held.has('KeyS'));
+    const x=stick?.amount?stick.left:Number(held.has('KeyA'))-Number(held.has('KeyD'));
+    const z=stick?.amount?stick.forward:Number(held.has('KeyW'))-Number(held.has('KeyS'));
     const s=Math.sin(player.yaw),c=Math.cos(player.yaw);
     return x||z?unit([x*c+z*s,-x*s+z*c]):[s,c];
   }

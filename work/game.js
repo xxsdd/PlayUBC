@@ -289,6 +289,12 @@ function teleportPoint(x,z){
 }
 actions.append(places);places.onchange=()=>{teleportPlace(places.value);places.selectedIndex=0;places.blur();};
 const featuredPlaces=new Set(landmarks.keys());
+const touch=phone?globalThis.PlayUBCTouch?.install({
+  actions,look,stick,jump:()=>{
+    if(!player.ride&&!interiors.busy&&!arena.active&&!arena.prompt&&!settingsOpen&&!mapMode&&
+       !room.choosing&&!chat.editing&&!loadingQuality&&jump.start(player.mode))wake();
+  }
+}):null;
 const hud=controls(actions,commandButtons,places,settingsIds);
 const cafePoint=(x,z)=>{const a=28*Math.PI/180;return [Math.cos(a)*(-270.65-x)+Math.sin(a)*(118.81+z),Math.sin(a)*(270.65+x)+Math.cos(a)*(118.81+z)]};
 const cafeName='Starbucks · UBC Bookstore';
@@ -395,6 +401,7 @@ function mapAnchor(anchor,x,y,zoom){
   if(zoom===1)atlasFocus=null;resize();
 }
 function stopInput(){
+  touch?.cancel();
   boostPointer=null;
   arena.drop();
   held.clear();pointers.clear();stick.end();mapTouches.clear();mapGesture=null;
@@ -471,7 +478,7 @@ app.addEventListener('pointerdown',e=>{
   }
   app.setPointerCapture(e.pointerId);
   if(e.pointerType==='touch'&&e.offsetX<app.clientWidth*.45){
-    stick.begin(e.pointerId,e.clientX,e.clientY,46);
+    if(!touch?.start(e))stick.begin(e.pointerId,e.clientX,e.clientY,46);
     return;
   }
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -540,7 +547,7 @@ function stepWalk(dt){
   const distance=Math.hypot(p[0]-oldX,p[1]-oldZ);bob+=distance*2.8;return distance;
 }
 let lastStatusTick=-1;
-const arena=arenaPlay({scene,player,camera,walker,student,app,held,sound,land,jadeArt,deck:document.getElementById('jade-deck'),view:thirdPerson,
+const arena=arenaPlay({scene,player,camera,walker,student,app,held,stick,sound,land,jadeArt,deck:document.getElementById('jade-deck'),view:thirdPerson,
   stop:leaveGame,setView:v=>{walkChase=v},invalidate:()=>{lastStatusTick=-Infinity;arrivalUntil=0},
   jump:()=>jump.start('walk')});
 const fireworks=campusFireworks(scene,sound);
@@ -596,7 +603,7 @@ const clockSummary=clockSlot?.parentElement.querySelector('small');
 const campusLabel=clockSummary?.textContent;
 const onlineSlot=document.querySelector('[data-ubc-online]');
 onlineSlot.parentElement.addEventListener('click',()=>clockSummary.click());
-const chat=roomInput(room,app,clockSummary,()=>arena.prompt||mapMode||settingsOpen||loadingQuality||firstCampusFrame,leaveGame,mouse.request);
+const chat=roomInput(room,app,clockSummary,()=>arena.prompt||mapMode||settingsOpen||loadingQuality||firstCampusFrame,leaveGame,touch?touch.enter:mouse.request);
 if(room.choosing)app.classList.add('pointer');
 const roomLabel=count=>count===null?'':ui.online(count);
 const miniSlot=document.querySelector('canvas[data-ubc-minimap]');
@@ -793,7 +800,8 @@ function frame(now){
       tier:quality.active==='ultra'?'high':quality.active,audio:sound.enabled,online:room.online!==null,
       boost:boostPointer!==null||boosting()&&(held.has('KeyW')||held.has('ArrowUp')||stick.forward>.1),
       speed:Math.round(Math.abs(player.speed)*3.6),count:visited.size,total:featuredPlaces.size,
-      tip:mapMode?'':arena.hint||(announcing||arena.active&&!chat.editing?'':hint)});
+      tip:mapMode?'':arena.hint||(announcing||arena.active&&!chat.editing||touch&&playing&&(hint===ui.chat||hint===room.nickname+ui.shortcuts)?'':hint)});
+    if(touch)touch.sync(playing&&!arena.prompt,arena.active,player.mode);
     const state=snapshot();syncHUD(state);window.dispatchEvent(new CustomEvent('ubc:state',{detail:state}));
   }
   if(mapMode)paper.draw(atlas.position,metresPerPixel,atlasZoom,player);

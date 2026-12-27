@@ -11,7 +11,7 @@ const [cx,cz]=CENTER;
 const spawn={x:cx,y:floorAt(cx,cz-24),z:cz-24,yaw:0,hp:100,mp:100,st:100,
   warp:1,cloneUntil:0,ammo:AMMO,reloadUntil:0};
 
-function client(busy=false){
+function client(busy=false,stick){
   const player={p:[...approach],yaw:0,pitch:0,jumpHeight:0};
   const camera=new PerspectiveCamera(70,1,.1,300);
   let third=false;
@@ -19,7 +19,7 @@ function client(busy=false){
   const arena=arenaPlay({
     player,camera,app:{classList:{add:noop,remove:noop},focus:noop,hasAttribute:k=>busy&&k==='aria-busy'},
     walker:{group:{visible:true,position:new Vector3()},step:noop},sound:{combat:e=>cues.push(e.kind)},
-    held:new Set(),stop:noop,view:()=>third,setView:t=>third=t,invalidate:noop,land:()=>{player.jumpHeight=0}
+    held:new Set(),stick,stop:noop,view:()=>third,setView:t=>third=t,invalidate:noop,land:()=>{player.jumpHeight=0}
   });
   const receive=(fighters,time=100)=>arena.receive({fighters,id:'local',events:[]},time);
   const ready=(state={},time)=>receive({local:{...spawn,...state}},time);
@@ -47,6 +47,15 @@ test('stadium warmup is covered, bounded and never spawns or moves the player',(
   const visible=client();
   visible.arena.tick(false);visible.arena.prime();
   assert.equal(visible.camera.position.length(),0);
+});
+
+test('touch dodge uses stick direction relative to the camera even at partial travel',()=>{
+  const {arena,join,player}=client(false,{amount:.55,left:-.55,forward:0});
+  join();player.yaw=Math.PI/2;
+  arena.inputs({code:'ShiftLeft'});
+  const {action,move}=arena.take();
+  assert.equal(action,'dodge');
+  assert.ok(Math.abs(move[0])<.001&&Math.abs(move[1]-1)<.001);
 });
 
 test('room deadline drives the clock and a new round releases controls and resets the view',()=>{
