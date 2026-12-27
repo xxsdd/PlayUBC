@@ -4,15 +4,10 @@ import {line,uv,flights} from './boulevard-plan.js';
 import {facade} from './boulevard-buildings.js';
 import {foundation} from './building-foundations.js';
 const schedule=[
-  ['VBL10315',[9],'MORRIS AND HELEN BELKIN ART GALLERY','gallery'],
-  ['VBL10405',[0],'FREDERIC WOOD THEATRE','theatre'],
-  ['VBL10138',[6],'OLD ADMINISTRATION','stone'],
   ['VBL10072',[2],'EARTH SCIENCES BUILDING','timber'],
   ['VBL10060',[0],'H. R. MacMILLAN BUILDING','brick'],
-  ['VBL10078',[22,18],'ICICS     /     COMPUTER SCIENCE','fins'],
   ['VBL10377',[0],'LANDSCAPE ARCHITECTURE','studio'],
   ['VBL10181',[0],'THE BARN','wood'],
-  ['VBL10215',[11,22],'THUNDERBIRD     /     SELKIRK','residence',23],
   ['VBL10420',[3,0],'UBC','pump']
 ];
 const dark='#2a3740',ivory='#dedbcf',maple='#bc8653',silver='#a9b2b6',red='#ab392b',blue='#163254';

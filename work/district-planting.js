@@ -1,3 +1,8 @@
+const clearEntries=[
+  [-613,-601,-251,-240],[-557,-537,-260,-240],[-526,-509,-234,-225],[-435,-400,-331,-311],
+  [-573,-554,-446,-412],[-587,-577,-420,-408],[-616,-609,-397,-383],[-517,-498,-394,-359],[-541,-535,-398,-386],
+  [-519.38,-505.05,-249.96,-244.68],[-505.36,-500.38,-259.38,-244.36],[-657.9,-636.15,128.25,142.45],[-626.91,-615.22,-166,-118.06]
+];
 import {reservedStreet} from './boulevard-plan.js';
 import {gardenSite} from './rose-levels.js';
 import {inLaneCourt} from './commons-marine.js';
@@ -13,6 +18,8 @@ const [ox,oz]=library.origin,[c,s]=library.axis;
 function reserved(x,z){
   if(reservedStreet(x,z)||gardenSite(x,z)||inLaneCourt(x,z)||inHomePath(x,z))return true;
   const U=x*.882948-z*.469472,V=x*.469472+z*.882948;
+  if((U+448.8)**2+(V+265.38)**2<10.83**2)return true;
+  if(U> -658&&U< -400&&V> -446&&V<143&&clearEntries.some(([l,r,a,b])=>U>l&&U<r&&V>a&&V<b))return true;
   if(U> -788&&U< -771&&V> -306&&V< -296)return true;
   if(U> -484&&U< -471&&V> -16&&V<68||U> -431&&U< -402&&V>264&&V<338||
       U> -427&&U< -416&&V>425&&V<447||U> -426&&U< -409&&V>516&&V<531)return true;

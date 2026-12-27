@@ -1,3 +1,4 @@
+import {createDistrict} from './campus-walks.js';
 import {westGrove} from './west-trees.js';
 import {ShapeUtils,Vector2} from 'three';
 import {rows,uv,line,xy,yaw,tables} from './boulevard-plan.js';
@@ -129,7 +130,7 @@ export function avenueBuilding(g,b){
   const id=b[6],p=b[3][0],top=g.base+b[1];
   if(westBuilders[id])return westBuilders[id](g,b)
   if(id==='VBL10278')return davidLam(g,b)
-  if(['VBL10359','VBL10252','VBL10411','VBL10216'].includes(id)||(id==='VBL10328'&&p.length===54))return campusWing(g,b)
+  if(['VBL10359','VBL10252','VBL10216'].includes(id)||(id==='VBL10328'&&p.length===54))return campusWing(g,b)
   if(id==='VBL10328')return chemistry(g,b)
   if(id==='VBL10327')return physics(g,b)
   if(id==='VBL10266')return wesbrook(g,b)
@@ -230,15 +231,14 @@ export function avenueBuilding(g,b){
   }
 }
 const westBuilders={
-  VBL10207:lowerYard,VBL10284:westParkade,VBL10304:swingSpace,VBL10131:kennyWest,VBL10083:continuingEd,
-  VBL10139:fireHouse,VBL10386:firstNations,VBL10283:westAnnex,VBL10228:audAnnex,
-  VBL10177:liuWest,VBL10371:intHouse,VBL10146:ponderOffice,VBL10343:ponderOffice,
-  VBL10344:ponderOffice,VBL10151:ponderOffice,VBL10152:ponderOffice,VBL10153:ponderOffice,
-  VBL10310:commonsWest,VBL10311:commonsEast,VBL10312:commonsNorth,
+  VBL10207:lowerYard,VBL10284:westParkade,
+  VBL10139:fireHouse,VBL10386:firstNations,
+  VBL10177:liuWest,
+  VBL10310:commonsWest,VBL10312:commonsNorth,
   VBL10095:education,VBL10134:studio,VBL10130:studio,VBL10209:studio,
   VBL10081:jackBell,VBL10468:college
 }
-export const avenueSites=Object.fromEntries([...Object.keys(palette),...Object.keys(westBuilders),'VBL10327','VBL10266','VBL10328','VBL10359','VBL10252','VBL10411','VBL10216','VBL10278'].map(id=>[id,id==='VBL10278'?[avenueBuilding,lamObstacles,false]:[avenueBuilding,()=>[],true]]));
+export const avenueSites=Object.fromEntries([...Object.keys(palette),...Object.keys(westBuilders),'VBL10327','VBL10266','VBL10328','VBL10359','VBL10252','VBL10216','VBL10278'].map(id=>[id,id==='VBL10278'?[avenueBuilding,lamObstacles,false]:[avenueBuilding,()=>[],true]]));
 
 // The measured street edges include the setbacks between the Strangway wings.
 function streetWall(g,r,id,edge,y,base,top,retail){
@@ -525,10 +525,10 @@ function chemistry(g,b){
 // Positive d points out of the facade, x runs left to right as seen from the walk.
 function campusWing(g,b){
   const id=b[6],p=b[3][0],edges=p.map((v,i)=>line(uv(v),uv(p[(i+1)%p.length])))
-  const chem=id==='VBL10328',hen=id==='VBL10359',lsk=id==='VBL10252',geo=id==='VBL10411'
-  const wall=chem?'#c7c5c1':hen?'#e4e3dc':lsk?'#bab9af':geo?'#bcbdb9':'#b2ae9d'
+  const chem=id==='VBL10328',hen=id==='VBL10359',lsk=id==='VBL10252'
+  const wall=chem?'#c7c5c1':hen?'#e4e3dc':lsk?'#bab9af':'#b2ae9d'
   const trim='#e6e3d9',slate='#777870',rock='#a4a097',blue='#143253'
-  const top=g.base+(chem?19.95:hen?11.36:lsk?17.66:geo?9.69:9.43)
+  const top=g.base+(chem?19.95:hen?11.36:lsk?17.66:9.43)
   for(const t of ShapeUtils.triangulateShape(p.map(a=>new Vector2(...a)),[]))
     g.tri(t.map(i=>[p[i][0],top,p[i][1]]),'#888984','concrete')
   for(const [i,r] of edges.entries()){
@@ -538,7 +538,7 @@ function campusWing(g,b){
     Q(0,w,-6,h,0,wall,chem?'stone':'concrete')
     B(m,h-.03,0,w+.12,.19,.45,chem?trim:slate)
     if(w<2.3)continue
-    if(geo&&[4,8,12].includes(i)){geogWest(g,r,i,y,h);continue}
+
     if(lsk&&i===10){klinckDock(g,r,y,h);continue}
     // Inset mullions, transoms and drip sill.
     function pane(x,f,width,H,d,n=3,rows=2,frame=trim,glass='#445962'){
@@ -585,6 +585,7 @@ function campusWing(g,b){
       stone(x,f+1.44,d+.21,.14,2.88,.22,trim)
       arch(x,f+2.85,R+.24,.62,d+.22,.33)
     }
+    // Alternate deep bay windows with narrower flush openings and a high stone attic.
     function lights(x,f,W,H,d,n){
       Q(x-W/2,x+W/2,f,f+H,d,'#343c41','darkglass')
       for(let j=0;j<=n;j++){
@@ -596,6 +597,7 @@ function campusWing(g,b){
       for(const a of [f,f+H])stone(x,a,d+.042,W+.31,.16,.32,trim)
     }
     if(chem&&i<=4){
+      // Main Mall end of the North Wing is uninterrupted light brick above a concrete base.
       Q(0,w,-4,h,.035,'#d8d9da','brick')
       B(m,.32,.071,w,2.31,.13,'#bbbcb7','concrete')
       if(i===3){
@@ -623,6 +625,7 @@ function campusWing(g,b){
           B(m+s*6.45,h/2,1,.104,h,.109,'#416861')
           for(const f of [12.11,17.57])B(m+s*6.45,f,1.13,.55,.38,.52,'#507971')
         }
+        // Faceted oriel above the portal, carried on corbel courses.
         for(let j=0;j<4;j++)stone(m,4.97+.19*j,1.09+j*.17,2.42+.49*j,.21,.72+.33*j,trim)
         stone(m,11.57,1.62,3.16,11.92,1.78)
         for(const s of [-1,1]){
@@ -736,6 +739,7 @@ function campusWing(g,b){
       const left=i===1,mid=i===5,dx=w/(left?9:mid?4:i===9?11:1)
       const x0=22.28
       if(left){
+        // Four storeys to the east of the change in floor heights.
         const f=8.43,t=(h-f-.96)/2
         for(let j=0;j<9;j++){
           const a=j*dx,c=a+dx/2
@@ -793,21 +797,21 @@ function campusWing(g,b){
       }
       continue
     }
-    const levels=chem||lsk?4:2,dx=w/Math.max(1,Math.round(w/(geo?5.76:6.19)))
+    const levels=chem||lsk?4:2,dx=w/Math.max(1,Math.round(w/(6.19)))
     for(let j=dx/2;j<w;j+=dx){
       for(let k=0;k<levels;k++){
         const f=h-(levels-k)*(chem?4.63:lsk?4.27:4.41)+.19
-        pane(j,f,dx*(geo?.79:chem?.62:.68),chem?3.5:2.87,.11,dx>4?4:2,chem?4:3)
+        pane(j,f,dx*(chem?.62:.68),chem?3.5:2.87,.11,dx>4?4:2,chem?4:3)
       }
     }
     if(!chem&&!hen&&!lsk){
       B(m,h*.45,.03,w,.21,.28,'#9d9988')
       if(w>12){
-        const e=geo&&i===17||!geo&&i===15
+        const e=i===15
         if(e){
           stone(m,h*.5+.42,.28,4.64,h+1.22,.82,wall)
           pane(m,h-3.76,2.85,2.77,.74,4,3)
-          entry(m,.76,3.47,geo?'GEOGRAPHY':'MATHEMATICS ANNEX')
+          entry(m,.76,3.47,'MATHEMATICS ANNEX')
         }
         for(let k=0;k<2;k++)stone(k?w-1.39:1.39,h+.31,0,2.73,.69,.42,wall)
       }
@@ -820,6 +824,7 @@ function davidLam(g,b){
   const p=b[3][0].map(uv),y=g.ground(...xy(-498,-85))+.08
   const {block:B,bar,P}=facade(g,line([0,0],[1,0]),y)
   const brick='#af8e7e',night='#302f31',glass='#395d63',rim='#938376'
+  // Project the two occupied storeys over the open east arcade.
   B(-500.73,2,-51.1,29.47,9,33.14,night,'concrete')
   B(-498.8,6.59,-51,33.34,.61,33.33,rim,'concrete')
   B(-498.8,12.68,-51,32.39,12.02,32.31,brick,'brick')
@@ -1023,18 +1028,21 @@ function curtain(g,r,lo,hi,art=false){
     if(art)B(w/2,t-.72,-.1,w,.043,.17,ink)
   }
 }
+// Each module has its own spandrel, recessed light, opening sash and reveal.
 // Group offsets by floor pairs so the vertical slots step sideways on Oak.
-function residence(g,l,r,a,b,datum,levels,kind,faces=[0,1,2,3]){
+function residence(g,l,r,a,b,datum,levels,kind,faces=[0,1,2,3],upperOnly=kind==='spruce'){
   const top=datum+levels*3.08,oak=kind==='oak'||kind==='spruce',dark=kind==='cedar'
   const tints=oak?['#e6e5de','#edece5','#dfdfdc','#eae9e4']:dark?['#535459','#626368','#696a6d','#575961']:['#abaeb0','#77797d','#d4d2cb','#969699','#656970','#bfc1be']
+  if(!upperOnly){
   mass(g,l+.24,r-.24,a+.24,b-.24,77,datum,'#263c40')
   mass(g,l-.25,r+.25,a-.25,b+.25,datum-.24,datum,'#965633','wood')
+  }
   mass(g,l,r,a,b,datum,top,tints[0],'metal')
   mass(g,l-.05,r+.05,a-.05,b+.05,top,top+.14,'#707579','metal')
   for(const [f,e] of edgesOf(l,r,a,b).entries()){
     if(!faces.includes(f))continue
     const {panel:Q,P}=facade(g,e,0),w=e.L,n=Math.round(w/(oak?3.46:2.97)),dx=w/n
-    curtain(g,e,Math.min(...[0,w,w/2].map(x=>g.ground(...e.at(x))))-.7,datum-.23)
+    if(!upperOnly&&!(l===-676.9&&f===1))curtain(g,e,Math.min(...[0,w,w/2].map(x=>g.ground(...e.at(x))))-.7,datum-.23)
     for(let i=0;i<n;i++){
       const x=i*dx,h=i*23+f*7+levels
       for(let j=0;j<levels;j++){
@@ -1042,7 +1050,7 @@ function residence(g,l,r,a,b,datum,levels,kind,faces=[0,1,2,3]){
         const left=x+(oak?([.54,.12,.39,.13][k%4]):.14+(k%3)*.070)*dx
         const right=left+dx*(oak&&i%9===5&&left-x<dx*.3?.58:oak?.297:.412)
         Q(x+.012,x+dx-.012,z+.013,z+3.067,.049,tints[(h+Math.floor(j/3)*5)%tints.length])
-        if(kind==='spruce'&&f===1&&i!==1)continue
+        if(kind==='spruce'&&f===3&&i>=3)continue
         Q(left,right,z,z+3.08,.071,'#45494d')
         Q(left+.059,right-.058,z+.46,z+2.86,.086,['#70878a','#829296','#566975','#667780'][(i*11+j*3+f)%4],'glass')
         Q(left+.239,left+.278,z+.46,z+2.86,.102,ink)
@@ -1086,12 +1094,8 @@ function commonsWest(g,b){
   hoops(g,line([-734.9,111],[-738.8,111]),4)
 }
 function commonsEast(g){
-  const face=line([-622.13,126.68],[-622.13,157.08])
-  entryGlass(g,face,19.4,level(g,-622.13,146.08),'SPRUCE HOUSE',6.7)
-  paving(g,-628,-622,143.6,148.6,'#d2cbbc')
-  hoops(g,line([-624.1,131],[-624.1,140]),8)
-  residence(g,-622.13,-607.8,126.68,157.08,93.08,14,'spruce')
-  residence(g,-607.79,-588.25,142.3,157.09,93.08,5,'maple',[0,1,2])
+  residence(g,-622.13,-607.8,126.68,157.08,96.16,13,'spruce')
+  residence(g,-607.79,-588.25,142.3,157.09,96.16,4,'maple',[0,1,2],true)
   mass(g,-621.92,-579,114,126.67,85,106.02,'#48545c','brick')
   const e=line([-579,113.69],[-622.2,113.69])
   curtain(g,e,86.34,106.06,true)
@@ -1139,6 +1143,7 @@ function oakGarden(g){
   const {block:B,P}=site(g)
   paving(g,-739.9,-725,75,88.8,'#898d6f','turf',.11)
   paving(g,-733.32,-730.68,73,93.21,'#d5cfc0','pavers',.158)
+  // Staggered flagstones with grass joints around the four planted seats.
   for(let i=0;i<19;i++)for(let j=0;j<17;j++){
     const x=-739.48+i*.738+.17*(j%2),z=75.5+j*.76
     if(Math.abs(x+732)<1.67)continue
@@ -1183,6 +1188,7 @@ function oakGarden(g){
     if(j<25)grasses(g,-740+j*.47,89.23+.18*Math.cos(j),j)
   }
   for(const x of [-698,-681,-716,-706,-676])orchard(g,x,79,3)
+  // West Mall sculpture, yellow uprights with an ochre return.
   const Y=level(g,-651,88.8)
   B(-651,Y+.55,88.8,9.1,1.65,1.29,'#dc880c')
   for(const s of [-1,1])B(-651+s*2.28,Y+2.49,88.8,1.66,2.32,1.06,'#ffbf0d')
@@ -1242,6 +1248,7 @@ function jackBell(g,b){
     }
   }
 }
+// Education courtyard, classrooms and library
 function education(g){
   const {block:B,bar,P}=site(g),white='#e1e3df',silver='#929b9e',frame='#6a767e'
   function wing(l,r,a,b,y,t,n,braced=false){
@@ -1278,6 +1285,7 @@ function education(g){
   wing(-515.16,-488.61,145,194.02,94.41,107.15,3)
   wing(-519.2,-473.32,203,215.89,95.02,105.09,2)
   wing(-503.8,-496.84,194.01,202.99,94.95,104.44,2)
+  // Keep the angled outline of the west lecture rooms.
   const back=[[-515,163],[-523,161],[-521,149],[-536,145],[-550,149],[-550,165],[-548,174],[-551,180],[-546,180],[-545,192],[-536,194],[-527,192],[-522,173],[-524,170],[-515,170]]
   for(const t of ShapeUtils.triangulateShape(back.map(a=>new Vector2(...a)),[]))
     g.tri(t.map(i=>P(back[i][0],104.26,back[i][1])),'#aeb0ae','concrete')
@@ -1351,6 +1359,8 @@ function education(g){
       B(-475.43,97.52+j*.089,z,r,.091,r,j===0?ink:'#ebe9d6',j===0?'metal':'light')
     }
   }
+  // Angus already has a concrete brise-soleil and setback glazed crown.
+  // Reveal the fins at the south corner, then curve the timber ribbons on the lawn.
   for(let i=0;i<=21;i++)B(-535.81+i*1.49,119.96,60.08,.061,5.04,.67,'#82b5b9','glass')
   const node=(i,j)=>{
     const a=(i/27-.5)*2.63,t=j/6
@@ -1502,6 +1512,7 @@ function wmSeat(g,e,x,d){
 }
 function westParkade(g,b){
   const blue='#215797',slab='#afafaa',grey='#777b79',{block:B,bar,sign}=site(g)
+  // Split-level garage. Open perimeter, inset shadow walls, piers, downstands and soffit tubes.
   const packs=[[-740,-704.6,193.6,264.76,5,82.23,[3]],[-734.83,-704.6,264.74,278.45,4,82.23,[1,3]],
     [-735.26,-704.6,180.3,193.6,5,82.23,[0,3]],[-704.6,-675,186,273,5,83.68,[0,1,2]],[-675,-669.86,199.2,259.3,5,83.68,[0,1,2]]]
   for(const [l,r,a,z,count,y,faces] of packs){
@@ -1528,6 +1539,7 @@ function westParkade(g,b){
     }
   }
   for(const v of [193.52,264.87])for(let i=0;i<5;i++)B(-737.4,82.1+3.13*i,v,5.2,1,.28,slab,'concrete')
+  // Corrugated pitched canopy and exposed triangulated outriggers at the south end.
   const e=line([-734.84,264.92],[-734.84,275.08]),f=facade(g,e,83.38)
   const Z=d=>4.79-.176*d
   for(let j=0;j<34;j++){
@@ -1559,7 +1571,7 @@ function westParkade(g,b){
 function swingSpace(g,b){
   const es=wmEdges(b),bone='#f1ece2',frame='#ced5d6',sky='#344e6b'
   mass(g,-664.94,-640.35,198.63,222,84,103.7,bone)
-  mass(g,-665,-646.85,195.43,199.2,84,103.57,'#d1c9bb')
+  mass(g,-655.38,-646.85,195.46,199.2,84,103.57,'#d1c9bb')
   mass(g,-669.65,-647.3,223.9,265.08,83,101.62,'#d5cfc1')
   mass(g,-665,-644.97,221.99,224,84,101.6,bone)
   mass(g,-660,-650,225,249,101,104,'#b4afa5')
@@ -1579,6 +1591,7 @@ function swingSpace(g,b){
   entryGlass(g,face,2.02,86.35,'2175   WEST MALL',8.6,3.19)
   B(2,3.68,1.61,8.8,.28,3.48,bone)
   sign('SWING',5.01,1.75,.26,1.39,.58,'#16334b')
+  // Crossed flights are recessed behind a separate transparent front curtain.
   const e=es[8],w=e.L,t=facade(g,e,86.48)
   t.block(w/2,10.45,-4.78,w,23.5,.32,'#243348')
   for(let j=0;j<5;j++){
@@ -1640,63 +1653,8 @@ function swingSpace(g,b){
   crossing.block(.288,3.13,.12,.096,.1,.06,ink)
   for(let i=0;i<8;i++)paving(g,-635.9+i*.93,-635.44+i*.93,265.2,267.6,'#ecebdc','concrete',.133)
 }
-function kennyWest(g,b){
-  const es=wmShell(g,b,102.1,'#b6ad9d'),wall='#b3ab9e'
-  mass(g,-604,-572,175,219,101.8,107.42,'#b6afa3')
-  mass(g,-601,-589,186,203,107.2,110.4,'#999387')
-  mass(g,-585,-579,169,213,102,108.6,'#a79e92')
-  for(const i of [10,11,13,22,5,1,6]){
-    const e=es[i],w=e.L,f=facade(g,e,0)
-    for(let j=0;j<3;j++){
-      const y=89.12+j*4.18
-      wmRibbon(g,e,1,w-2,y,1.63,Math.round((w-2)/1.43),'#553e39',.098,'#393f44')
-      f.block(w/2,y+1.86,.17,w+.03,.45,.48,wall,'concrete')
-      f.block(w/2,y-.22,.18,w+.04,.36,.55,'#aaa596','concrete')
-    }
-    for(let x=1;x<w;x+=6.9)f.block(x,95.41,.019,.03,13.14,.066,'#908b80')
-  }
-  const e=es[10]
-  entryGlass(g,es[11],12,89.98,'DOUGLAS T. KENNY BUILDING',8.9)
-  wmMarker(g,-624,234,-1,'DOUGLAS T. KENNY','2136 WEST MALL')
-  for(let j=0;j<4;j++)orchard(g,-622,178+15*j,j)
-  for(let j=0;j<8;j++){
-    const v=176+j*7.35
-    const {block:B}=site(g)
-    B(-616.45,88.48,v,1.13,1.19,7.34,'#aba599','concrete')
-    for(let k=0;k<5;k++)shrub(g,-616.45,v+k*1.47-2.91,.73,.57,j+k,89.06)
-  }
-  paving(g,-628,-595,236.3,239.24,'#b9b5ab')
-  paving(g,-627,-617,164,166.17,'#c0bbae')
-  for(let i=0;i<3;i++)wmSeat(g,e,11+i*14,11.2)
-}
-function continuingEd(g,b){
-  const es=wmShell(g,b,96.6,'#d7d0bd','concrete','#69777b')
-  for(const [i,e] of es.entries()){
-    if(e.L<5)continue
-    const w=e.L,n=Math.floor(w/3.51),dx=w/n,f=facade(g,e,0)
-    for(let j=0;j<n;j++){
-      const x=dx*(j+.5)
-      if(i===24&&Math.abs(x-9)<3.8)continue
-      for(let k=0;k<3;k++){
-        const y=87.26+k*3.1
-        wmRibbon(g,e,x-dx*.35,dx*.7,y,1.77,2,'#b5c7bf',.078,'#41636a')
-        f.block(x,y-.13,.15,dx*.72,.18,.35,'#92a39a','concrete')
-      }
-    }
-    f.block(w/2,96.53,.16,w+.18,.39,.69,'#597777')
-  }
-  const e=es[24],{block:B}=facade(g,e,86.46)
-  for(let i=0;i<5;i++)wmRibbon(g,e,5.3,7.35,86.51+i*1.94,1.9,5,'#a9bdb7',.197,'#40717a')
-  for(let j=0;j<=5;j++)B(5.3+j*1.47,4.99,.32,.09,10.08,.15,'#c9cdc7')
-  entryGlass(g,line([-640.7,158.8],[-640.7,142.4]),8.97,86.47,'CONTINUING STUDIES',7.44,2.14)
-  for(const x of [5.62,12.35])B(x,1.61,1.91,.197,3.28,.18,'#447571')
-  mass(g,-689,-666,160.28,169,96.5,98.12,'#92968f')
-  paving(g,-640.13,-636,147.31,153.06,'#ccc6b5')
-  wmMarker(g,-638.63,155,1,'CONTINUING STUDIES','2121 WEST MALL')
-  hoops(g,line([-639,175],[-639,162]),10)
-  for(const z of [138,179])orchard(g,-638.72,z,3)
-}
 function alcove(g){
+  // A shallow projecting glazed bay lets the seats and pendant lights be seen at street level.
   const e=line([-641.86,69.05],[-641.86,54.61]),y=level(g,-641.86,61.83)
   const {block:B,panel:Q,sign}=facade(g,e,y)
   B(8.85,.03,1.14,8.69,.32,2.69,'#ac9c85','wood')
@@ -1799,192 +1757,6 @@ function klinckDock(g,e,y,h){
   paving(g,-627.54,-616,-74.7,-49.32,'#827f7b','busway')
   for(let v=-73;v< -49;v+=3.1)paving(g,-624.7,-619.6,v,v+.084,'#dbd7c8','concrete',.128)
 }
-function geogWest(g,e,i,y,h){
-  const {block:B,panel:Q,bar,sign,P}=facade(g,e,y),w=e.L,m=w/2,wall='#bcbdb9',edge='#efeddf'
-  const long=i===8,n=long?13:2,dx=(w-(long?1.45:2.54))/n
-  if(!long){
-    g.tri([P(0,h,.02),P(m,h+.78,.02),P(w,h,.02)],wall,'concrete')
-    for(const x of [0,w])bar([x,h,.06],[m,h+.8,.06],.199,'#4a5558')
-  }else for(const x of [7,23,37])B(x,h+.095,.04,3.32,.38,.44,'#7a8181')
-  for(let j=0;j<n;j++){
-    const x=(long?.72:1.27)+(j+.5)*dx,k=long?2:3,a=long?.961:1.065
-    for(let floor=0;floor<2;floor++){
-      const z=1.35+floor*4.07
-      if(long&&floor&&j===12)continue // upper landing doors occupy this bay
-      if(long&&!floor&&(j===1||j===11)){
-        B(x,1.43,.08,1.8,2.93,.18,ink)
-        B(x,1.39,.22,1.55,2.68,.21,'#414943','wood')
-        B(x,2.02,.348,1.17,1.07,.09,'#475961','darkglass')
-        B(x,3.01,.96,2.85,.158,2.1,ink)
-        B(x,2.91,1.33,.98,.064,.23,glow,'light')
-        for(const s of [-1,1]){
-          B(x+s*.135,1.04,.37,.036,.48,.057,steel)
-          bar([x+s*1.29,2.34,.1],[x+s*1.29,2.93,1.58],.052,ink)
-        }
-        B(x,.11,.37,1.94,.2,.83,'#8e908c','concrete')
-        continue
-      }
-      // Stone surrounds enclose the recess. The back is a single panel,
-      // with slim glazing bars instead of a separate solid for each muntin.
-      Q(x-k*a/2,x+k*a/2,z,z+2.5,.025,edge,'stone')
-      for(const s of [-1,1])B(x+s*(k*a/2+.023),z+1.25,.102,.104,2.5,.22,edge,'stone')
-      B(x,z+2.54,.109,k*a+.15,.144,.24,edge,'stone')
-      for(let l=0;l<k;l++){
-        const t=x+(l-(k-1)/2)*a
-        Q(t-a*.46,t+a*.46,z+.04,z+2.46,.043,ink)
-        Q(t-a*.415,t+a*.415,z+.11,z+2.39,.055,'#394957','darkglass')
-        for(const v of [1.3,1.86])B(t,z+v,.081,a*.88,.039,.038,ink)
-        for(const s of [-1,1])Q(t+s*a*.142-.016,t+s*a*.142+.016,z+1.3,z+2.42,.086,ink)
-      }
-      B(x,z-.048,.11,k*a+.36,.151,.36,edge,'stone')
-      Q(x-k*a/2-.111,x+k*a/2+.111,z-.19,z-.116,.008,'#86847e','concrete')
-    }
-  }
-  if(!long){
-    for(let j=0;j<12;j++)shrub(g,...uv(e.at(.3+.88*j,2.41)),1.42,1.29+.09*(j%4),j)
-    return
-  }
-  for(const x of [3.88,15.45,27.13,38.7])B(x,h/2,.124,.105,h,.145,'#535a58')
-  const x=41.5
-  // Extend the exterior flight to the actual ground and keep the walkway
-  // through the supports unobstructed at the main entrance.
-  const extra=Math.max(0,Math.min(11,Math.ceil((1.04+y-g.ground(...e.at(33.9,1.89)))/.163)))
-  for(let j=-extra;j<21;j++){
-    const x=35.8+j*.315,y=1.08+j*.163
-    const p=(u,t,d)=>P(x+u,y+t,1.89+d)
-    const slab=(a,b,c,d,uv)=>g.quad([a,b,c,d],'#aaa9a5','concrete',uv)
-    slab(p(-.165,.0935,-.88),p(.165,.0935,-.88),p(.165,.0935,.88),p(-.165,.0935,.88),[0,0,0,-1,0,-1,0,0])
-    slab(p(-.165,.0935,-.88),p(-.165,-.0935,-.88),p(-.165,-.0935,.88),p(-.165,.0935,.88),[0,0,0,-1,0,-1,0,0])
-    for(const d of [-.88,.88])slab(p(-.165,.0935,d),p(.165,.0935,d),p(.165,-.0935,d),p(-.165,-.0935,d))
-    slab(p(-.165,-.0935,-.88),p(.165,-.0935,-.88),p(.165,-.0935,.88),p(-.165,-.0935,.88))
-    slab(p(.165,.0935,-.88),p(.165,-.0935,-.88),p(.165,-.0935,.88),p(.165,.0935,.88))
-  }
-  for(const d of [1.12,2.65]){
-    const s=35.65-extra*.315,base=1.05-extra*.163
-    bar([s,base,d],[42.29,4.44,d],.26,'#a6a6a2','concrete')
-    bar([s,base+1.04,d],[42.29,5.48,d],.062,ink)
-    const n=Math.ceil((42.29-s)/1.14)
-    for(let j=0;j<=n;j++)B(s+(42.29-s)*j/n,base+.52+(4.44-base)*j/n,d,.064,1.09,.064,ink)
-  }
-  B(44.48,4.37,1.48,4.57,.22,3.1,wall,'concrete')
-  for(const t of [43.24,46.25]){
-    const ground=g.ground(...e.at(t,2.65))-y
-    B(t,(4.26+ground)/2,2.65,.21,4.31-ground,.21,ink)
-    B(t,ground+.15,2.65,.39,.35,.39,'#94938b','concrete')
-  }
-  for(const level of [4.98,5.48]){
-    bar([42.29,level,2.65],[46.62,level,2.65],.055,ink)
-    bar([46.62,level,2.65],[46.62,level,.09],.055,ink)
-  }
-  for(let j=1;j<=4;j++)B(42.29+j*1.0825,4.98,2.65,.057,1.04,.057,ink)
-  for(const d of [.09,1.36])B(46.62,4.98,d,.057,1.04,.057,ink)
-  B(44.41,5.66,.165,1.91,2.51,.19,ink)
-  for(const s of [-1,1]){
-    Q(44.41+(s<0?-.87:.055),44.41+(s>0?.87:-.055),4.63,6.75,.28,'#486268','warmglass')
-    B(44.41+s*.138,5.47,.34,.048,.63,.086,steel)
-  }
-  B(44.44,7.07,1.34,3.31,.151,2.95,ink)
-  B(44.44,6.95,1.63,1.64,.094,.27,glow,'light')
-  const near=facade(g,e,g.ground(...e.at(x,7.3)))
-  near.bar([x,2.04,6.71],[x,.9,9.96],.06,ink)
-  for(const d of [6.71,8.28,9.96])near.block(x,1.53-(d-6.71)*.35,d,.063,1.09,.063,ink)
-  for(let j=0;j<36;j++){
-    const t=1+j*1.31
-    if(Math.abs(t-x)>2.2)shrub(g,...uv(e.at(t,7.85)),1.11,1.29,j)
-  }
-  wmMarker(g,-625,-127,-1,'GEOGRAPHY','1984 WEST MALL')
-  for(const v of [-157,-138,-118])orchard(g,-622.9,v,Math.abs(v))
-}
-function ponderOffice(g,b){
-  const letter=b[0].slice(-1),one=letter==='G',y=Math.max(...b[3][0].map(a=>g.ground(...a)))+.2
-  const wall=({A:'#978d79',B:'#8c6d5a',C:'#948876',E:'#a48c73',F:'#97958a',G:'#85745f'})[letter]
-  const t=y+(one?3.72:6.81),es=wmShell(g,b,t,wall,'wood','#596164')
-  const door=letter==='B'?0:letter==='A'?10:es.indexOf(es.reduce((a,b)=>a.L>b.L?a:b))
-  for(const [i,e]of es.entries()){
-    const w=e.L
-    if(w<5)continue
-    const f=facade(g,e,0),n=Math.max(1,Math.floor(w/3.1)),dx=w/n,mid=(Math.floor(n/2)+.5)*dx
-    f.block(w/2,t,.19,w+.35,.31,.99,'#53524c','wood')
-    for(let j=0;j<n;j++){
-      const x=dx*(j+.5)
-      for(let k=0;k<(one?1:2);k++){
-        if(i===door&&!k&&Math.abs(x-mid)<2.12)continue
-        wmRibbon(g,e,x-dx*.376,dx*.752,y+.84+3.18*k,1.64,2,'#ece4cc',.11,'#42564e')
-      }
-      f.block(dx*j,y+3,.089,.085,one?1.1:6.83,.18,'#574e46','wood')
-    }
-    if(i===door)entryGlass(g,e,mid,g.ground(...e.at(mid)),letter==='A'?'PONDEROSA   A   /   2011':'PONDEROSA   ANNEX   '+letter,4.68,1.74)
-  }
-  if(letter==='B'){
-    wmGable(g,-655,-642,-45.3,-2.88,t,1.51,'#606260',wall)
-    for(const v of [-39,-32,-15,-8])orchard(g,-639.6,v,45+v)
-    paving(g,-642,-636,-27,-21,'#b9b5a6')
-    wmMarker(g,-638,-20,1,'PONDEROSA ANNEX B','2029 WEST MALL')
-  }
-  if(letter==='A'){
-    wmGable(g,-76,-62.5,-670.68,-646.41,t,1.82,'#5e6862',wall,true)
-    paving(g,-644,-637,-73,-67,'#c2bfb7')
-    wmMarker(g,-639,-65,1,'PONDEROSA ANNEX A','2011 WEST MALL')
-  }
-}
-function westAnnex(g,b){
-  const es=wmShell(g,b,89.68,'#927763','wood','#5a5650')
-  wmGable(g,-659.03,-643.51,-242.35,-161.94,89.66,1.69,'#515253','#7d6856')
-  for(const [i,e] of es.entries()){
-    const w=e.L,n=i%2?4:20,dx=w/n,f=facade(g,e,82.27)
-    for(let j=0;j<n;j++){
-      const x=(j+.5)*dx
-      for(let k=0;k<=1;k++){
-        if(!i&&!k&&[3,10,16].includes(j)){
-          entryGlass(g,e,x,g.ground(...e.at(x)),j===10?'WEST MALL ANNEX':'1933   WEST MALL',4.23,2.45)
-          paving(g,-643.49,-637.21,-161.87-x-1.79,-161.87-x+1.79,'#beb9b0')
-          continue
-        }
-        wmRibbon(g,e,x-dx*.39,dx*.78,83.33+3.41*k,1.94,3,'#e1ded2',.11)
-        f.block(x,2.54+k*3.41,.19,dx*.78,.068,.075,pale)
-      }
-      f.block(j*dx,3.29,.13,.143,8.01,.26,'#5a4636','wood')
-    }
-    for(const y of [.21,3.65,7.16])f.block(w/2,y,.18,w+.25,.245,.47,'#513f30','wood')
-    if(i!==0)continue
-    for(let j of [2,9,15]){
-      const x=j*dx
-      f.block(x+dx,3.67,1.31,dx*2.05,.31,2.68,'#80634b','wood')
-      wmRail(g,e,x,x+2*dx,86.07,2.58)
-      for(let k=0;k<3;k++)f.block(x+k*dx,3.6,2.53,.195,7.4,.19,'#524537','wood')
-      f.block(x+dx,7.32,1.49,dx*2.12,.21,3.08,'#504e4a')
-    }
-  }
-  wmMarker(g,-638.5,-200,1,'WEST MALL ANNEX','1933 WEST MALL')
-  hoops(g,line([-639.5,-191],[-639.5,-178]),12)
-  for(const v of [-238,-218,-191,-168])orchard(g,-640.46,v,250+v)
-}
-function audAnnex(g,b){
-  const road=b[3][0].length===4,es=wmShell(g,b,91.1,'#c0b9a4','concrete','#777573')
-  for(const [i,e]of es.entries()){
-    const w=e.L
-    if(w<4)continue
-    const n=Math.floor(w/3.51),dx=w/n,f=facade(g,e,83)
-    for(let j=0;j<n;j++){
-      const x=dx*(j+.5)
-      for(let k=0;k<2;k++){
-        if(road&&i===2&&!k&&Math.abs(x-11)<3.9)continue
-        wmRibbon(g,e,x-dx*.36,dx*.72,84.09+3.82*k,2.31,3,'#dedcc9')
-        f.block(x,2.62+3.82*k,.21,dx*.72,.07,.11,pale)
-      }
-    }
-    f.block(w/2,7.94,.11,w+.25,.34,.51,'#66665a')
-  }
-  if(road){
-    const e=es[2],f=facade(g,e,83)
-    entryGlass(g,e,11,83,'UNIVERSITY TRANSITION PROGRAM',7.51)
-    f.sign('1924   WEST MALL    /    240-D',11,4.08,.35,5.62,.44,'#18324a')
-    for(const x of [7.48,14.51])f.block(x,1.6,2.1,.23,3.21,.24,'#dedac9','concrete')
-    paving(g,-628,-621.41,-208.1,-203,'#cbc5b4')
-    wmMarker(g,-625.4,-201.84,-1,'AUDITORIUM ANNEX','1924 WEST MALL')
-    for(const v of [-211,-198])orchard(g,-624,v,216+v)
-  }
-}
 function firstNations(g,b){
   if(b[3][0].length<20){
     const es=wmShell(g,b,86.86,'#80563e','wood','#585554')
@@ -2045,11 +1817,13 @@ function firstNations(g,b){
 function intHouse(g,b){
   const c='#dfd9c9',navy='#334147',rail='#526367',y=79.59
   const {block:B}=site(g),es=wmEdges(b)
+  // Recessed plinth, taller north hall and continuous projecting balcony.
   mass(g,-698.45,-672.54,-425.86,-406,77.63,y+9.56,'#485355')
   mass(g,-699.98,-671.24,-427.95,-404.68,y+9.48,y+9.91,c)
   mass(g,-699.6,-671.58,-427.54,-404.92,y+9.91,y+10.07,'#747775')
   mass(g,-696,-686,-421,-410,y+10.07,y+10.63,'#8c9188')
   for(let i=0;i<4;i++){
+    if(i===0||i===3)continue
     const e=es[i],w=e.L,n=i%2?7:5,dx=w/n,{block:D,panel:Q}=facade(g,e,y)
     const north=i===1
     for(let j=0;j<n;j++){
@@ -2072,16 +1846,14 @@ function intHouse(g,b){
       for(let j=0;j<63;j++)D(.19+.417*j,3.98,2.06,.034,1.105,.041,rail)
     }
   }
-  entryGlass(g,es[0],7.38,y,'INTERNATIONAL HOUSE',8.24,4.14)
-  for(const v of [-409.62,-417.12])B(-668.63,y+1.54,v,.19,3.34,.19,c)
-  paving(g,-672.42,-657,-418,-409,'#b1ada0')
+  paving(g,-672.42,-658,-417.33,-413.48,'#b1ada0')
   paving(g,-662,-658,-413,-383,'#b4b0a6')
   paving(g,-662,-634.84,-386,-382.93,'#b4b0a6')
-  wmMarker(g,-662.8,-407,1,'INTERNATIONAL HOUSE','1783 WEST MALL')
+
   for(let j=0;j<3;j++){
     const v=-421.62+j*1.61
     B(-665.4,y+3.31,v,.058,7.26,.061,steel)
-    B(-665.4,y+6.29,v+.581,.058,.76,1.16,['#95322f','#294a73','#528e8b'][j])
+    B(-665.4,y+6.94,v,.108,.111,.108,steel)
   }
   for(let k=0;k<12;k++)shrub(g,-697.71+k*2.1,-405.27,1.14,.91,k)
   for(let i=0;i<3;i++)orchard(g,-660-i*4,-423-i*2,i)
@@ -2109,6 +1881,7 @@ function liuWest(g,b){
     for(let x=.13;x<w;x+=3.02)B(x,5.27,.183,.129,10.54,.25,carbon)
   }
   for(const i of [3,19])wmRibbon(g,es[i],0,es[i].L,y,7.82,6,silver)
+  // Segmental glazing, projecting eave and radial glulam structure of the meeting room.
   const {P,bar,block:B}=site(g),x=-728.44,v=-386.16
   function q(j,r,h){return [x+r*Math.cos(j*Math.PI/14),y+h,v+r*Math.sin(j*Math.PI/14)]}
   for(let j=0;j<28;j++){
@@ -2139,6 +1912,7 @@ function liuWest(g,b){
   for(const d of [6.6,10.7])wmSeat(g,es[0],3.79,d)
   for(let j=0;j<7;j++)orchard(g,-710.2+j*3.65,-376.13-2.34*Math.sin(j),j)
 }
+// Lower Mall yard. The wire panels terminate at a clear opening on the service lane.
 function lowerYard(g,b){
   const es=wmShell(g,b,90.16,'#d9d8d3','concrete','#84898b'),{block:B,bar}=site(g)
   const e=es[7],f=facade(g,e,83.58)
@@ -2174,3 +1948,7 @@ function lowerYard(g,b){
   a.sign('DO NOT ENTER',3.28,1.63,.119,.94,.53,'#b33329')
   for(let j=0;j<5;j++)shrub(g,-742.45,277.81+j*.79,.63,.61,j)
 }
+
+export const walks=createDistrict({facade,uv,shrub,grasses,wmShell,site,level,paving,orchard,xy,line,
+ wmEdges,wmRail,mass,edgesOf,ShapeUtils,Vector2,wmMarker,commonsEast,wmRibbon,glow,steel,intHouse,swingSpace});
+Object.assign(avenueSites,walks.sites);

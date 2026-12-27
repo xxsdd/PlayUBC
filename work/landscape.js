@@ -1,7 +1,7 @@
 import {mallFronts} from './mall-fronts.js';
 import {streetFurniture,installBoulevard} from './boulevard-landmarks.js';
 import {rows,xy} from './boulevard-plan.js';
-import {shopRow,avenueSites} from './boulevard-buildings.js';
+import {shopRow,avenueSites,walks} from './boulevard-buildings.js';
 import {installFlag} from './rose-flag.js';
 import * as T from 'three';
 import {pole,polePlace} from './rings-pole.js';
@@ -103,6 +103,7 @@ function architecture(scene){
     if(shell){
       const g=exchangeBuilder(scene,b);
       shell.draw(g,b);
+      walks.frontage(g,b);
       if(shell.flatRoof&&record?.equipment){
         roofFixtures(record,y,(x,y,z,yaw,w,h,d,k)=>g.box([x,y,z],[w,h,d],k===5?'#bdbab4':'#686c69','metal',yaw));
       }
