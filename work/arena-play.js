@@ -113,7 +113,8 @@ export function arenaPlay({scene,player,camera,walker,student,app,held,stop,view
         }
       }
       if(!self.hp){drop();deadlines={}}
-      if(me?.echo&&self.echo&&me.echo[3]!==self.echo[3])land();
+      if(me?.echo&&(self.echo?me.echo[3]!==self.echo[3]:self.cloneReady>at&&self.warp!==me.warp))land();
+      if(self.cloneReady>at)next.clone=0;
       me=self;
     }
     for(const event of data.events){
@@ -142,7 +143,7 @@ export function arenaPlay({scene,player,camera,walker,student,app,held,stop,view
     const pitch=key===id?player.pitch:action?Math.atan2(action.to[1]-action.from[1],Math.hypot(action.to[0]-action.from[0],action.to[2]-action.from[2])):0;
     const age=clockNow()-(action?.time??-Infinity);
     const motion=(delay,hold,end)=>fighter.shield?0:Math.max(0,Math.min(1,age/delay,(end-age)/(end-hold)));
-    return {pitch,cast:T.MathUtils.clamp(1.4-(clockNow()-t)*5,0,1),
+    return {age,pitch,cast:T.MathUtils.clamp(1.4-(clockNow()-t)*5,0,1),
       flame:action?.kind==='flame'?motion(.09,.53,.93):0,
       burst:action?.kind==='burst'?motion(.22,.55,1.15):0,
       guard:Number(fighter.shield||key===id&&guard)};
@@ -157,6 +158,7 @@ export function arenaPlay({scene,player,camera,walker,student,app,held,stop,view
     if(!me?.hp||prompt||waiting)return;
     const activeEcho=me.echo&&me.cloneUntil>clockNow();
     if(action==='clone'&&activeEcho)action='swap';
+    if(action==='clone'&&me.cloneReady>clockNow())return;
     if(guard&&action!=='dodge'&&action!=='swap')return;
     if(action==='swap'&&(!activeEcho||me.swapReady>clockNow()))return;
     if(action==='bolt'&&(me.ammo===0||me.reloadUntil>clockNow()))return;

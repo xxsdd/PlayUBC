@@ -579,7 +579,7 @@ function setQuality(mode){
 const campusAPI=Object.freeze({
   joinGuest:room.joinGuest,setNickname:room.setNickname,sendChat:room.sendChat,chatHistory:room.chatHistory,
   graphics:()=>({...display.read(),quality:lightingBudget.quality,activeQuality:quality.active,
-    fpsLimit:pace.limit,fpsTarget:pace.target,pressure:lightingBudget.pressure,
+    fps:pace.fps,fpsLimit:pace.limit,fpsTarget:pace.target,pressure:lightingBudget.pressure,
     qualityOptions:quality.options,pixelRatio:renderer.getPixelRatio()}),setQuality,
   snapshot,interiors:()=>interiors.state(),creations:community.list,searchPlaces:(text,limit)=>searchCatalog(landmarks,text,limit),teleportPlace,teleportPoint,
   drawNearby:(canvas,options)=>paintMap(canvas,player.p,player.yaw,options),
@@ -657,11 +657,13 @@ function showLocation(now){
 function syncHUD(state){
   locator.hidden=state.mapOpen||room.choosing;panel.hidden=!state.mapOpen;
   const road=state.street||'UBC Vancouver';if(streetSlot.textContent!==road)streetSlot.textContent=road;
-  const remaining=arena.timer,clock=remaining||state.clock,label=remaining?stadium:campusLabel;
+  const metric=pace.fps===null?'':' · '+pace.fps+' FPS';
+  const remaining=arena.timer,clock=remaining||state.clock;
+  const label=(remaining?stadium:campusLabel)+(state.online===null?metric:'');
   if(clockSlot&&clockSlot.textContent!==clock)clockSlot.textContent=clock;
   if(clockSummary&&clockSummary.textContent!==label)clockSummary.textContent=label;
   onlineSlot.parentElement.hidden=state.online===null;
-  const count=roomLabel(state.online);
+  const count=state.online===null?'':roomLabel(state.online)+metric;
   if(onlineSlot.textContent!==count)onlineSlot.textContent=count;
   if(!miniSlot||state.mapOpen)return;
   const p=state.position;
@@ -829,7 +831,7 @@ function frame(now){
     app.dispatchEvent(new Event('campus-painted'));
   }
   const pressure=lightingBudget.pressure;
-  pace.finish(performance.now()-frameStart);
+  pace.finish(performance.now()-frameStart,document.hidden);
   if(pressure!==lightingBudget.pressure&&(lightingBudget.quality==='auto'||lightingBudget.forceEco))resize();
   requestAnimationFrame(frame);
 }

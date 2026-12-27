@@ -34,6 +34,11 @@ test('reload, active echoes and cooldowns have independent room deadlines',()=>{
   assert.equal(read('flame',COOLDOWN.flame).timer,'');
   assert.equal(read('burst').sweep,0);
   assert.equal(skillReadout('bolt',f,now,ends).timer,'');
+  const swapped={...f,cloneUntil:0,cloneReady:now+ECHO_TIME};
+  const slot=skillReadout('clone',swapped,now+3,{});
+  assert.deepEqual([slot.lit,slot.cost,slot.timer,slot.sweep],[false,'25 MP','12.0',80]);
+  assert.equal(skillReadout('clone',swapped,now+15,{}).timer,'');
+  assert.equal(skillReadout('clone',f,now+3,ends).timer,'12.0');
 });
 test('an actual room charges the previewed cost for the caster and a single independent echo',()=>{
   for(const [action,cost] of [['bolt',0],['flame',25],['burst',60]]){

@@ -44,7 +44,7 @@ export function campusRoom(scene,bikes,readPose,fireworks,onClock,arena){
     next=0;
     return true;
   }
-  function chatHistory(){return history.map(m=>({...m}));}
+  function chatHistory(){return history.filter(m=>!muted.has(m.nickname.toLowerCase())).map(m=>({...m}));}
   function mute(name,on){
     const key=name.toLowerCase();
     if(on)muted.add(key);else muted.delete(key);

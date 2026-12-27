@@ -103,11 +103,12 @@ function perimeter(parent,clock){
 
 // Interlocking slate spines, held to the room's rectangular cover envelope.
 // Each cut is shared by its two neighbours so there are no shoot-through slits.
-function ridge(w,d,h,seed){
+function ridge(w,d,h,seed,slope){
   const pos=[],uv=[],ix=[];
   const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   const cuts=[-w/2];
-  while(w/2-cuts.at(-1)>1.53)cuts.push(cuts.at(-1)+.32+1.04*rnd());
+  // Keep roughly the same number of spines on the longer banks.
+  while(w/2-cuts.at(-1)>w*.21)cuts.push(cuts.at(-1)+w*(.045+.147*rnd()));
   cuts.push(w/2);
   const rake=(rnd()>.5?-1:1)*(.36+.42*rnd());
   const lean=cuts.map((x,i)=>{
@@ -181,8 +182,9 @@ function ridge(w,d,h,seed){
   for(const sign of [-1,1]){
     const dir=rnd()<.5?1:-1;
     const start=[-dir*w*(.19+.22*rnd()),h*(.36+.17*rnd()),sign*d*.24];
-    shoot(start,dir===1?.37:Math.PI-.37,.047,.22,sign,8,2);
+    shoot(start,dir===1?.37:Math.PI-.37,.047,h<1.2?.09:.22,sign,8,2);
   }
+  for(let i=0;i<pos.length;i+=3)pos[i+1]+=pos[i]*slope;
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
@@ -225,16 +227,16 @@ function bunkers(parent,clock){
         gl_FragColor=vec4(col,1.);
       `,{sky:{value:parent.parent.fog?.color||new T.Color(0xffffff)}});
     mat.transparent=false;mat.depthWrite=true;
-    const rock=place(parent,ridge(w,d,b.h,38+index*129),mat,7);
+    const rock=place(parent,ridge(w,d,b.h,38+index*129,b.d>b.w?-b.slope:b.slope),mat,7);
     rock.name='Stadium cover '+index;
-    rock.position.set(b.x,floorAt(b.x,b.z),b.z);
+    rock.position.set(b.x,b.y,b.z);
     rock.rotation.y=b.d>b.w?Math.PI/2:0;
     return mat.uniforms.strike.value;
   });
   return (p,time)=>{
     for(let i=0;i<WALLS.length;i++){
-      const {x,z,w,d,h}=WALLS[i];
-      if(Math.abs(p[0]-x)<w*.5+.12&&Math.abs(p[2]-z)<d*.5+.12&&p[1]<floorAt(x,z)+h+.18)
+      const {x,y,z,w,d,h,slope}=WALLS[i];
+      if(Math.abs(p[0]-x)<w*.5+.12&&Math.abs(p[2]-z)<d*.5+.12&&p[1]<y+h+slope*(w>d?p[0]-x:p[2]-z)+.18)
         walls[i].set(...p,time);
     }
   };
@@ -410,7 +412,7 @@ function doubles(parent,clock,student){
             const delta=Math.atan2(dx,dz)-yaw;
             facing+=Math.atan2(Math.sin(delta),Math.cos(delta))*weight;
           }
-          combat={pitch:Math.atan2(e.to[1]-e.from[1],Math.hypot(dx,dz)),
+          combat={age,pitch:Math.atan2(e.to[1]-e.from[1],Math.hypot(dx,dz)),
             cast:weight,guard:0,flame:e.kind==='flame'?weight:0,burst:e.kind==='burst'?weight:0};
           break;
         }

@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {Scene,PerspectiveCamera,Raycaster,Vector3,Mesh} from 'three';
 import {arenaWorld} from './arena-world.js';
 import {lightingBudget} from './lighting-budget.js';
-import {CENTER,WALLS,floorAt,WATCH} from './arena-rules.js';
+import {CENTER,WALLS,floorAt,WATCH,wallRange,walkArena} from './arena-rules.js';
 
 const [x,z]=CENTER;
 function setup(t,makeStudent){
@@ -29,15 +29,57 @@ test('the sculpted cover is continuous across the playable width of all sixteen 
     const length=Math.max(b.w,b.d);
     assert.ok(rock?.geometry.index);
     assert.equal(rock.position.y,floorAt(b.x,b.z));
-    for(const y of [.11,.9,1.58,b.h-.26]){
+    for(const y of [.11,.9,1.58,b.h-.26].filter(y=>y<=b.h-.25)){
       for(let j=0;j<=80;j++){
         const u=(j/80-.5)*(length-.04);
-        const origin=new Vector3(u,y,1).applyMatrix4(rock.matrixWorld);
+        const tilt=u*(b.d>b.w?-b.slope:b.slope);
+        const origin=new Vector3(u,y+tilt,2).applyMatrix4(rock.matrixWorld);
         const normal=new Vector3(0,0,-1).applyQuaternion(rock.quaternion);
         ray.set(origin,normal);
         assert.ok(ray.intersectObject(rock).length,'gap on wall '+i+' at '+u+', '+y);
+        assert.ok(wallRange(origin.toArray(),normal.toArray(),4)<2);
       }
     }
+  }
+});
+
+test('cover tracks the banks and low shelves let a standing fighter aim over them',t=>{
+  const {stage}=setup(t),ray=new Raycaster();
+  const low=WALLS.filter(b=>b.h<1.2);
+  assert.equal(low.length,6);
+  assert.ok(low.some(b=>b.y>floorAt(x,z)+2));
+  for(const [i,b] of WALLS.entries()){
+    const rock=stage.getObjectByName('Stadium cover '+i);
+    const across=b.w>b.d;
+    const dir=across?[0,0,1]:[1,0,0];
+    const half=Math.min(b.w,b.d)/2;
+    for(const sign of [-1,1])for(const ratio of [-.48,0,.48]){
+      const u=ratio*Math.max(b.w,b.d);
+      const X=b.x+(across?u:0),Z=b.z+(across?0:u);
+      const ground=floorAt(X,Z);
+      assert.ok(Math.abs(ground-b.y-b.slope*u)<.15);
+      const aim=dir.map(k=>k*sign);
+      const origin=[X-2*aim[0],0,Z-2*aim[2]];
+      assert.ok(walkArena(origin[0],origin[2]));
+      assert.ok(Math.abs(wallRange(origin,aim,4,.42)-(2-half-.42))<1e-6);
+      origin[1]=ground+.55;
+      assert.ok(Math.abs(wallRange(origin,aim,4)-(2-half))<1e-6);
+      origin[1]=floorAt(origin[0],origin[2])+1.35;
+      assert.equal(wallRange(origin,aim,4)===4,b.h<1.2);
+      ray.set(new Vector3(...origin),new Vector3(...aim));
+      assert.equal(ray.intersectObject(rock).length===0,b.h<1.2);
+    }
+  }
+});
+
+test('both spawns can reach the far side by either flank with two metres of clearance',()=>{
+  const path=[[0,-24],[-23,-20],[-37,-9],[-44,4],[-44,24],[-46,36],[-31,38],[-11,35],[-6,28],[0,24]];
+  for(const sign of [-1,1])for(let i=1;i<path.length;i++){
+    const [a,b]=path[i-1],[c,d]=path[i];
+    const start=[x+sign*a,0,z+sign*b],delta=[sign*(c-a),0,sign*(d-b)];
+    assert.equal(wallRange(start,delta,1,2),1);
+    for(let k=0;k<=100;k++)
+      assert.ok(walkArena(start[0]+delta[0]*k/100,start[2]+delta[2]*k/100,2));
   }
 });
 

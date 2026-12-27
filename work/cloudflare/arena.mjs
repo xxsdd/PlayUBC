@@ -145,6 +145,7 @@ function describe(f){
   return {x:round(f.x),y:round(f.y),z:round(f.z),yaw:round(yaw),hp,
     mp:Math.floor(f.mp),st:Math.floor(f.st),shield,kills,deaths,streak,respawn,protect,warp,
     cloneUntil:f.cloneUntil,...(f.echo&&{echo:f.echo,swapReady:f.ready.swap}),
+    ...(f.hp&&f.ready.clone>f.t&&{cloneReady:f.ready.clone}),
     ammo:f.ammo,reloadUntil:f.reloadUntil};
 }
 function exterior(pose){
@@ -210,7 +211,8 @@ export class Arena {
       const [echo]=echoOrigins(f,now);
       if(!echo||!walkArena(echo.x,echo.z))return;
       const from=[f.x,floorAt(f.x,f.z),f.z];
-      sendEcho(f,f.x,f.z,echo.yaw,now);
+      // Consume the echo atomically. Keep the original summon deadline.
+      f.echo=null;f.cloneUntil=0;
       f.x=echo.x;f.z=echo.z;f.y=echo.y;
       f.warp++;f.swapped=true;f.bank=0;f.shield=false;
       this.emit(f.id,seq,action,now,from,feet(f));

@@ -26,6 +26,22 @@ test('pace caps rendered frames, tracks display multiples and honours phone limi
   }
 });
 
+test('FPS counts finished frames, includes a stall and resets on suspension',()=>{
+  const {play,pace}=clock(false,'120');
+  play(144,.25);assert.equal(pace.fps,null);
+  play(144,1);assert.equal(pace.fps,72);
+  assert.equal(pace.target,120);
+  const counter=framePace({quality:'auto'});
+  for(const t of [0,10,20,30,40,500]){
+    assert.ok(counter.due(t,true));counter.finish(1);
+  }
+  assert.equal(counter.fps,10);
+  counter.due(520,false);counter.finish(1,true);
+  assert.equal(counter.fps,null);
+  for(let t=5000;t<=5520;t+=20){counter.due(t,true);counter.finish(2)}
+  assert.equal(counter.fps,50);
+});
+
 test('a single hitch, hidden tab and return from the map do not cause catch-up or quality loss',()=>{
   const {play,budget,pace}=clock();
   play(240,1);play(5,.2,200);play(240,1);

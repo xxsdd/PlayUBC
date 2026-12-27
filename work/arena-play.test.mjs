@@ -19,7 +19,7 @@ function client(){
   const arena=arenaPlay({
     player,camera,app:{classList:{add:noop,remove:noop},focus:noop},
     walker:{group:{visible:true}},sound:{combat:e=>cues.push(e.kind)},
-    held:new Set(),stop:noop,view:()=>third,setView:t=>third=t,invalidate:noop,land:noop
+    held:new Set(),stop:noop,view:()=>third,setView:t=>third=t,invalidate:noop,land:()=>{player.jumpHeight=0}
   });
   const receive=(fighters,time=100)=>arena.receive({fighters,id:'local',events:[]},time);
   const ready=(state={},time)=>receive({local:{...spawn,...state}},time);
@@ -53,6 +53,25 @@ test('F swaps a live echo even with zero MP and reverts to a summon after expiry
   arena.press('guard',true);arena.inputs({code:'KeyF'});
   assert.deepEqual(arena.take(),{action:'swap',shield:false,seq:2});
   ready({hp:0},114);ready({},117);
+  arena.inputs({code:'KeyF'});assert.equal(arena.take().action,'clone');
+});
+
+test('F consumes a single swap, lands the player, then observes the room deadline even after a missed summon',t=>{
+  let now=1000;
+  t.mock.method(performance,'now',()=>now);
+  const {arena,join,ready,player}=client();join();
+  const fresh={warp:2,x:cx+3,cloneReady:115};
+  ready({echo:[cx,cz,0,100,115],cloneUntil:115,swapReady:101,cloneReady:115},102);
+  player.jumpHeight=.55;player.yaw=1.4;
+  arena.inputs({code:'KeyF'});
+  assert.equal(arena.take().action,'swap');
+  ready(fresh,102.1);
+  assert.deepEqual([player.p[0],player.jumpHeight,player.yaw],[cx+3,0,1.4]);
+  now+=3000;
+  arena.inputs({code:'KeyF'});assert.equal(arena.take().action,undefined);
+  arena.disconnect();ready(fresh,114.9);
+  arena.inputs({code:'KeyF'});assert.equal(arena.take().action,undefined);
+  now+=110;
   arena.inputs({code:'KeyF'});assert.equal(arena.take().action,'clone');
 });
 
