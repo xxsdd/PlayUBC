@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {Scene,PerspectiveCamera,Raycaster,Vector3} from 'three';
 import {arenaWorld} from './arena-world.js';
+import {lightingBudget} from './lighting-budget.js';
 import {CENTER,WALLS,floorAt,WATCH} from './arena-rules.js';
 
 const [x,z]=CENTER;
@@ -97,4 +98,58 @@ test('one full grounded snow burst at each independent cast origin',t=>{
   assert.equal(stage.visible,false);
   camera.position.x=x;draw(.72);
   assert.equal(floor.instanceCount,base);
+});
+
+test('a travelling bolt and its brush share a head without aliasing its tail',t=>{
+  const {arena,stage,draw}=setup(t);
+  const dust=stage.children.find(c=>c.geometry?.attributes.aStart).geometry;
+  const brush=stage.children.find(c=>c.geometry?.attributes.pigment).geometry;
+  arena.effect({kind:'bolt',time:0,from:[x,82,z],to:[x+20,82,z]});
+  draw(0);
+  draw(.08);
+  const {aStart,aEnd}=dust.attributes;
+  assert.equal(aStart.getX(0),Math.fround(x+.08/(.092+20*.0037)*20));
+  assert.equal(aStart.getX(0),aStart.getX(2));
+  assert.equal(aStart.getX(0),brush.attributes.position.getX(0));
+  assert.ok(aEnd.getX(2)<aStart.getX(2));
+});
+
+for(const mobile of [false,true])test('crowded casts retain distinct range cues under load, mobile='+mobile,t=>{
+  const old={...lightingBudget};
+  t.after(()=>{
+    delete globalThis.__ubcMobile;
+    delete lightingBudget.reduced;
+    Object.assign(lightingBudget,old);
+  });
+  globalThis.__ubcMobile=mobile;
+  const {arena,stage,draw}=setup(t);
+  const floor=stage.children.find(c=>c.geometry?.attributes.stamp).geometry;
+  const dust=stage.children.find(c=>c.geometry?.attributes.aStart).geometry;
+  const {stamp,shine}=floor.attributes;
+  const base=floor.instanceCount;
+  for(let i=0;i<8;i++){
+    const from=[x+i,81,z];
+    arena.effect({kind:'burst',time:0,from,to:from});
+  }
+  const sample=()=>{
+    draw(.3);
+    const seals=[];
+    for(let i=base;i<floor.instanceCount;i++)if(shine.getW(i)===-4)seals.push(stamp.getX(i));
+    assert.deepEqual(seals,Array.from({length:8},(_,i)=>x+7-i));
+    assert.equal(stamp.updateRanges[0].start,base*4);
+    return dust.instanceCount;
+  };
+  const full=sample();
+  assert.ok(full<dust.attributes.aStart.count);
+  lightingBudget.economy=true;
+  const eco=sample();
+  lightingBudget.reduced=true;
+  const reduced=sample();
+  assert.ok(full>eco&&eco>reduced&&reduced>0);
+  draw(2);
+  assert.equal(dust.instanceCount,0);
+  assert.equal(floor.instanceCount,base);
+  const version=stamp.version;
+  draw(3);
+  assert.equal(stamp.version,version);
 });

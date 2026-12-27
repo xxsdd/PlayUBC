@@ -7,6 +7,47 @@ import {reflectSauder,piperReflection} from './south-pool.js';
 import {pocketLight} from './pocket-light.js';
 import {temporalResolve} from './temporal-resolve.js';
 
+test('occlusion uses full solid faces, preserves edges and resets before reflections or exceptions',()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(90,1,.1,500);
+  const renderer={extensions:{has:()=>false},properties:{get:()=>({currentProgram:{}})},compileAsync:async()=>{}};
+  function batch(name,g){
+    g.computeBoundingBox();
+    const o=new T.Mesh(g,new T.MeshStandardMaterial({side:T.DoubleSide}));
+    o.matrixAutoUpdate=false;o.userData.campusStatic=true;o.name=name;scene.add(o);return o;
+  }
+  const face=new T.BufferGeometry();
+  face.setAttribute('position',new T.Float32BufferAttribute([-5,-4,-10,5,-4,-10,5,4,-10,-5,4,-10],3));
+  face.setIndex([0,1,2,0,2,3]);
+  const screen=batch('Sample/wall',face);
+  const box=(x,z)=>batch('Sample/window',new T.BoxGeometry(2,2,2).translate(x,0,z));
+  const target=box(0,-30),edge=box(15,-30),front=box(0,-5),behind=box(0,20);
+  const draw=viewScope(renderer,scene,camera);
+  const visible=()=>[screen,target,edge,front,behind].map(o=>o.visible);
+  const all=[true,true,true,true,true];
+  assert.throws(()=>draw(null,prepare=>{
+    assert.deepEqual(visible(),[true,false,true,true,false]);
+    prepare(camera);assert.deepEqual(visible(),all);
+    throw Error('mirror');
+  }),/mirror/);
+  assert.deepEqual(visible(),all);
+  assert.throws(()=>draw(null,()=>{assert.equal(target.visible,false);throw Error('draw')}),/draw/);
+  assert.deepEqual(visible(),all);
+  screen.material.transparent=true;
+  draw(null,()=>assert.equal(target.visible,true));
+  screen.material.transparent=false;screen.geometry.setDrawRange(0,3);
+  draw(null,()=>assert.equal(target.visible,true));
+  screen.geometry.setDrawRange(0,Infinity);
+  const light=new T.DirectionalLight();
+  light.position.set(0,0,24);light.castShadow=true;light.shadow.autoUpdate=false;
+  light.shadow.needsUpdate=true;target.castShadow=behind.castShadow=true;
+  scene.add(light,light.target);
+  draw(null,()=>assert.deepEqual(visible(),all));
+  light.shadow.needsUpdate=false;
+  draw(null,()=>assert.deepEqual(visible(),[true,false,true,true,false]));
+  camera.position.x=11;
+  draw(null,()=>assert.equal(target.visible,true));
+});
+
 test('mobile resolve respects capability, pressure, rotation and framebuffer ownership',()=>{
   assert.equal(pocketLight({extensions:{has:()=>false}}),null);
   const prior={},camera=new T.PerspectiveCamera();
@@ -66,6 +107,37 @@ test('a small turn reuses the terrain index, a reversal updates it and hidden ro
   assert.equal(child.matrixWorld.elements[12],11);
   assert.equal(g.index.array[0],4500);assert.equal(g.index.version,version+1);
   camera.rotation.y=0;draw();assert.equal(g.index.array[0],0);
+});
+
+test('baked facade leaves reuse transforms until a matrix changes or a child is attached',()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera();
+  const frame=viewScope({extensions:{has:()=>false}},scene,camera);
+  const g=new T.BoxGeometry().translate(0,0,-12),m=new T.MeshStandardMaterial();
+  g.setAttribute('finishType',new T.Float32BufferAttribute(new Float32Array(24),1));
+  const wall=new T.Mesh(g,m),update=wall.updateMatrixWorld;
+  wall.name='Survey/wall';wall.matrixAutoUpdate=false;wall.userData.campusStatic=true;
+  let calls=0;
+  wall.updateMatrixWorld=function(force){calls++;update.call(this,force)};
+  scene.add(wall);
+  function check(z,near){
+    frame(null,()=>{
+      assert.equal(wall.matrixWorld.elements[14],z);
+      assert.equal(wall.material===m,near);
+    });
+    assert.equal(wall.material,m);
+  }
+  check(0,true);check(0,true);assert.equal(calls,0);
+  wall.matrix.makeTranslation(0,0,-400);
+  check(-400,false);check(-400,false);assert.equal(calls,1);
+  scene.position.z=400;check(0,true);
+  scene.position.z=0;check(-400,false);
+  wall.visible=false;wall.position.z=-20;wall.updateMatrix();
+  frame(null,()=>assert.equal(wall.matrixWorld.elements[14],-400));
+  wall.visible=true;check(-20,true);
+  const child=new T.Group();child.position.z=3;wall.add(child);
+  check(-20,true);assert.equal(child.matrixWorld.elements[14],-17);
+  wall.matrixAutoUpdate=true;wall.position.z=-410;
+  check(-410,false);assert.equal(child.matrixWorld.elements[14],-407);
 });
 
 test('arena decals and idle particles link in the background without hiding cover',async()=>{
@@ -136,6 +208,37 @@ test('the skyline keeps whole facade faces and shares the detailed vertex buffer
   assert.equal(lod.attributes.position,g.attributes.position);
   assert.equal(g.index.count,1320);
   assert.deepEqual(Array.from(lod.index.array),indices.filter((_,i)=>i%12<6));
+});
+
+test('cold walls share a frame budget and sparse shells preserve every surviving vertex',()=>{
+  const g=new T.BufferGeometry(),positions=[],indices=[],wanted=[];
+  for(let i=0;i<1800;i++){
+    const j=i*4,x=i%6,size=i%5?.05:1;
+    positions.push(x,0,0,x+size,0,0,x+size,1,0,x,1,0);
+    indices.push(j,j+1,j+2,j,j+2,j+3);
+    if(size===1)wanted.push(j,j+1,j+2,j,j+2,j+3);
+  }
+  const attr=new T.Float32BufferAttribute(positions,3);
+  g.setAttribute('position',attr);
+  g.setAttribute('color',attr.clone());
+  g.setAttribute('finishType',new T.Float32BufferAttribute(new Float32Array(attr.count),1));
+  g.setIndex(indices);
+  const shell=wallShell(g);
+  assert.equal(shell.attributes.position.count,1440);
+  for(const key of ['position','color']){
+    const a=shell.attributes[key];
+    assert.deepEqual(Array.from(shell.index.array,i=>[a.getX(i),a.getY(i)]),wanted.map(i=>[attr.getX(i),attr.getY(i)]));
+  }
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(61,1,.1,1200);
+  const walls=[40,42,4].map(d=>{
+    const m=new T.Mesh(g.clone(),new T.MeshStandardMaterial());m.name=d+'/wall';
+    m.position.z=-d;scene.add(m);return m;
+  });
+  const scope=viewScope({extensions:{has:()=>false}},scene,camera,true);
+  const read=()=>walls.map(w=>w.geometry.attributes.position.count);
+  scope(null,()=>assert.deepEqual(read(),[7200,1440,7200]));
+  assert.deepEqual(read(),[7200,7200,7200]);
+  scope(null,()=>assert.deepEqual(read(),[7200,7200,7200]));
 });
 
 test('a wall just outside the unjittered lens does not trigger synchronous compilation',()=>{
@@ -242,7 +345,7 @@ function streamingScene(parallel,mobile){
     frame(...visible);
     for(const mesh of visible)assert.ok(ready.has(materials.get(mesh)));
   }
-  return {camera,add,frame,drain};
+  return {camera,add,frame,drain,jobs};
 }
 
 test('without parallel shader compilation, startup and long jumps still stream one material at a time',async()=>{
@@ -264,6 +367,86 @@ test('mobile streams newly visible materials after an idle turn or a short move'
   for(let i=0;i<64;i++)frame(behind);
   camera.position.x=15;
   await drain(side,nearby);
+});
+
+test('motion primes only approaching facades, before either the detail or frustum boundary',async t=>{
+  let now=100;
+  t.mock.method(performance,'now',()=>now);
+  for(const mobile of [true,false]){
+    const {camera,add,frame,jobs}=streamingScene(false,mobile);
+    const range=mobile?92:158;
+    const front=add(0,-range-14),rear=add(0,range+14);
+    front.userData.surveyShell=rear.userData.surveyShell=true;
+    const move=(x,z)=>{now+=20;camera.position.set(x,0,z);frame()};
+    for(let i=0;i<24;i++)move(0,0);
+    move(0,-.05);
+    assert.equal(jobs.length,0,'walking should not request distant facades');
+    move(0,-.5);
+    assert.deepEqual(jobs.map(j=>j.material),[front.material]);
+    await jobs.shift().finish();
+    add(-20,-12);
+    const right=add(20,-12);
+    move(.42,-.5);
+    assert.deepEqual(jobs.map(j=>j.material),[right.material]);
+    await jobs.shift().finish();
+    move(.42,-.5);
+    assert.equal(jobs.length,0,'no stationary background sweeps');
+    move(-60,-.5);
+    assert.equal(jobs.length,0,'never extrapolate a jump');
+  }
+});
+
+test('a visible shader always takes the streaming slot before a forecast-only material',async t=>{
+  let now=100;
+  t.mock.method(performance,'now',()=>now);
+  const {camera,add,frame,jobs}=streamingScene(true,true);
+  const side=add(18,-8);
+  for(let i=0;i<24;i++){now+=20;frame()}
+  const main=add(0,-6);
+  for(const material of [main.material,side.material]){
+    now+=20;camera.position.x+=.36;frame(main);
+    assert.deepEqual(jobs.map(j=>j.material),[material]);
+    await jobs.shift().finish();
+  }
+});
+
+test('uploads at most one uncached large map per frame and drops old work after a teleport',async()=>{
+  for(const jump of [false,true]){
+    const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.1,1200);
+    const map=()=>{
+      const t=new T.Texture({width:512,height:512});
+      t.needsUpdate=true;return t;
+    };
+    const scan=map(),albedo=map(),cached=map();
+    const m=new T.MeshStandardMaterial({map:albedo,normalMap:cached,roughnessMap:albedo});
+    const o=new T.Mesh(new T.BoxGeometry(),m);o.position.z=-5;scene.add(o);
+    const props=new Map([[cached,{__version:cached.version}]]),uploads=[];
+    const renderer={
+      extensions:{has:()=>false},getRenderTarget:()=>null,setRenderTarget(){},
+      properties:{get:k=>props.get(k)||{}},
+      compileAsync:async group=>{
+        assert.equal(group.children[0].material,m);
+        props.set(m,{currentProgram:{},uniforms:{siteScan:{value:scan}}});
+      },
+      initTexture:t=>uploads.push(t)
+    };
+    const scope=viewScope(renderer,scene,camera);
+    const frame=()=>scope(null,()=>assert.ok(o.material.isMeshLambertMaterial));
+    for(let i=0;i<24;i++)frame();
+    await new Promise(ok=>setImmediate(ok));
+    assert.equal(uploads.length,0);
+    frame();assert.equal(uploads.length,1);
+    assert.equal(o.material,m);
+    if(jump){
+      camera.position.z=-300;
+      for(let i=0;i<8;i++)scope(null,()=>{});
+      assert.equal(uploads.length,1);
+    }else{
+      frame();assert.deepEqual(new Set(uploads),new Set([scan,albedo]));
+      scope(null,()=>assert.equal(o.material,m));
+      assert.equal(uploads.length,2);
+    }
+  }
 });
 
 test('plaza mirror skips the empty sky and reuses a still view, then refreshes on motion',()=>{

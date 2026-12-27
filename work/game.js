@@ -40,6 +40,7 @@ import {campusWildlife} from './campus-wildlife.js';
 import {updateStreetShadow} from './local-street-light.js';
 import {observeLightingFrame,lightingBudget,updateFinishQuality} from './lighting-budget.js';
 import {isPhone,qualityControl} from './quality.mjs';
+import {framePace} from './frame-pace.js';
 import {thumbstick,walkAxes} from './play-input.mjs';
 import {sunlight,nightUniform} from './sun.js';
 import {addJunction} from './junction.js';
@@ -67,6 +68,7 @@ const quality=qualityControl({phone,light:display.stats.mobile,storage:preferenc
   query:new URLSearchParams(location.search).get('quality'),capable:renderer.extensions.has('EXT_color_buffer_float')});
 const scene=new T.Scene();scene.background=new T.Color(0xc7dde4);scene.fog=new T.FogExp2(0xc2d6d6,.00039);
 const streetFog=scene.fog;
+const pace=framePace(lightingBudget,phone,new URLSearchParams(location.search).get('fps'));
 const ambient=new T.HemisphereLight(0xe7f3fa,0xbbb09b,1.85);scene.add(ambient);const sun=new T.DirectionalLight(0xffefce,2.05);sun.position.set(-300,590,200);scene.add(sun);
 const camera=new T.PerspectiveCamera(67,1,.13,7500),atlas=new T.OrthographicCamera(-1,1,1,-1,.1,9000);
 stage(24,ui.building);
@@ -546,6 +548,7 @@ function setQuality(mode){
 const campusAPI=Object.freeze({
   joinGuest:room.joinGuest,setNickname:room.setNickname,sendChat:room.sendChat,chatHistory:room.chatHistory,
   graphics:()=>({...display.read(),quality:lightingBudget.quality,activeQuality:quality.active,
+    fpsLimit:pace.limit,fpsTarget:pace.target,pressure:lightingBudget.pressure,
     qualityOptions:quality.options,pixelRatio:renderer.getPixelRatio()}),setQuality,
   snapshot,interiors:()=>interiors.state(),creations:community.list,searchPlaces:(text,limit)=>searchCatalog(landmarks,text,limit),teleportPlace,teleportPoint,
   drawNearby:(canvas,options)=>paintMap(canvas,player.p,player.yaw,options),
@@ -643,6 +646,10 @@ const renderCampus=campusRenderer(renderer,scene,camera,display,quality,fraction
   if(percent>warmPercent)stage(warmPercent=percent,ui.lighting);
 });
 function frame(now){
+  if(!pace.due(now,!firstCampusFrame&&!loadingQuality&&!mapMode&&!interiors.room&&!document.hidden)){
+    requestAnimationFrame(frame);return;
+  }
+  const frameStart=performance.now();
   if(loadingQuality){
     // Let the worker paint its first frame before shader compilation stalls the main thread.
     if(!qualityFrame&&now-qualityStarted<140){requestAnimationFrame(frame);return}
@@ -780,6 +787,9 @@ function frame(now){
     firstCampusFrame=false;
     app.dispatchEvent(new Event('campus-painted'));
   }
+  const pressure=lightingBudget.pressure;
+  pace.finish(performance.now()-frameStart);
+  if(pressure!==lightingBudget.pressure&&(lightingBudget.quality==='auto'||lightingBudget.forceEco))resize();
   requestAnimationFrame(frame);
 }
 if(display.stats.mobile)stage(92,ui.rendering);

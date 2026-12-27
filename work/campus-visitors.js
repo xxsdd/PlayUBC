@@ -4,7 +4,7 @@ import {studentMaterial,SKIN,FABRIC,HAIR,GLASS,TAPE} from './student-surfaces.js
 // Shared bind poses for walkers, riders and readers. One indexed mesh and one
 // draw per animated student. Bones are independent so both feet can be planted
 // in the same coordinates as the bench, platform or bus floor.
-const cloth=studentMaterial(),cache=new Map(),seats=new Map();
+const cloth=studentMaterial(),cache=new Map(),seats=new Map(),threads=new Map();
 const jackets=[0xb74c36,0x385875,0x55867c,0xc09343,0x884763,0x213b4d,0xd1c7ae,0x4c5a38];
 const skins=[0xc3825d,0xe6ae86,0x90583e,0xf0c096,0xbb7553,0x704532];
 const haircuts=[0x34221c,0x251c27,0x74422d,0xbf8d5a,0x282022,0x47302a,0x362421];
@@ -18,7 +18,7 @@ function shape(id,mode){
   const seat=mode==='seat',reader=mode==='read',small=seat||mode==='far';
   const jacket=jackets[id%8],skin=skins[id%6],hair=haircuts[(id*5+1)%7],bag=bags[id%5];
   const denim=[0x253548,0x4a586d,0x38363d,0x605951][(id+Math.floor(id/4))%4];
-  const p=[],color=[],tag=[],links=[],weights=[],tri=[];
+  const p=[],color=[],tag=[],links=[],tri=[];
   let bone=0;
   // Cross sections (height, width radius, depth radius, fore/aft offset).
   // Rounded shoulders, taper at hems and an occlusion strip beneath each cuff.
@@ -33,7 +33,7 @@ function shape(id,mode){
         const [r,dy,dz,ao,red]=warp?warp(y,u,v):[1,0,0,1,0];
         p.push(x+w*u*r,y+dy,z+d*v*r+dz);
         color.push(c.r*(1+red),c.g*(1-red),c.b);tag.push(type,shade*ao);
-        links.push(bone,0,0,0);weights.push(1,0,0,0);
+        links.push(bone);
         if(j>0){
           const u=base+(j-1)*n+i,v=base+(j-1)*n+(i+1)%n;
           tri.push(u,v,v+n,u,v+n,u+n);
@@ -51,14 +51,21 @@ function shape(id,mode){
     }),n);
   }
   function thread(rgb,type,r,...path){
-    const segment=new T.TubeGeometry(new T.CatmullRomCurve3(path.map(a=>new T.Vector3(...a))),path.length*2,r,5);
-    const src=segment.attributes.position,c=new T.Color(rgb),start=p.length/3;
+    // Laces, seams and glasses share a finite set of local curves across
+    // outfits. Keep just the sampled vertices and indices for each curve.
+    const key=r+':'+path;
+    let segment=threads.get(key);
+    if(!segment){
+      const tube=new T.TubeGeometry(new T.CatmullRomCurve3(path.map(a=>new T.Vector3(...a))),path.length*2,r,5);
+      threads.set(key,segment={src:tube.attributes.position,index:tube.index.array});
+      tube.dispose();
+    }
+    const {src,index}=segment,c=new T.Color(rgb),start=p.length/3;
     for(let i=0;i<src.count;i++){
       p.push(src.getX(i),src.getY(i),src.getZ(i));
-      color.push(c.r,c.g,c.b);tag.push(type,1);links.push(bone,0,0,0);weights.push(1,0,0,0);
+      color.push(c.r,c.g,c.b);tag.push(type,1);links.push(bone);
     }
-    for(const i of segment.index.array)tri.push(i+start);
-    segment.dispose();
+    for(const i of index)tri.push(i+start);
   }
   const width=id%2?.188:.204,trim=dark(jacket,.46);
   loft(denim,FABRIC,0,[[-.087,.129,.101],[-.05,.16,.117],[.065,.154,.113]]);
@@ -224,10 +231,16 @@ function shape(id,mode){
     loft(ink,0,0,[[.055,.05,.05],[.064,.05,.05],[.068,.043,.043],[.076,.043,.043]]);
   }
   const g=new T.BufferGeometry();
-  for(const [name,values,size] of [['position',p,3],['color',color,3],['surfaceData',tag,2],['skinWeight',weights,4]]){
+  for(const [name,values,size] of [['position',p,3],['color',color,3],['surfaceData',tag,2]]){
     g.setAttribute(name,new T.Float32BufferAttribute(values,size));
   }
-  g.setAttribute('skinIndex',new T.Uint16BufferAttribute(links,4));
+  // One of 13 bones drives each vertex with weight 1, exactly representable
+  // by a normalized byte. Preserve the standard four-slot skinning layout.
+  const ids=new T.Uint8BufferAttribute(links.length*4,4);
+  const weights=new T.Uint8BufferAttribute(links.length*4,4,true);
+  for(let i=0;i<links.length;i++){ids.array[4*i]=links[i];weights.array[4*i]=255;}
+  g.setAttribute('skinIndex',ids);
+  g.setAttribute('skinWeight',weights);
   g.setIndex(tri);g.computeVertexNormals();cache.set(key,g);
   return g;
 }
@@ -237,13 +250,21 @@ function link(b,a,c){
   b.position.copy(a);
   b.quaternion.setFromUnitVectors(down,delta.subVectors(c,a).normalize());
 }
+// These independent joints have identity inverse bind matrices. Keep them
+// local so neither the camera nor the shadow pass traverses a bone subtree.
+class VisitorSkeleton extends T.Skeleton{
+  update(){
+    for(let i=0;i<this.bones.length;i++)this.bones[i].matrixWorld.toArray(this.boneMatrices,16*i);
+    if(this.boneTexture)this.boneTexture.needsUpdate=true;
+  }
+}
 export function visitor(seed,mode='walk'){
   const id=Math.abs(seed|0)%16;
   const group=new T.SkinnedMesh(shape(id,mode),cloth);
   const coffee=mode==='queue';
   const bones=Array.from({length:coffee?13:12},()=>new T.Bone());
-  group.add(...bones);
-  group.bind(new T.Skeleton(bones),new T.Matrix4());
+  group.bindMode=T.DetachedBindMode;
+  group.bind(new VisitorSkeleton(bones),new T.Matrix4());
   group.boundingSphere=new T.Sphere(new T.Vector3(0,.87,0),1.18);
   group.castShadow=group.receiveShadow=true;
   const torso=bones[0],head=bones[1],reader=mode==='read',table=mode==='table';
@@ -291,6 +312,7 @@ export function visitor(seed,mode='walk'){
         fore.rotation.set(-.32+.51*s*sway-seat*(reader?1.36:1.09)-gesture,-.16*s,-.048*s);
       }
     }
+    for(const b of bones)b.updateMatrixWorld();
   }
   step(0);
   return {group,step};

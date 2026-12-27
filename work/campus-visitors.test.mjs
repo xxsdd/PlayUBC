@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {Group,Matrix4,Vector3} from 'three';
 import {visitor,seatedVisitor} from './campus-visitors.js';
 
 function bounds(m){
@@ -33,6 +34,39 @@ test('a shoe stays on the ground while the other foot swings',()=>{
     if(i===0)assert.ok(right.position.y>left.position.y+.1);
     if(i===16)assert.ok(left.position.y>right.position.y+.1);
   }
+});
+
+test('packed visitor joints keep their poses through nested bus and passenger transforms',()=>{
+  const bus=new Group(),{group,step}=visitor(3,'queue');
+  bus.add(group);
+  group.scale.set(.94,1.07,1);group.position.set(.5,.6,-2);group.rotation.y=.8;
+  const {skinIndex,skinWeight,position}=group.geometry.attributes;
+  assert.ok(skinIndex.array instanceof Uint8Array && skinWeight.array instanceof Uint8Array);
+  const rig=group.skeleton;
+  rig.computeBoneTexture();
+  for(const t of [0,Math.PI/1.24]){
+    bus.position.set(-600+t,85,108);bus.rotation.set(.03,.17*t,0);
+    step(t,.6,.1);
+    bus.updateMatrixWorld(true);
+    const version=rig.boneTexture.version;
+    rig.update();
+    assert.ok(rig.boneTexture.version>version);
+    const used=new Set(),uploaded=new Matrix4(),v=new Vector3();
+    for(let i=0;i<position.count;i++){
+      const id=skinIndex.getX(i),joint=rig.bones[id];
+      assert.equal(skinWeight.getX(i),1);
+      assert.equal(skinWeight.getY(i)+skinWeight.getZ(i)+skinWeight.getW(i),0);
+      if(used.has(id))continue;
+      used.add(id);
+      const expected=v.fromBufferAttribute(position,i).clone().applyQuaternion(joint.quaternion)
+        .add(joint.position).applyMatrix4(group.matrixWorld);
+      uploaded.fromArray(rig.boneTexture.image.data,16*id);
+      v.applyMatrix4(group.bindMatrix).applyMatrix4(uploaded).applyMatrix4(group.bindMatrixInverse).applyMatrix4(group.matrixWorld);
+      assert.ok(v.distanceTo(expected)<1e-6);
+    }
+    assert.equal(used.size,13);
+  }
+  rig.dispose();
 });
 
 test('static bus riders match the animated seated pose on the same floor',()=>{

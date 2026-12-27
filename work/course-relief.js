@@ -156,8 +156,10 @@ function courses(batch,eye,originX,originZ,dx,dz,shiftU,shiftV,w,d,stagger,radiu
 // change. Local texels remain identical as the camera crosses tile origins.
 function sampleWindow(canvas,frame){
   const n=canvas.width,scale=n/frame.z;
-  const data=canvas.getContext('2d').getImageData(n/4,n/4,n/2,n/2).data;
-  return {data,offset:(x,z)=>4*((Math.floor((z-frame.y)*scale)-n/4)*(n/2)+Math.floor((x-frame.x)*scale)-n/4)};
+  // Tile centre drift <21 m, course radius <=18 m, furthest corner <2 m.
+  const half=Math.ceil(41*scale),start=n/2-half,side=2*half;
+  const data=canvas.getContext('2d').getImageData(start,start,side,side).data;
+  return {data,offset:(x,z)=>4*((Math.floor((z-frame.y)*scale)-start)*side+Math.floor((x-frame.x)*scale)-start)};
 }
 export function movePaving(eye,map,frame,land,road){
   if(!scene)return;
@@ -201,10 +203,12 @@ export function movePaving(eye,map,frame,land,road){
     if((x>-84&&x<123&&z>-123&&z<83)||!land||!road)return 0;
     if(active.left!==frame.x||active.top!==frame.y){
       active.left=frame.x;active.top=frame.y;
-      active.plan=land();active.ink=sampleWindow(road,frame);
+      active.plan=land();active.ink=null;
     }
-    const {plan,ink}=active,i=plan.offset(x,z);
+    const {plan}=active,i=plan.offset(x,z);
     if(plan.data[i]<239||plan.data[i+3]<238)return 0;
+    // Avoid a synchronous road readback until the first paved texel.
+    const ink=active.ink??=sampleWindow(road,frame);
     const j=ink.offset(x,z),kind=ink.data[j];
     if(kind>132&&ink.data[j+3]>24)return 0;
     return (kind>=77&&ink.data[j+3]>160)||patios?.(x,z)?6:5;

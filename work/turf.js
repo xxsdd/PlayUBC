@@ -290,7 +290,7 @@ function plantingGrid(){
 // Index building plans and the raised granite runs once. Use actual paved
 // polygons where available; the centreline brush only fills survey gaps.
 function plantingClearance(){
-  const {insert,at}=plantingGrid();
+  const {insert,at}=plantingGrid(),point=[0,0];
   for(const b of world.buildings){
     const plan=b[3],[x,z,X,Z]=bounds(plan[0]);
     insert(x,z,X,Z,.24,{plan,x,z,X,Z});
@@ -312,7 +312,12 @@ function plantingClearance(){
       if(obj.plan){
         if(dx<-.2||dz<-.2||x>obj.X+.2||z>obj.Z+.2)continue;
         const ring=obj.plan[0];
-        if(inside([x,z],ring)&&!obj.plan.slice(1).some(h=>inside([x,z],h)))return false;
+        point[0]=x;point[1]=z;
+        if(inside(point,ring)){
+          let i=1;
+          while(i<obj.plan.length&&!inside(point,obj.plan[i]))i++;
+          if(i===obj.plan.length)return false;
+        }
         for(let i=0,j=ring.length-1;i<ring.length;j=i++){
           const a=ring[j],b=ring[i],u=b[0]-a[0],v=b[1]-a[1],p=x-a[0],q=z-a[1];
           const t=Math.min(1,Math.max(0,(u*p+v*q)/(u*u+v*v||1)));
@@ -449,7 +454,7 @@ export function nearbyBlades(scene,plants){
   const large=!globalThis.__ubcMobile;
   const tufts=groundDetail(false,large?12400:6200),leaves=groundDetail(true,large?1550:1040);
   const sward=groundDetail(false,large?14900:9000,true);
-  const clearance=plantingClearance(),patches=new Map();
+  const clearance=plantingClearance(),patches=new Map(),pool=[];
   scene.add(sward,tufts,leaves);
   for(const m of [sward,tufts,leaves])plants?.add([m],[m.instanceColor,m.geometry.attributes.patchEdge]);
   const matrix=new T.Object3D(),colour=new T.Color(),up=new T.Vector3(0,1,0),normal=new T.Vector3();
@@ -499,7 +504,7 @@ export function nearbyBlades(scene,plants){
       }
     }
   }
-  let oldX=Infinity,oldZ=Infinity,oldBudget=null,loadedJunction=null,oldSeason=null,oldPlan;
+  let oldX=Infinity,oldZ=Infinity,oldBudget=null,loadedJunction=null,oldSeason=null,oldPlan,expanding=0;
   // A metre cell is evaluated only on entering the streaming ring or
   // crossing into a denser band. Reusing the survivors avoids re-testing
   // every blade against all boundary masks on each bicycle movement.
@@ -543,10 +548,11 @@ export function nearbyBlades(scene,plants){
     sward.visible=!map&&sward.count>0;tufts.visible=!map&&tufts.count>0;leaves.visible=!map&&leaves.count>0;
     if(map||!maskPixels)return;
     const cx=Math.round(cam.x/3)*3,cz=Math.round(cam.z/3)*3,economy=lightingBudget.economy;
-    const detailed=large&&!economy&&['high','ultra'].includes(lightingBudget.quality);
+    const detailed=large&&!economy&&(lightingBudget.quality==='high'||lightingBudget.quality==='ultra');
     if(rich!==detailed){rich=detailed;patches.clear();oldX=Infinity}
     const season=groveUniforms.groveSeason.value;
-    if(cx===oldX&&cz===oldZ&&oldBudget===economy&&loadedJunction===junctionPixels&&oldSeason===season&&oldPlan===plantingMask())return;
+    if(!expanding&&cx===oldX&&cz===oldZ&&oldBudget===economy&&loadedJunction===junctionPixels&&oldSeason===season&&oldPlan===plantingMask())return;
+    if(oldX!==Infinity&&(cx-oldX)**2+(cz-oldZ)**2>45**2)expanding=6;
     if(oldBudget!==economy||loadedJunction!==junctionPixels||oldSeason!==season||oldPlan!==plantingMask())patches.clear();
     oldPlan=plantingMask();
     oldX=cx;oldZ=cz;oldBudget=economy;loadedJunction=junctionPixels;oldSeason=season;
@@ -556,15 +562,22 @@ export function nearbyBlades(scene,plants){
     const range=economy?18:rich?29:27;
     const mid=economy?12:rich?18:17,near=economy?8:rich?11:10;
     const farRoots=economy?1:rich?3:2,midRoots=economy?3:rich?8:5,nearRoots=economy?7:rich?30:16;
-    if(patches.size>4800)for(const [id,p] of patches)if(Math.abs(p.x-cx)>range+2||Math.abs(p.z-cz)>range+2)patches.delete(id);
-    for(let i=-range;i<=range;i++)for(let j=-range;j<=range;j++){
+    if(patches.size>4800)for(const p of patches.values())if(Math.abs(p.x-cx)>range+2||Math.abs(p.z-cz)>range+2){
+      patches.delete(p.x*16384+p.z);
+      p.generated=p.rows.length=0;p.basis=null;pool.push(p);
+    }
+    // Keep the ground receiver intact. After a long jump, populate nearby
+    // blades first, then fill the outer rings while reusing previous roots.
+    const radius=expanding?Math.min(expanding,range):range;
+    expanding=radius<range?radius+6:0;
+    for(let i=-radius;i<=radius;i++)for(let j=-radius;j<=radius;j++){
       const d2=i*i+j*j;
-      if(d2>range*range)continue;
+      if(d2>radius*radius)continue;
       const gx=cx+i,gz=cz+j;
       const roots=d2<near*near?midRoots+nearRoots:d2<mid*mid?midRoots:farRoots;
       const id=gx*16384+gz;
       let patch=patches.get(id);
-      if(!patch){patch={x:gx,z:gz,rows:[],generated:0};patches.set(id,patch);}
+      if(!patch){patch=pool.pop()??{rows:[],generated:0};patch.x=gx;patch.z=gz;patches.set(id,patch);}
       if(roots>patch.generated)grow(patch,gx,gz,roots,midRoots,season);
       const a=patch.rows;
       for(let p=0;p<a.length&&a[p]<roots;p+=10){
@@ -577,7 +590,7 @@ export function nearbyBlades(scene,plants){
         m.geometry.attributes.patchEdge.setX(k,(n<farRoots?range:n<midRoots?mid:near)-3);
       }
     }
-    litter(cx,cz,economy);
+    if(!expanding)litter(cx,cz,economy);
     flushPatches(sward);flushPatches(tufts);flushPatches(leaves);
   };
 }

@@ -2,6 +2,7 @@ import * as T from 'three';
 import {winterInk} from './arena-lotus.js';
 import {plumMap} from './arena-plum.js';
 import {fireJets} from './arena-jet.js';
+import {lightingBudget} from './lighting-budget.js';
 import {DEM,floorAt,RANGE,WALLS,echoOrigins,ECHO_SPEED} from './arena-rules.js';
 
 // All impacts, sparks and tracers share one depth-tested billboard batch.
@@ -58,7 +59,10 @@ function floorLight(parent,noiseTex){
         float r=dot(st,st);
         if(tint.a< -5.5)gl_FragColor=flower(st,tint.r);
         else if(tint.a< -4.5)gl_FragColor=trail(st,tint.r);
-        else if(tint.a< -3.)gl_FragColor=blizzard(st,tint.r);
+        else if(tint.a< -3.){
+          if(r>=1.)discard;
+          gl_FragColor=blizzard(st,tint.r);
+        }
         else if(tint.a< -1.){
           gl_FragColor=vec4(tint.rgb,.78*exp(-4.2*r)*(1.-smoothstep(.52,1.,r)));
         }else if(tint.a<0.){
@@ -88,7 +92,7 @@ function floorLight(parent,noiseTex){
     shadow(x,z){add(x,z,.64,.58,ink,-2)},
     seal(x,z,t,seed){
       const axes=[t,Math.cos(seed),Math.sin(seed)];
-      if(t>.105)add(x,z,RANGE.burst,RANGE.burst,axes,-4);
+      if(t>.16)add(x,z,RANGE.burst,RANGE.burst,axes,-4);
       if(t<.49){
         const r=2.44*(.63+.37*fade(t*10));
         add(x,z,r,r,axes,-6);
@@ -101,8 +105,9 @@ function floorLight(parent,noiseTex){
     add(x,z,r,tint,amount){if(amount>0)add(x,z,r,r,tint,amount)},
     end(){
       geo.instanceCount=n;
+      if(n===base)return;
       for(const a of [stamp,color]){
-        a.clearUpdateRanges();a.addUpdateRange(0,n*4);a.needsUpdate=true;
+        a.clearUpdateRanges();a.addUpdateRange(base*4,(n-base)*4);a.needsUpdate=true;
       }
     }
   };
@@ -178,9 +183,9 @@ function brushBatch(parent,noiseTex,lite){
       const a=i===0||i===m?0:opacity;
       for(let k=0;k<2;k++){
         const j=2*n+k;
-        pos.setXYZ(j,...p);dir.setXYZ(j,q[0]-prev[0],q[1]-prev[1],q[2]-prev[2]);
+        pos.setXYZ(j,p[0],p[1],p[2]);dir.setXYZ(j,q[0]-prev[0],q[1]-prev[1],q[2]-prev[2]);
         wash.setXYZ(j,u*2.7,k*2-1,(k*2-1)*w);
-        pigment.setXYZW(j,...col,a);
+        pigment.setXYZW(j,col[0],col[1],col[2],a);
       }
       prev=p;p=q;n++;
     }
@@ -282,7 +287,9 @@ export function arenaEffects(parent){
   const batch=new T.Mesh(geo,material);
   batch.userData.noAutoCast=true;batch.visible=false;batch.frustumCulled=false;batch.renderOrder=16;
   parent.add(batch);
-  let count=0;
+  let count=0,detail=1;
+  // Brush tangents need only the previous, current and next points.
+  const points=[[0,0,0],[0,0,0],[0,0,0]];
   function quad(x,y,z,X,Y,Z,size,col,a,kind){
     if(count>=max||!(a>.004)||size<=0)return;
     start.setXYZW(count,x,y,z,size);end.setXYZW(count,X,Y,Z,kind);
@@ -296,12 +303,12 @@ export function arenaEffects(parent){
   const brush=brushBatch(parent,material.uniforms.noiseTex,lite),path=brush.path;
   const jets=fireJets(parent,material.uniforms.noiseTex,lite);
   function splatter(x,y,z,seed,t,n,speed,col){
-    for(let i=0;i<(lite?n*.55:n);i++){
+    for(let i=0;i<(lite?n*.55:n)*detail;i++){
       const a=i*2.39996+seed,q=.5+.5*cos(a*11.3),v=speed*(.36+.71*q),f=fade(1-t/(.23+q*.4));
       if(f<=0)continue;
       const dx=v*cos(a),dy=v*(.51+sin(7*a)),dz=v*sin(a),s=t*(1-.54*t);
       const X=x+s*dx,Y=y+s*dy-4.9*t*t,Z=z+s*dz,k=Math.min(.06,t)*f;
-      const color=[ink,col,ink,rose,white][i%5];
+      const j=i%5,color=j===1?col:j===3?rose:j===4?white:ink;
       line(X,Y,Z,X-k*dx,Y-k*(dy-9.8*t),Z-k*dz,.025+.031*q,color,f);
       dot(X,Y,Z,(.052+.057*sin(a)**2)*f,color,f,2);
     }
@@ -316,7 +323,7 @@ export function arenaEffects(parent){
     floor.add(x,z,3.2,rose,flash*.33);
     dot(x,ground+.26,z,2.48,rose,flash*.89);
     dot(x,ground+.14,z,1.06,white,flash);
-    if(t<.43)for(let i=0;i<(side?6:18);i++){
+    if(t<.43)for(let i=0;i<(side?6:18)*detail;i++){
       const a=seed+2.4*i,s=fade((t-(i%5)*.009)*4.7),r=(.5+.99*sin(i)**2)*s;
       const X=x+r*cos(a),Z=z+r*sin(a),Y=ground+.14+s*(.25+1.41*cos(i)**2);
       const f=fade(1-t*2.42);
@@ -326,7 +333,7 @@ export function arenaEffects(parent){
     if(age<=0)return;
     // Carry a ragged bank of wet pigment along the front. Break it into
     // smaller plumes so the feet and the far side stay visible through gaps.
-    if(age<.93)for(let i=0;i<(lite?54:108)*(side?.65:1);i++){
+    if(age<.93)for(let i=0;i<(lite?54:108)*(side?.65:1)*detail;i++){
       const a=seed+i*2.39996,h=.5+.5*sin(9.17*i),q=.5+.5*sin(a*19.);
       const v=fade((age-h*.135)/(.4+.39*q)),k=1-(1-v)**3;
       if(v<=0||v>=1)continue;
@@ -338,7 +345,7 @@ export function arenaEffects(parent){
     }
     // The darker ink settles first. Small snowflakes and plum petals lag
     // behind in the air, leaving a readable footprint even from overhead.
-    for(let i=0;i<(side?(lite?98:244):lite?174:418);i++){
+    for(let i=0;i<(side?(lite?98:244):lite?174:418)*detail;i++){
       const a=i*2.39996+seed,q=.5+.5*cos(i*19.27),h=.5+.5*sin(i*5.37+seed);
       const v=fade((age-h*.23)/(.43+.86*q));
       if(v<=0||v>=1)continue;
@@ -365,7 +372,7 @@ export function arenaEffects(parent){
         const hue=k?jade:swap?rose:ink;
         floor.add(px,pz,1.9,hue,.82*f);
         dot(px,py+.68,pz,1.33,k?frost:rose,f*f);
-        for(let i=0;i<(lite?13:24);i++){
+        for(let i=0;i<(lite?13:24)*detail;i++){
           const a=seed+2.4*i,q=.5+.5*sin(i*7),v=1-f;
           const r=.17+.25*q+(.57+.38*q)*(1-f**3);
           const h=(k?f:v)*(.63+1.71*q);
@@ -397,7 +404,12 @@ export function arenaEffects(parent){
     const reach=Math.max(.01,Math.hypot(dx,dy,dz)),span=Math.max(.01,Math.hypot(dx,dz));
     const rx=-dz/span,rz=dx/span,off=self?.29:e.kind==='flame'?.1:.24;
     const ox=x+off*rx,oy=y-.045,oz=z+off*rz;
-    const arc=(u,r,a,high=0)=>[ox+(X-ox)*u+rx*r*cos(a),oy+(Y-oy)*u+r*sin(a)+high,oz+(Z-oz)*u+rz*r*cos(a)];
+    let slot=0;
+    const arc=(u,r,a,high=0)=>{
+      const p=points[slot++%3],d=r*cos(a);
+      p[0]=ox+(X-ox)*u+rx*d;p[1]=oy+(Y-oy)*u+r*sin(a)+high;p[2]=oz+(Z-oz)*u+rz*d;
+      return p;
+    };
     if(e.kind==='bolt'){
       const flight=.092+Math.min(.12,reach*.0037);
       const b=fade(t/flight),a=fade((t-.134)/flight),head=arc(b,0,0);
@@ -407,10 +419,10 @@ export function arenaEffects(parent){
       if(b>a){
         // A narrow white-hot shaft wrapped in a single tapering brush stroke.
         const len=Math.min(b-a,10/reach),w=.19*fade((b-a)*5);
-        path(color,.94,w,16,u=>arc(b-len*u,.08*sin(u*3.14),seed+u*2.1));
         line(...head,...arc(b-len*.78,0,0),.077,white,glow);
-        for(let i=1;i<=13;i++){
-          const u=i/14,k=seed+i*2.4;
+        path(color,.94,w,16,u=>arc(b-len*u,.08*sin(u*3.14),seed+u*2.1));
+        for(let i=1,n=Math.ceil(13*detail);i<=n;i++){
+          const u=i/(n+1),k=seed+i*2.4;
           const r=(.05+.22*sin(k)**2)*u;
           const p=arc(b-len*u,r,k);
           line(...p,...arc(b-len*(u-.05),r*.85,k),.023,i%3?frost:gold,1-u);
@@ -447,7 +459,7 @@ export function arenaEffects(parent){
       if(py<floorAt(px,pz)+3.2)floor.add(px,pz,1.66+r,ember,width*f*.46);
       dot(px,py+.27*r,pz,1.94*r,ember,f*.51);
     }
-    for(let i=0;i<(side?24:38);i++){
+    for(let i=0;i<(side?24:38)*detail;i++){
       const u=tip*((t*1.38+i*.618)%1),a=seed+2.4*i+.95*u;
       const r=(.09+Math.min(2.55,u*reach*(.197+.08*sin(i))))*width;
       const p=arc(u,r,a,1.98*u*u),col=i%4?ember:white;
@@ -457,10 +469,19 @@ export function arenaEffects(parent){
   }
   return (events,time,id,third,fighters)=>{
     count=0;floor.begin();brush.begin();jets.begin();
-    for(let i=events.length-1;i>=0&&count<max;i--){
+    // Thin secondary particles first. Even a full particle buffer must
+    // leave other casts' jets, brush strokes and ground cues intact.
+    let load=0;
+    for(const e of events)if(time>=e.time)load+=e.kind==='burst'?(e.echo?7:11):1;
+    const scale=lightingBudget.reduced?.42:lightingBudget.economy?.72:1;
+    const density=scale*Math.min(1,(lite?18:25)/Math.max(1,load));
+    for(let i=events.length-1;i>=0;i--){
       const e=events[i];
-      if(time>=e.time)event(e,time-e.time,e.owner===id&&!third&&!e.echo,fighters[e.owner]);
+      if(time<e.time)continue;
+      detail=e.detail=Math.min(e.detail??1,density);
+      event(e,time-e.time,e.owner===id&&!third&&!e.echo,fighters[e.owner]);
     }
+    detail=scale;
     for(const key in fighters){
       const f=fighters[key];
       if(f.hp)floor.shadow(f.x,f.z);
@@ -469,7 +490,7 @@ export function arenaEffects(parent){
         floor.shadow(x,z);
         const v=fade((f.cloneUntil-time)*4);
         floor.add(x,z,1.03,ink,v*.72);
-        for(let j=0;j<17;j++){
+        for(let j=0;j<17*detail;j++){
           const u=(time*.59+j*.618)%1,b=side*(u*2.3+j*3);
           const X=x+(.55-.23*u)*cos(b),Y=y+2.03*u,Z=z+.46*sin(b);
           const k=v*sin(u*Math.PI);

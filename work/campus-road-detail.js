@@ -47,11 +47,16 @@ function drawPath(points,width,ink){
   ctx.strokeStyle=ink;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(...points[0]);
   for(let i=1;i<points.length;i++)ctx.lineTo(...points[i]);ctx.stroke();
 }
-function detail(r){
+function detail(r,cx,cz){
   const {points,width,kind,id}=r,vehicle=kind>=190;
+  // Keep route distance even when a whole segment is outside the tile.
+  // Leave room for antialiasing, round caps and offset tyre marks.
+  const extent=span/2+width+.5;
   let travel=0;
   for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i],length=Math.hypot(b[0]-a[0],b[1]-a[1]);if(length<.05)continue;
+    if(a[0]<cx-extent&&b[0]<cx-extent||a[0]>cx+extent&&b[0]>cx+extent||
+       a[1]<cz-extent&&b[1]<cz-extent||a[1]>cz+extent&&b[1]>cz+extent){travel+=length;continue;}
     const dx=(b[0]-a[0])/length,dz=(b[1]-a[1])/length;
     const at=(s,off)=>[a[0]+s*dx-off*dz,a[1]+s*dz+off*dx];
     if(vehicle){
@@ -62,15 +67,17 @@ function detail(r){
         const phase=id*1.893;
         const drift=s=>.13*Math.sin((travel+s)*.12+phase)+.043*Math.sin((travel+s)*.47);
         const n=Math.max(2,Math.ceil(length/6));
+        // Parallel wheel tracks within this segment never intersect.
+        ctx.beginPath();
         for(const c of centers)for(const side of [-.78,.78]){
-          const path=[];
-          for(let j=0;j<=n;j++){
+          ctx.moveTo(...at(0,c+side+drift(0)));
+          for(let j=1;j<=n;j++){
             const s=j*length/n;
-            path.push(at(s,c+side+drift(s)));
+            ctx.lineTo(...at(s,c+side+drift(s)));
           }
-          drawPath(path,.68,rgb(kind,19,50));
-          drawPath(path,.245,rgb(kind,17,104));
         }
+        ctx.lineWidth=.68;ctx.strokeStyle=rgb(kind,19,50);ctx.stroke();
+        ctx.lineWidth=.245;ctx.strokeStyle=rgb(kind,17,104);ctx.stroke();
         // Short rectangular resurfacing cuts, unaligned with map tile
         // boundaries. Limit the fill to the lane and leave paint on top.
         if(length>8&&width>=4.2&&(id*13+i*29)%9===1){
@@ -90,17 +97,27 @@ function detail(r){
       }
       const avenue=width>=9.5||width>=7&&/Wesbrook Mall|University (Boulevard|Blvd)|Thunderbird (Boulevard|Blvd)|Marine (Dr|Drive)|16(th)? Ave|Stadium (Rd|Road)|Chancellor Blvd/i.test(r.name);
       if(avenue&&length>12){
+        ctx.beginPath();
         for(let s=(10-travel%10)%10;s+2.6<length;s+=10)
-          if(s>2&&length-s>3.7)drawPath([at(s,0),at(s+2.6,0)],.18,rgb(kind,0,247));
+          if(s>2&&length-s>3.7){ctx.moveTo(...at(s,0));ctx.lineTo(...at(s+2.6,0));}
+        ctx.lineWidth=.18;ctx.strokeStyle=rgb(kind,0,247);ctx.stroke();
         if(length>18)for(const side of [-1,1]){
           const off=side*(width*.5-.47);
           drawPath([at(3.2,off),at(length-3.2,off)],.145,rgb(kind,191,248));
         }
       }
     }else if(kind!==144){
+      // A segment's joints don't touch. Stroke them as separate subpaths
+      // in one pass without changing layer order at crossings.
       const pitch=kind===100?1.52:2.28;
-      for(let s=(pitch-travel%pitch)%pitch;s<length;s+=pitch)
-        drawPath([at(s,-width*.46),at(s,width*.46)],kind===100?.065:.085,rgb(kind,135,6));
+      ctx.beginPath();
+      for(let s=(pitch-travel%pitch)%pitch;s<length;s+=pitch){
+        const x=a[0]+s*dx,z=a[1]+s*dz;
+        if(Math.abs(x-cx)>extent||Math.abs(z-cz)>extent)continue;
+        ctx.moveTo(x+width*.46*dz,z-width*.46*dx);
+        ctx.lineTo(x-width*.46*dz,z+width*.46*dx);
+      }
+      ctx.lineWidth=kind===100?.065:.085;ctx.strokeStyle=rgb(kind,135,6);ctx.stroke();
       if(width>=3.3)drawPath([at(0,0),at(length,0)],.072,rgb(kind,113,6));
     }
     travel+=length;
@@ -125,7 +142,7 @@ export function updateRoadTile(eye,map){
     const group=[...roads].filter(r=>r.kind===k);
     for(const r of group)drawPath(r.points,r.width+.24,rgb(k,219,0));
     for(const r of group)drawPath(r.points,Math.max(.5,r.width-.20),rgb(k,16,0));
-    for(const r of group)detail(r);
+    for(const r of group)detail(r,cx,cz);
   }
   // In the south-facing Main Mall photo the foreground plaza traverses the
   // promenade up to the bollards; the centreline alone omits that apron.

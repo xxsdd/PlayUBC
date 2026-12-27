@@ -565,6 +565,7 @@ function finishShape(geometry){
     maxSq=Math.max(maxSq,x*x+y*y+z*z);
   }
   geometry.boundingSphere=new T.Sphere(center,Math.sqrt(maxSq));
+  if(p.length)geometry.boundingBox=new T.Box3(new T.Vector3(x0,y0,z0),new T.Vector3(x1,y1,z1));
 }
 
 export function exchangeBuilder(scene,building){
@@ -675,6 +676,8 @@ export function exchangeBuilder(scene,building){
       if(b.key==='wall'||b.key==='window')measureEdges(geometry);
       if(!shared.has(b.key))shared.set(b.key,finish(b.key,labels,building[6],skins,fixtures));
       const mesh=new T.Mesh(geometry,shared.get(b.key));
+      // Facade vertices are baked in campus coordinates.
+      mesh.matrixAutoUpdate=false;mesh.userData.campusStatic=true;
       mesh.name=building[6]+'/'+id;mesh.receiveShadow=true;
       mesh.userData.sharedFoliage=b.key==='maple'||b.key==='boxwood';
       mesh.castShadow=building[6]!=='South Promenade'&&(b.key==='wall'||b.key==='window'||b.key==='maple'||b.key==='boxwood');
