@@ -431,7 +431,7 @@ export function campusRenderer(renderer,scene,camera,display,quality,progress){
   let started=false,prior=-1,priorHigh=false,usingHDR=false;
   return (active,night,seconds,sky,prepare=false,speed=0)=>{
     const map=active!==camera;
-    streamTrim(camera.position,map);
+    streamTrim(camera.position,map,seconds);
     const rank=levels[quality.active];
     if(rank&&!map)local.update(camera.position);
     u.encodeEye.value=display?.stats.backend==='webgpu'?1:0;

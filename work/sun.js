@@ -70,7 +70,7 @@ export function sunlight(scene,sun,ambient,sky,renderer,models,streetFog){
   Object.assign(sun.shadow.camera,{left:-46,right:46,top:46,bottom:-46,near:18,far:390});
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias=-.000076;sun.shadow.normalBias=.024;sun.shadow.autoUpdate=false;scene.add(sun.target);
-  let last=-Infinity,lastMap=null,solar=daySun,clock='',phase='';
+  let last=-Infinity,lastMap=null,solar=daySun,readout='';
   const right=new T.Vector3(),up=new T.Vector3(),ray=new T.Vector3(),anchor=new T.Vector3();
   let shadowTime=-Infinity,shadowX=Infinity,shadowZ=Infinity;
   return function update(date,map,cam,elapsedSeconds=0){
@@ -85,9 +85,9 @@ export function sunlight(scene,sun,ambient,sky,renderer,models,streetFog){
     const tick=Math.floor(date.getTime()/60000);
     if(tick!==last||map!==lastMap){
       last=tick;lastMap=map;
-      clock=vancouverTime(date);
+      const clock=vancouverTime(date);
       const day=isDaytime(clock),night=day?0:1;
-      phase=day?ui.phases.day:ui.phases.night;
+      readout=clock+' '+(day?ui.phases.day:ui.phases.night);
       solar=day?daySun:nightSun;
       // Fixed sky texture and matching glass reflections, independent of the forecast.
       const cover=day?.14:.04;
@@ -117,12 +117,14 @@ export function sunlight(scene,sun,ambient,sky,renderer,models,streetFog){
     updateInlet(map,elapsedSeconds);
     updateLamps(map,nightUniform.value,cam,elapsedSeconds);
     const sunActive=sun.castShadow&&sun.intensity>0;
-    if(sunActive&&(elapsedSeconds-shadowTime>=1/(lightingBudget.economy?15:30)-.0001||Math.hypot(cam.x-shadowX,cam.z-shadowZ)>2)){
+    const {economy,pressure}=lightingBudget,hz=economy||pressure===2?15:pressure?20:30;
+    if(sunActive&&(elapsedSeconds-shadowTime>=1/hz-.0001||(cam.x-shadowX)**2+(cam.z-shadowZ)**2>4)){
       // Quantise in the light's basis: small camera movements leave leaf edges on the same texels.
       ray.set(solar.x,solar.y,solar.z);right.set(ray.z,0,-ray.x).normalize();up.crossVectors(ray,right);
       const texel=92/shadowSize;
       anchor.copy(cam);
-      for(const axis of [right,up]){
+      for(let i=0;i<2;i++){
+        const axis=i?up:right;
         const n=cam.dot(axis);anchor.addScaledVector(axis,Math.round(n/texel)*texel-n);
       }
       sun.target.position.copy(anchor);sun.position.copy(anchor).addScaledVector(ray,245);
@@ -133,8 +135,8 @@ export function sunlight(scene,sun,ambient,sky,renderer,models,streetFog){
       shadowTime=-Infinity;
     }
     const farShadows=lightingBudget.quality!=='eco'&&lightingBudget.quality!=='balanced';
-    extend?.(farShadows&&sun.castShadow,cam,ray,right,up,elapsedSeconds,lightingBudget.economy,sunActive);
+    extend?.(farShadows&&sun.castShadow,cam,ray,right,up,elapsedSeconds,economy||pressure>0,sunActive,sun.shadow.needsUpdate);
     sky.position.copy(cam);stars.position.set(cam.x,0,cam.z);
-    return clock+' '+phase;
+    return readout;
   };
 }

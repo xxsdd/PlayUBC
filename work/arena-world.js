@@ -352,12 +352,14 @@ function doubles(parent,clock,student){
       gl_FragColor=vec4(col,cover*(.58+.39*smoothstep(.06,.76,wet)));
     `,{},false);
   mat.depthWrite=true;
-  const limit=globalThis.__ubcMobile?4:10;
+  const limit=globalThis.__ubcMobile?4:10,order=[];
   return (fighters,id,camera,events)=>{
     for(const mesh of parts.values())mesh.count=0;
     let used=0,ready=false;
     // Keep the local echo visible when several players summon at once.
-    for(const key of [id,...Object.keys(fighters).filter(key=>key!==id)]){
+    order.length=0;order.push(id);
+    for(const key in fighters)if(key!==id&&fighters[key].echo)order.push(key);
+    for(const key of order){
       if(!fighters[key])continue;
       const f=fighters[key],left=f.cloneUntil-clock.value;
       if(used>=limit)break;
@@ -452,16 +454,19 @@ export function arenaWorld(scene,student){
     if(map||Math.hypot(x-cx,z-cz)>WATCH+10){clear();return}
     if(!parent)build();
     parent.visible=true;clock.value=time;
+    let kept=0;
     for(let i=0;i<events.length;i++){
       const e=events[i];
       // The room settles hits immediately. Preserve a visible travelling head
       // for a late first packet, without ever changing its hit or destination.
       if(e.fresh&&e.kind==='bolt'&&time-e.time<.36)e.time=Math.max(e.time,time-.025);
-      e.fresh=false;
       const age=time-e.time;
-      if(age>life[e.kind]||age<-.6){events.splice(i--,1);continue}
-      if(e.kind==='bolt'||e.kind==='flame')wallImpact(e.to,e.time);
+      if(age>life[e.kind]||age<-.6)continue;
+      events[kept++]=e;
+      if(e.fresh&&(e.kind==='bolt'||e.kind==='flame'))wallImpact(e.to,e.time);
+      e.fresh=false;
     }
+    events.length=kept;
     shields(fighters,id,third,events,roots);decoys(fighters,id,camera,events);
     fx(events,time,id,third,fighters);
   }

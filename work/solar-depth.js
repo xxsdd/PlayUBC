@@ -250,16 +250,23 @@ export function outerSun(scene,renderer,quality){
   shadow.camera.updateProjectionMatrix();
   scene.add(light,light.target);
   const anchor=new T.Vector3(),lastDir=new T.Vector3(),lastEye=new T.Vector3();
-  let last=-Infinity;
-  return (active,eye,ray,right,up,now,low,day=true)=>{
+  let last=-Infinity,defer;
+  return (active,eye,ray,right,up,now,low,day=true,nearDue=false)=>{
     light.castShadow=light.visible=active;
     if(!active||!day){last=-Infinity;shadow.needsUpdate=false;return;}
     const cadence=low?1.25:ultra?.32:.60;
-    if(now>=last&&now-last<cadence&&lastEye.distanceToSquared(eye)<36&&lastDir.distanceToSquared(ray)<1e-7)return;
+    if(last!==-Infinity&&now>=last&&lastDir.distanceToSquared(ray)<1e-7){
+      const d=lastEye.distanceToSquared(eye);
+      if(now-last<cadence&&d<(low?100:36))return;
+      // Avoid two depth passes on one frame, except on jumps or a slow device.
+      if(nearDue&&d<225&&(defer??=now+.08)>now)return;
+    }
+    defer=undefined;
     last=now;lastDir.copy(ray);lastEye.copy(eye);
     const pitch=2*extent/shadow.mapSize.x;
     anchor.copy(eye);
-    for(const axis of [right,up]){
+    for(let i=0;i<2;i++){
+      const axis=i?up:right;
       const t=axis.dot(eye);
       anchor.addScaledVector(axis,Math.round(t/pitch)*pitch-t);
     }

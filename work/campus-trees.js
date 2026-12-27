@@ -541,10 +541,11 @@ export function campusTrees(scene,plants){
   const foliage=(tex,translucent)=>crownMaterial(new T.MeshLambertMaterial({map:tex,alphaTest:.22,alphaToCoverage:true,side:T.DoubleSide,vertexColors:true}),translucent);
   const sprays=loader.load(spraysURI);sprays.colorSpace=T.SRGBColorSpace;sprays.anisotropy=6;
   const firMat=foliage(bough,true),twigMat=foliage(twigImage(),false),leafMat=foliage(sprays,true);
-  const cells=new Map(),rand=rng(1845),sets=new Map(),matrix=new T.Object3D();
+  const cells=new Map(),rand=rng(1845),sets=new Map(),matrix=new T.Matrix4();
+  const batchId=(kind,lod,variant)=>kind*6+(lod==='far'?4:lod?0:2)+variant;
   for(const [i,record] of world.trees.entries()){
     const [x,z,measured,evergreen]=record,[category,spread]=profiles[i];
-    const cell=Math.floor(x/100)+','+Math.floor(z/100);
+    const cell=Math.floor(x/100)*1024+Math.floor(z/100);
     if(!cells.has(cell))cells.set(cell,[]);
     const kind=category||(evergreen||rand()<.22?2:1),fallback=9+(i*31%57)*.10;
     const h=Math.max(2.4,Math.min(45,measured||guestHousePlantHeight(x,z)||fallback));
@@ -627,7 +628,7 @@ export function campusTrees(scene,plants){
     cedars.push([...p,h,kind,w,verge(u,v,ground)]);
   }
   for(const [x,z,h,kind,spread,level] of woodland.concat(garden,nitobeTrees,coastGrove,courtTrees,cedars,courtMaples)){
-    const cell=Math.floor(x/100)+','+Math.floor(z/100);
+    const cell=Math.floor(x/100)*1024+Math.floor(z/100);
     if(!cells.has(cell))cells.set(cell,[]);
     // The woodland pack contains estimated positions. Blend silhouette shapes
     // in patches without assigning surveyed species or changing a tree point.
@@ -670,12 +671,12 @@ export function campusTrees(scene,plants){
       }
       scene.add(mesh);
     });
-    sets.set([kind,fine,variant].join(),{meshes,shift,stem,size,limit,count:0});
+    sets.set(batchId(kind,fine,variant),{meshes,shift,stem,size,limit,count:0});
     plants?.add(meshes,[shift,stem],true);
   }
   for(const kind of farKinds)for(const variant of [0,1]){
     const mesh=distantTree(kind,leafOn,variant,firSilhouette);mesh.count=0;mesh.frustumCulled=false;scene.add(mesh);
-    sets.set([kind,'far',variant].join(),{meshes:[mesh],limit:mesh.instanceMatrix.count,count:0});
+    sets.set(batchId(kind,'far',variant),{meshes:[mesh],limit:mesh.instanceMatrix.count,count:0});
     plants?.add([mesh],[],true);
   }
   // Dappled contact shade remains beneath a trunk even under an overcast sky.
@@ -732,8 +733,8 @@ export function campusTrees(scene,plants){
         contact(x,z,radius*(1.-T.MathUtils.smoothstep(d2,35**2,48**2)),.026);
       }
     }
-    for(const [ds,t] of near){
-      if(ds>85**2||index===limit)break;
+    for(const t of near){
+      if(t.ds>85**2||index===limit)break;
       const girth=t.oak?.dbh||t.dbh;
       const radius=girth?Math.max(.60,Math.min(3.54,.39+girth*2.82)):
         Math.max(.55,Math.min(3.45,t.width*t.h*(t.kind===2?.14:.11)));
@@ -747,36 +748,41 @@ export function campusTrees(scene,plants){
       geo.attributes.position.needsUpdate=true;
     }
   }
-  let lastX=Infinity,lastZ=Infinity,wasMap=null,lastEconomy=null;
+  let lastX=Infinity,lastZ=Infinity,wasMap=null,lastTier=null;
+  const near=[],empty=[],byDistance=(a,b)=>a.ds-b.ds;
   const budgetCounts=new Uint16Array((detailedKinds.length+1)*3*2);
   return (eye,map,seconds=0)=>{
     foliageClock.value=seconds;
     litter(eye,map);
     if(map!==wasMap){for(const s of sets.values())s.meshes.forEach(m=>m.visible=!map&&s.count>0);foot.visible=!map;wasMap=map;}
-    const economy=lightingBudget.economy;
-    if(map||(economy===lastEconomy&&Math.hypot(eye.x-lastX,eye.z-lastZ)<(economy?9:6)))return;lastEconomy=economy;lastX=eye.x;lastZ=eye.z;
-    const near=[],cx=Math.floor(eye.x/100),cz=Math.floor(eye.z/100);
+    const {economy,pressure=0}=lightingBudget,tier=(economy?3:0)+pressure;
+    if(map||(tier===lastTier&&(eye.x-lastX)**2+(eye.z-lastZ)**2<(economy?81:36)))return;
+    lastTier=tier;lastX=eye.x;lastZ=eye.z;
+    const cx=Math.floor(eye.x/100),cz=Math.floor(eye.z/100);
     const reach=globalThis.__ubcMobile?320:480,span=Math.ceil(reach/100);
-    for(let x=cx-span;x<=cx+span;x++)for(let z=cz-span;z<=cz+span;z++)for(const t of cells.get(x+','+z)??[]){
-      const d=(eye.x-t.x)**2+(eye.z-t.z)**2;if(d<reach*reach)near.push([d,t]);
+    near.length=0;
+    for(let x=cx-span;x<=cx+span;x++)for(let z=cz-span;z<=cz+span;z++)for(const t of cells.get(x*1024+z)??empty){
+      const d=(eye.x-t.x)**2+(eye.z-t.z)**2;if(d<reach*reach){t.ds=d;near.push(t);}
     }
-    near.sort((a,b)=>a[0]-b[0]);treeFeet(near,eye);for(const s of sets.values())s.count=s.nearCount=0;
+    near.sort(byDistance);treeFeet(near,eye);for(const s of sets.values())s.count=s.nearCount=0;
     budgetCounts.fill(0);
     const localWinter=!leafOn&&Math.hypot(eye.x-junction.center[0],eye.z-junction.center[1])<355;
-    for(const [ds,t] of near){
+    // Preserve the skyline and thin the costly middle bands first.
+    const scale=1-.1*pressure,fineRange=(economy?34:62)*scale,midRange=(globalThis.__ubcMobile?72:economy?98:155)*scale;
+    for(const t of near){
+      const ds=t.ds;
       if((localWinter&&t.localDeciduous)||t.grove&&ds<180**2)continue;
       // Keep larger, high-contrast street oaks detailed farther away. A
       // hysteresis band at each switch avoids flashing while circling a tree.
       const crownWidth=(t.oak??t).major||t.width*t.h*(conifer(t.kind)?.51:.70);
       const importance=Math.max(.64,Math.min(1.16,.53+.056*crownWidth));
-      const fineAt=(economy?34:62)*importance+(t.lod===true?6:0);
-      const farAt=(globalThis.__ubcMobile?72:economy?98:155)*importance+(t.lod!==undefined&&t.lod!=='far'?10:0);
+      const fineAt=fineRange*importance+(t.lod===true?6:0);
+      const farAt=midRange*importance+(t.lod!==undefined&&t.lod!=='far'?10:0);
       const lod=ds>farAt*farAt?'far':!globalThis.__ubcMobile&&ds<fineAt*fineAt;
       t.lod=lod;
       const kind=t.oak&&lod==='far'?4:t.kind;
-      const s=sets.get([kind,lod,t.variant].join());if(s.count>=s.limit)continue;
-      const family=t.budgetKind??kind;
-      const budgetIndex=(family*3+(lod==='far'?2:lod?0:1))*2+t.variant;
+      const s=sets.get(batchId(kind,lod,t.variant));if(s.count>=s.limit)continue;
+      const budgetIndex=batchId(t.budgetKind??kind,lod,t.variant);
       const maximum=lod==='far'?1000:t.oak?libraryOaks.size:lod?160:830;
       if(budgetCounts[budgetIndex]>=maximum)continue;
       budgetCounts[budgetIndex]++;
@@ -785,11 +791,12 @@ export function campusTrees(scene,plants){
       if(s.shift){
         s.shift.setXY(s.count,typical,target-typical);
       }
-      matrix.position.set(t.x,t.y,t.z);matrix.scale.set(t.h*t.width,t.h,t.h*t.width);
+      let width=t.h*t.width,depth=width;
       const dims=t.oak??t;
       if(dims.major){
         const farWidth=conifer(kind)?.54:.72;
-        matrix.scale.set(dims.major/(s.size?.x??farWidth),t.h,dims.minor/(s.size?.z??farWidth));
+        width=dims.major/(s.size?.x??farWidth);
+        depth=dims.minor/(s.size?.z??farWidth);
       }
       if(s.stem){
         if(dims.dbh){
@@ -797,12 +804,14 @@ export function campusTrees(scene,plants){
           const pine=conifer(kind),fork=kind===8?.18:kind===4?.22:pine?.31:.32;
           const normalized=t.oak?.042:.040-(pine?.016:.008)*Math.min(1,rawY/fork);
           const diameter=dims.dbh/normalized;
-          s.stem.setXYZ(s.count,diameter/matrix.scale.x,diameter/t.h,diameter/matrix.scale.z);
+          s.stem.setXYZ(s.count,diameter/width,diameter/t.h,diameter/depth);
         }else s.stem.setXYZ(s.count,1,1,1);
       }
-      matrix.rotation.y=t.angle;matrix.updateMatrix();
+      // Upright trees need only a yaw and two independent crown axes.
+      const c=Math.cos(t.angle),sn=Math.sin(t.angle);
+      matrix.set(c*width,0,sn*depth,t.x,0,t.h,0,t.y,-sn*width,0,c*depth,t.z,0,0,0,1);
       if(ds<44*44)s.nearCount++;
-      for(const m of s.meshes)m.setMatrixAt(s.count,matrix.matrix);s.count++;
+      for(const m of s.meshes)m.setMatrixAt(s.count,matrix);s.count++;
     }
     for(const s of sets.values()){
       if(s.count&&s.shift)s.shift.needsUpdate=true;

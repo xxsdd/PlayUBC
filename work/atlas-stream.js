@@ -81,38 +81,61 @@ export function probeGrid(){
 }
 // Park immutable survey buffers in CPU memory. Only nearby trims, railings,
 // lintels etc. are resident on GPU. A wider exit radius prevents edge churn.
-const tiles=new Map();
-let trimX=Infinity,trimZ=Infinity,trimMap;
+const tiles=new Map(),queue=[];
+let trimX=Infinity,trimZ=Infinity,trimMap,trimTime=0;
 export function stageTrim(mesh){
   trimX=Infinity;
-  const geo=mesh.geometry;geo.computeBoundingBox();
+  const geo=mesh.geometry;if(!geo.boundingBox)geo.computeBoundingBox();
   const b=geo.boundingBox;
   const id=Math.floor((b.min.x+b.max.x)/256)+','+Math.floor((b.min.z+b.max.z)/256);
-  if(!tiles.has(id))tiles.set(id,[]);
-  const record={mesh,b,geo,active:false};
-  tiles.get(id).push(record);
+  if(!tiles.has(id))tiles.set(id,{items:[],loaded:0});
+  const tile=tiles.get(id);
+  let bytes=geo.index?.array.byteLength||0;
+  for(const a of Object.values(geo.attributes))bytes+=a.array.byteLength;
+  const record={mesh,b,geo,active:false,bytes,tile,priority:0};
+  tile.items.push(record);
   mesh.visible=false;
   return record;
 }
-export function streamTrim(eye,map){
+function distance(b,x,z){
+  return Math.max(b.min.x-x,0,x-b.max.x)**2+Math.max(b.min.z-z,0,z-b.max.z)**2;
+}
+export function streamTrim(eye,map,seconds){
   // The shortest hysteresis band is 24 m. A metre of movement cannot
   // expose a new foreground detail, and turning in place needs no scan.
-  if(map===trimMap&&(eye.x-trimX)**2+(eye.z-trimZ)**2<1)return;
-  trimX=eye.x;trimZ=eye.z;trimMap=map;
-  let loaded=0,count=0;
-  for(const cells of tiles.values()){
-    let any=false;
-    for(const rec of cells){
-      const {mesh,b,geo}=rec;
-      const dx=Math.max(b.min.x-eye.x,0,eye.x-b.max.x),dz=Math.max(b.min.z-eye.z,0,eye.z-b.max.z);
-      const range=globalThis.__ubcMobile?(rec.active?86:62):(rec.active?148:116);
-      const active=dx*dx+dz*dz<range*range;
-      if(!active&&rec.active){geo.dispose();state.evictions++;}
-      rec.active=active;mesh.visible=active&&!map;
-      if(active){any=true;count++}
+  const mobile=globalThis.__ubcMobile,dx=eye.x-trimX,dz=eye.z-trimZ,step=dx*dx+dz*dz;
+  if(map!==trimMap||step>=1){
+    const dt=seconds-trimTime;
+    const lead=step>=1&&step<24**2&&dt>0&&dt<.6?Math.min(.65/dt,(mobile?18:28)/Math.sqrt(step)):0;
+    const x=lead?eye.x+dx*lead:eye.x,z=lead?eye.z+dz*lead:eye.z;
+    trimX=eye.x;trimZ=eye.z;trimMap=map;trimTime=seconds;
+    queue.length=0;
+    for(const tile of tiles.values())for(const rec of tile.items){
+      const d=distance(rec.b,trimX,trimZ);
+      if(rec.active){
+        if(d>(mobile?86:148)**2){
+          rec.geo.dispose();rec.active=false;state.evictions++;
+          state.detailMeshes--;
+          if(!--tile.loaded)state.detailTiles--;
+        }
+        rec.mesh.visible=rec.active&&!map;
+      }else if(!map){
+        rec.priority=lead?Math.min(d,distance(rec.b,x,z)+22**2):d;
+        if(rec.priority<(mobile?62:116)**2)queue.push(rec);
+      }
     }
-    if(any)loaded++;
+    queue.sort((a,b)=>b.priority-a.priority);
   }
-  state.detailTiles=loaded;state.detailMeshes=count;
+  // Never defer the foreground. Let one oversized buffer through on an
+  // empty frame and keep draining the queue even if the player stands still.
+  let bytes=0,n=0;
+  while(queue.length){
+    const rec=queue[queue.length-1];
+    if(n&&rec.priority>14**2&&(n>=(mobile?4:7)||bytes+rec.bytes>(mobile?180000:400000)))break;
+    queue.pop();bytes+=rec.bytes;n++;
+    rec.active=rec.mesh.visible=true;
+    state.detailMeshes++;
+    if(!rec.tile.loaded++)state.detailTiles++;
+  }
 }
 
