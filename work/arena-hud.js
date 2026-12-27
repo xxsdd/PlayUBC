@@ -6,7 +6,7 @@ export function skillReadout(id,f,time,deadlines){
   const active=id==='clone'&&!!f.echo&&f.cloneUntil>time;
   const action=active?'swap':id;
   const remaining=reload?f.reloadUntil-time:id==='bolt'?0:
-    (active?f.swapReady||0:deadlines[action]||0)-time;
+    (active?f.swapReady||0:action==='clone'&&f.cloneReady||deadlines[action]||0)-time;
   const base=COST[action];
   let cost='',low=false;
   if(id==='guard'){cost=GUARD_DRAIN+' STA/s';low=!f.st}

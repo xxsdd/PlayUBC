@@ -281,7 +281,8 @@ test('an echo stops at cover or the edge and remains swappable until expiry',()=
     assert.deepEqual(echoOrigins(f,18.99),[rest]);
     const swapped=play('a',swap(3),18.9,a).fighters.a;
     assert.ok(Math.hypot(rest.x-swapped.x,rest.z-swapped.z)<.001);
-    assert.equal(swapped.cloneUntil,19);
+    assert.equal(swapped.cloneUntil,0);
+    assert.equal(swapped.cloneReady,19);
   }
   for(let i=0;i<24;i++){
     const yaw=i*Math.PI/12;
@@ -294,39 +295,50 @@ test('an echo stops at cover or the edge and remains swappable until expiry',()=
   }
 });
 
-test('swaps preserve aim, original echo heading and expiry, with no MP fee or stale pose snapback',()=>{
-  const {room,play,a}=match();
-  play('a',summon,4);
+test('one swap consumes the echo for all clients, keeps aim and the summon deadline, and ignores stale poses',()=>{
+  const {room,play,a,b}=match();
+  const active=play('a',summon,4).fighters.a;
+  assert.equal(active.cloneReady,19);
   assert.equal(play('a',swap(3),4.8).events.length,0);
   const turn=at(a.x-1,a.z,Math.PI);
   const changed=room.update('a',turn,{...swap(4),to:[99,0,99],echo:[0,0,0,0,999]},5);
   const f=changed.arena.fighters.a;
   assert.equal(f.warp,2);
   assert.equal(f.mp,76);
-  assert.equal(f.cloneUntil,19);
-  assert.equal(f.swapReady,6);
+  assert.equal(f.cloneReady,19);
+  assert.deepEqual([f.cloneUntil,f.echo,f.swapReady],[0,undefined,undefined]);
   assert.equal(changed.pose.yaw,Math.PI);
   assert.deepEqual([f.x,f.z],[a.x,a.z+4.2]);
-  assert.deepEqual(f.echo,[a.x-1,a.z,0,5,19]);
+  assert.deepEqual(echoOrigins(f,5),[]);
   const [event]=changed.arena.events;
   assert.equal(event.kind,'swap');
   assert.deepEqual(event.to,[f.x,f.y,f.z]);
   assert.deepEqual([event.from[0],event.from[2]],[turn.x,turn.z]);
+  for(const id of ['b','observer']){
+    const seen=room.update(id,id==='b'?b:gate,null,5).arena;
+    assert.deepEqual(seen.fighters.a,f);
+    assert.deepEqual(seen.events,[event]);
+  }
   const old=play('a',shoot(5),5.15,turn);
   assert.deepEqual([old.fighters.a.x,old.fighters.a.z],[f.x,f.z]);
   assert.equal(old.events.length,0);
   const next=changed.pose;
   assert.equal(play('a',swap(6),5.99,next).events.length,0);
-  const second=room.update('a',next,swap(7),6);
-  assert.deepEqual([second.pose.x,second.pose.z],[a.x-1,a.z+4.2]);
-  assert.equal(second.arena.fighters.a.cloneUntil,19);
-  assert.equal(second.arena.fighters.a.swapReady,7);
-  assert.deepEqual(second.arena.fighters.a.echo,[f.x,f.z,0,6,19]);
-  const end=play('a',swap(8),19,second.pose);
+  const second=room.update('a',next,{...swap(7),echo:active.echo,cloneUntil:999},6);
+  assert.deepEqual([second.pose.x,second.pose.z],[f.x,f.z]);
+  assert.deepEqual(second.arena.events,[]);
+  for(const [i,action] of ['bolt','flame','burst'].entries()){
+    const volley=play('a',{action,aim:[0,0,1],seq:8+i},6.5+i,next);
+    assert.equal(volley.events.filter(e=>e.kind===action).length,1);
+    assert.ok(volley.events.every(e=>!e.echo));
+  }
+  assert.deepEqual(play('a',{...summon,seq:11},18.99,next).events,[]);
+  const end=play('a',swap(12),19,next);
   assert.equal(end.events.length,0);
+  assert.equal(end.fighters.a.cloneReady,undefined);
   assert.equal(end.fighters.a.echo,undefined);
   assert.equal(end.fighters.a.swapReady,undefined);
-  assert.equal(play('a',{...summon,seq:9},19.01,second.pose).fighters.a.cloneUntil,19.01+ECHO_TIME);
+  assert.equal(play('a',{...summon,seq:13},19,next).fighters.a.cloneUntil,19+ECHO_TIME);
 });
 
 test('one F grants a single echo for fifteen seconds, no forged, duplicate or recursive echoes',()=>{
@@ -421,6 +433,7 @@ test('a simultaneous echo KO counts once, removes the defeated echo, and exit en
   assert.equal(shot.fighters.a.kills,1);
   assert.equal(shot.fighters.b.deaths,1);
   assert.equal(shot.fighters.b.cloneUntil,0);
+  assert.equal(shot.fighters.b.cloneReady,undefined);
   assert.deepEqual(shot.events.filter(e=>e.kind==='hit').map(e=>e.damage),[16,3]);
   assert.equal(shot.events.filter(e=>e.kind==='clone'&&e.owner==='b').length,0);
   assert.equal(play('b',{},7.3).fighters.b.cloneUntil,0);
@@ -499,7 +512,7 @@ test('late arrivals share the deadline and a remote update safely rolls everyone
     assert.ok(walkArena(f.x,f.z));
     assert.deepEqual([f.hp,f.mp,f.st,f.ammo,f.reloadUntil,f.shield],[100,100,100,8,0,false]);
     assert.deepEqual([f.kills,f.deaths,f.streak,f.respawn,f.protect,f.warp],[0,0,0,0,633,2]);
-    assert.deepEqual([f.cloneUntil,f.echo,f.swapReady],[0,undefined,undefined]);
+    assert.deepEqual([f.cloneUntil,f.echo,f.swapReady,f.cloneReady],[0,undefined,undefined,undefined]);
   }
   const stale=room.update('a',a.pose,shoot(4),630.1);
   assert.deepEqual(stale.arena.fighters.a,one);

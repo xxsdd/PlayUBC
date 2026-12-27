@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {world} from './simulation.js';
+import {CENTER} from './arena-rules.js';
 import exchange from './exchange-edges.json';
 import {movePaving} from './course-relief.js';
 import {updateSurfaceTile,pavingWindow} from './site-surfaces.js';
@@ -128,9 +129,12 @@ export function updateRoadTile(eye,map){
   if(map)return movePaving(eye,true);
   // Leave a dead band around a tile boundary so changing cameras or
   // walking back and forth doesn't rasterize and upload both tiles again.
-  if(Math.max(Math.abs(eye.x-lastX),Math.abs(eye.z-lastZ))<21)
+  // Both spawns and the central swap lanes fit in one stadium tile.
+  const anchored=lastX===CENTER[0]&&lastZ===CENTER[1];
+  const pitch=Math.max(Math.abs(eye.x-CENTER[0]),Math.abs(eye.z-CENTER[1]))<(anchored?36:34);
+  if(pitch?anchored:!anchored&&Math.max(Math.abs(eye.x-lastX),Math.abs(eye.z-lastZ))<21)
     return movePaving(eye,false,tileFrame.value,pavingWindow,blank);
-  const cx=Math.round(eye.x/32)*32,cz=Math.round(eye.z/32)*32;
+  const cx=pitch?CENTER[0]:Math.round(eye.x/32)*32,cz=pitch?CENTER[1]:Math.round(eye.z/32)*32;
   lastX=cx;lastZ=cz;
   const left=cx-span/2,top=cz-span/2,roads=new Set();
   for(let x=Math.floor(left/cell);x<=Math.floor((left+span)/cell);x++)for(let z=Math.floor(top/cell);z<=Math.floor((top+span)/cell);z++)
@@ -152,7 +156,7 @@ export function updateRoadTile(eye,map){
     const quad=[at(-14,-8),at(14,-8),at(14,6.15),at(-14,6.15)];
     quad.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();ctx.fillStyle=rgb(100,4,0);ctx.fill();
   }
-  updateSurfaceTile(left,top);
+  updateSurfaceTile(left,top,pitch);
   tileFrame.value.set(left,top,span);tex.needsUpdate=true;
   movePaving(eye,false,tileFrame.value,pavingWindow,blank);
 }

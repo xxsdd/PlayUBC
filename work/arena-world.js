@@ -103,11 +103,12 @@ function perimeter(parent,clock){
 
 // Interlocking slate spines, held to the room's rectangular cover envelope.
 // Each cut is shared by its two neighbours so there are no shoot-through slits.
-function ridge(w,d,h,seed){
+function ridge(w,d,h,seed,slope){
   const pos=[],uv=[],ix=[];
   const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   const cuts=[-w/2];
-  while(w/2-cuts.at(-1)>1.53)cuts.push(cuts.at(-1)+.32+1.04*rnd());
+  // Keep roughly the same number of spines on the longer banks.
+  while(w/2-cuts.at(-1)>w*.21)cuts.push(cuts.at(-1)+w*(.045+.147*rnd()));
   cuts.push(w/2);
   const rake=(rnd()>.5?-1:1)*(.36+.42*rnd());
   const lean=cuts.map((x,i)=>{
@@ -181,8 +182,9 @@ function ridge(w,d,h,seed){
   for(const sign of [-1,1]){
     const dir=rnd()<.5?1:-1;
     const start=[-dir*w*(.19+.22*rnd()),h*(.36+.17*rnd()),sign*d*.24];
-    shoot(start,dir===1?.37:Math.PI-.37,.047,.22,sign,8,2);
+    shoot(start,dir===1?.37:Math.PI-.37,.047,h<1.2?.09:.22,sign,8,2);
   }
+  for(let i=0;i<pos.length;i+=3)pos[i+1]+=pos[i]*slope;
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
@@ -225,16 +227,16 @@ function bunkers(parent,clock){
         gl_FragColor=vec4(col,1.);
       `,{sky:{value:parent.parent.fog?.color||new T.Color(0xffffff)}});
     mat.transparent=false;mat.depthWrite=true;
-    const rock=place(parent,ridge(w,d,b.h,38+index*129),mat,7);
+    const rock=place(parent,ridge(w,d,b.h,38+index*129,b.d>b.w?-b.slope:b.slope),mat,7);
     rock.name='Stadium cover '+index;
-    rock.position.set(b.x,floorAt(b.x,b.z),b.z);
+    rock.position.set(b.x,b.y,b.z);
     rock.rotation.y=b.d>b.w?Math.PI/2:0;
     return mat.uniforms.strike.value;
   });
   return (p,time)=>{
     for(let i=0;i<WALLS.length;i++){
-      const {x,z,w,d,h}=WALLS[i];
-      if(Math.abs(p[0]-x)<w*.5+.12&&Math.abs(p[2]-z)<d*.5+.12&&p[1]<floorAt(x,z)+h+.18)
+      const {x,y,z,w,d,h,slope}=WALLS[i];
+      if(Math.abs(p[0]-x)<w*.5+.12&&Math.abs(p[2]-z)<d*.5+.12&&p[1]<y+h+slope*(w>d?p[0]-x:p[2]-z)+.18)
         walls[i].set(...p,time);
     }
   };
@@ -249,19 +251,10 @@ function guards(parent,clock){
     pos.setXYZ(i,radius*Math.sin(a),h,radius*Math.cos(a)-.062*h*h);
   }
   const meshes=[],blocks=new Map();
-  return (fighters,id,third,events,roots)=>{
-    let n=0;
-    blocks.clear();
-    for(const e of events)if(e.kind==='block'&&clock.value-e.time<.49){
-      const last=blocks.get(e.target);
-      if(!last||e.time>last.time||e.time===last.time&&!e.echo)blocks.set(e.target,e);
-    }
-    for(const key in fighters){
-      const f=fighters[key],e=blocks.get(key);
-      if(!f.hp||!f.shield)continue;
-      if(n>=32)break;
-      if(!meshes[n]){
-        const mat=screen(clock,`
+  // Prepare a hidden slot for the existing arena shader queue. Only an
+  // authoritative shield state can make it visible.
+  function reserve(){
+    const mat=screen(clock,`
           uniform float view,born;
           void main(){
             vec2 p=st*2.-1.;
@@ -291,8 +284,21 @@ function guards(parent,clock){
             float a=mix(opacity,.94,lip)+pulse*.77;
             gl_FragColor=vec4(tint,min(.96,a)*(.38+.62*open)*smoothstep(0.,.009,d));
           `,{view:{value:1},born:{value:0}});
-        meshes.push(place(parent,geo,mat,13));
-      }
+    const mesh=place(parent,geo,mat,13);mesh.visible=false;meshes.push(mesh);
+  }
+  reserve();
+  return (fighters,id,third,events,roots)=>{
+    let n=0;
+    blocks.clear();
+    for(const e of events)if(e.kind==='block'&&clock.value-e.time<.49){
+      const last=blocks.get(e.target);
+      if(!last||e.time>last.time||e.time===last.time&&!e.echo)blocks.set(e.target,e);
+    }
+    for(const key in fighters){
+      const f=fighters[key],e=blocks.get(key);
+      if(!f.hp||!f.shield)continue;
+      if(n>=32)break;
+      if(!meshes[n])reserve();
       const mesh=meshes[n++],u=mesh.material.uniforms;
       if(!mesh.visible||mesh.userData.owner!==key)u.born.value=clock.value;
       mesh.userData.owner=key;mesh.visible=true;
@@ -320,7 +326,6 @@ function guards(parent,clock){
 // Reuse the campus student's actual articulated mesh parts and instance each
 // across active decoys. No copied textures, skeletons, nametags or shadows.
 function doubles(parent,clock,student){
-  let body;
   const parts=new Map(),pose=new T.Object3D(),matrix=new T.Matrix4();
   const anchor=new T.Color();
   const frustum=new T.Frustum(),bounds=new T.Sphere(point(),1.45);
@@ -353,6 +358,23 @@ function doubles(parent,clock,student){
     `,{},false);
   mat.depthWrite=true;
   const limit=globalThis.__ubcMobile?4:10,order=[];
+  // Build the rig only once the arena exists. Warm the same instanced,
+  // coloured variant used in combat and cache the stable bone-to-batch map.
+  const body=student?.(),links=[];
+  body?.group.traverse(child=>{
+    if(!child.isMesh||!child.name||child.isInstancedMesh)return;
+    const geo=child.geometry;
+    let mesh=parts.get(geo);
+    if(!mesh){
+      if(parts.size>=22)return;
+      mesh=new T.InstancedMesh(geo,mat,limit*2);
+      mesh.visible=false;mesh.frustumCulled=false;mesh.renderOrder=12;mesh.count=0;
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      mesh.setColorAt(0,anchor);mesh.instanceColor.setUsage(T.DynamicDrawUsage);
+      mesh.userData.noAutoCast=true;parent.add(mesh);parts.set(geo,mesh);
+    }
+    links.push({child,mesh});
+  });
   return (fighters,id,camera,events)=>{
     for(const mesh of parts.values())mesh.count=0;
     let used=0,ready=false;
@@ -376,7 +398,6 @@ function doubles(parent,clock,student){
         if(key!==id&&!frustum.intersectsSphere(bounds))continue;
         // Re-pose a single shared rig at absolute gait phase. No owner transform
         // is read, including when the owner dodges, jumps or leaves the view.
-        body??=student();
         const root=body.group;
         let facing=yaw,combat=null;
         for(let i=events.length-1;i>=0;i--){
@@ -391,7 +412,7 @@ function doubles(parent,clock,student){
             const delta=Math.atan2(dx,dz)-yaw;
             facing+=Math.atan2(Math.sin(delta),Math.cos(delta))*weight;
           }
-          combat={pitch:Math.atan2(e.to[1]-e.from[1],Math.hypot(dx,dz)),
+          combat={age,pitch:Math.atan2(e.to[1]-e.from[1],Math.hypot(dx,dz)),
             cast:weight,guard:0,flame:e.kind==='flame'?weight:0,burst:e.kind==='burst'?weight:0};
           break;
         }
@@ -401,22 +422,12 @@ function doubles(parent,clock,student){
         pose.rotation.y=facing;pose.updateMatrix();
         // Pack height, lateral brush coordinate and lifetime in the instance attribute.
         anchor.setRGB(y,x+.77*z,left);
-        root.traverse(child=>{
-          if(!child.isMesh||!child.name||child.isInstancedMesh)return;
-          const geo=child.geometry;
-          let mesh=parts.get(geo);
-          if(!mesh){
-            if(parts.size>=22)return;
-            mesh=new T.InstancedMesh(geo,mat,limit*2);mesh.frustumCulled=false;
-            mesh.renderOrder=12;mesh.count=0;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-            mesh.userData.noAutoCast=true;parent.add(mesh);parts.set(geo,mesh);
-          }
-          if(mesh.count<mesh.instanceMatrix.count){
-            matrix.multiplyMatrices(pose.matrix,child.matrixWorld);
-            mesh.setColorAt(mesh.count,anchor);
-            mesh.setMatrixAt(mesh.count++,matrix);
-          }
-        });
+        for(const {child,mesh} of links){
+          if(mesh.count>=mesh.instanceMatrix.count)continue;
+          matrix.multiplyMatrices(pose.matrix,child.matrixWorld);
+          mesh.setColorAt(mesh.count,anchor);
+          mesh.setMatrixAt(mesh.count++,matrix);
+        }
         used++;
       }
     }

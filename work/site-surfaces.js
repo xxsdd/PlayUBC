@@ -11,12 +11,12 @@ canvas.width=canvas.height=res;
 const ctx=canvas.getContext('2d',{willReadFrequently:true});
 const tex=new T.CanvasTexture(canvas);tex.anisotropy=8;
 export const siteTile={value:tex};
-let cache,left=Infinity,top=Infinity;
+let cache,left=Infinity,top=Infinity,inset=res/8;
 // Share the same readback with the paving generator. Its query window is
 // smaller than the planted area, with an identical texel origin and scale.
 export function pavingWindow(){
-  const x0=left,z0=top;
-  return {data:cache,offset:(x,z)=>4*((Math.floor((z-z0)*texels)-res/8)*(3*res/4)+Math.floor((x-x0)*texels)-res/8)};
+  const x0=left,z0=top,m=inset;
+  return {data:cache,radius:m===res/16?56:41,offset:(x,z)=>4*((Math.floor((z-z0)*texels)-m)*(res-2*m)+Math.floor((x-x0)*texels)-m)};
 }
 const key=(x,z)=>x*512+z;
 const coord=(v,o)=>o+.08*v,ox=world.terrain.x,oz=world.terrain.z;
@@ -53,7 +53,7 @@ function rasterPath(poly){
   }
   return poly.path=path;
 }
-export function updateSurfaceTile(x,z){
+export function updateSurfaceTile(x,z,pitch=false){
   if(x===left&&z===top)return;
   if(!data)indexPolygons();
   left=x;top=z;
@@ -69,15 +69,16 @@ export function updateSurfaceTile(x,z){
     ctx.fillStyle=types[p.type];ctx.fill(rasterPath(p),'evenodd');
   }
   // Read only the centre of the tile for the grass and shrub instances.
-  cache=ctx.getImageData(res/8,res/8,3*res/4,3*res/4).data;
+  inset=pitch?res/16:res/8;
+  cache=ctx.getImageData(inset,inset,res-2*inset,res-2*inset).data;
   tex.needsUpdate=true;
 }
 
 // 0 missing, 1 grass, 2 hard, 3 planting. Keep the CPU placement test in
 // the same coordinate system as the surface under the wheels.
 export function siteClass(x,z){
-  const i=Math.floor((x-left)*texels)-res/8,j=Math.floor((z-top)*texels)-res/8;
-  if(!cache||i<0||j<0||i>=3*res/4||j>=3*res/4)return 0;
-  const n=4*(j*(3*res/4)+i);
+  const i=Math.floor((x-left)*texels)-inset,j=Math.floor((z-top)*texels)-inset,side=res-2*inset;
+  if(!cache||i<0||j<0||i>=side||j>=side)return 0;
+  const n=4*(j*side+i);
   return cache[n+3]<168?0:cache[n]+cache[n+2]>35?2:cache[n+1]>162?1:3;
 }

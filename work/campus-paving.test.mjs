@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 import {buildSync} from 'esbuild';
+import {CENTER} from './arena-rules.js';
 
 // Record the actual inventory's world-space strokes without a WebGL context.
 const bundle=buildSync({
@@ -73,4 +74,28 @@ test('paving skips empty tiles and shares one aligned ink window per paved tile'
   assert.deepEqual(r.reads,[[385,385,574,574]]);
   r.updateRoadTile({x:-605,z:209},false);
   assert.equal(r.reads.length,2);
+});
+
+test('central stadium swaps share one tile and keep paved edges in range',()=>{
+  const r=fixture(),scene=new r.Scene(),terrain=new r.Mesh(),[cx,cz]=CENTER;
+  terrain.material.userData.groundReceiver=true;
+  scene.add(terrain);
+  r.installPaving(scene);
+  r.paved=true;
+  const move=(dx,dz)=>r.updateRoadTile({x:cx+dx,z:cz+dz},false);
+  move(0,28);
+  const version=r.roadTile.value.version;
+  move(0,-28);
+  for(const dx of [-35.99,35.99])for(const dz of [-35.99,35.99]){
+    move(dx,dz);
+    assert.ok(scene.getObjectByName('Campus / draped stone courses').visible);
+  }
+  assert.equal(r.roadTile.value.version,version);
+  assert.deepEqual(r.reads,[[280,280,784,784]]);
+  move(37,0);
+  move(35,0);
+  assert.equal(r.roadTile.value.version,version+1);
+  assert.deepEqual(r.reads[1],[385,385,574,574]);
+  move(32,0);
+  assert.equal(r.roadTile.value.version,version+2);
 });

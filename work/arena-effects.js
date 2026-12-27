@@ -94,13 +94,13 @@ function floorLight(parent,noiseTex){
       const axes=[t,Math.cos(seed),Math.sin(seed)];
       if(t>.16)add(x,z,RANGE.burst,RANGE.burst,axes,-4);
       if(t<.49){
-        const r=2.44*(.63+.37*fade(t*10));
+        const r=2.14+1.46*(1-fade(t*6))**2;
         add(x,z,r,r,axes,-6);
       }
     },
     trail(x,z,dx,dz,t){
       const len=Math.hypot(dx,dz);
-      if(len>.6)add(x+dx/2,z+dz/2,len*.5,len*.2,[t,dx/len,dz/len],-5);
+      if(len>.6)add(x+dx/2,z+dz/2,len*.5,len*.147,[t,dx/len,dz/len],-5);
     },
     add(x,z,r,tint,amount){if(amount>0)add(x,z,r,r,tint,amount)},
     end(){
@@ -225,15 +225,16 @@ export function arenaEffects(parent){
         vec4 p=a;
         // Height over the local turf at this corner of a rising cloud.
         air=aStart.y-aEnd.y+position.y*r*viewMatrix[1][1];
-        if(kind==1.){
-          // A camera-facing ribbon, including rays that graze the view plane.
-          vec2 d=b.xy-a.xy;
+        if(kind==1.||kind==6.){
+          vec2 d=b.xy*a.z-a.xy*b.z;
           vec2 n=length(d)>.00001?normalize(vec2(-d.y,d.x)):vec2(0.,1.);
           p=mix(a,b,position.x*.5+.5);
           p.xy+=n*position.y*r;
+          // Ghost the near petals in the chase view, retaining the far crown.
+          if(kind==6.)tint.a*=mix(.07,1.,max(smoothstep(-.61,.27,a.z-b.z),smoothstep(5.,9.,-a.z)));
         }else p.xy+=position.xy*r;
         tint.a*=smoothstep(.55,1.8,-p.z);
-        gl_Position=projectionMatrix*p;
+        gl_Position=kind!=1.&&kind!=6.&&tint.a<=0.?vec4(2.,2.,2.,1.):projectionMatrix*p;
       }`,
     fragmentShader:`
       uniform sampler2D noiseTex;
@@ -245,7 +246,12 @@ export function arenaEffects(parent){
         float d=dot(uv,uv),a=tint.a;
         float mode=floor(kind+.5);
         if(mode!=1.&&d>1.)discard;
-        if(mode==1.){
+        if(mode==6.){
+          float u=uv.x,v=abs(uv.y+.13*(1.-u*u));
+          float lip=u*u+v*(.91+.37*u)+.11*texture2D(noiseTex,uv*vec2(.06,.18)).r;
+          a*=(1.-smoothstep(.87,1.,lip))*(.42+.54*smoothstep(.59,.9,lip));
+          gl_FragColor=vec4(mix(tint.rgb,vec3(.79,.91,1.),smoothstep(.49,.89,lip)+.28*exp(-28.*v)),1.);
+        }else if(mode==1.){
           float y=abs(uv.y);
           a*=1.-smoothstep(.58,.98,y+abs(uv.x)*.6);
           gl_FragColor=vec4(tint.rgb,1.);
@@ -323,36 +329,36 @@ export function arenaEffects(parent){
     floor.add(x,z,3.2,rose,flash*.33);
     dot(x,ground+.26,z,2.48,rose,flash*.89);
     dot(x,ground+.14,z,1.06,white,flash);
-    if(t<.43)for(let i=0;i<(side?6:18)*detail;i++){
-      const a=seed+2.4*i,s=fade((t-(i%5)*.009)*4.7),r=(.5+.99*sin(i)**2)*s;
-      const X=x+r*cos(a),Z=z+r*sin(a),Y=ground+.14+s*(.25+1.41*cos(i)**2);
-      const f=fade(1-t*2.42);
-      line(X,Y,Z,X-.07*cos(a),Y-.32*s,Z-.07*sin(a),.021,i%3?white:rose,f);
-      dot(X,Y,Z,.092*f,white,f,2);
+    // Two staggered crowns open from the ground into the shock front.
+    if(age<.46)for(let i=0;i<16;i++){
+      const k=i%2,u=fade((age+.03-.052*k)*2.7),b=1-(1-u)**2;
+      const a=seed+i*tau/16+.48*b,c=cos(a),s=sin(a);
+      const r=1.57+1.18*Math.max(0,-age)*5+b*(3.45-1.25*k);
+      const h=ground+.24+(1-b)*(1.39+.8*k)+sin(Math.PI*u)*.89;
+      const f=fade(t*11)*fade(1.35-u*1.38)*(.47+.15*k);
+      quad(x+c*b,ground+.08,z+s*b,x+c*r,h,z+s*r,(.59-.14*k)*(1+b),k?rose:ink,f,6);
+      dot(x+c*r,h,z+s*r,.18,white,f,5);
     }
     if(age<=0)return;
-    // Carry a ragged bank of wet pigment along the front. Break it into
-    // smaller plumes so the feet and the far side stay visible through gaps.
-    if(age<.93)for(let i=0;i<(lite?54:108)*(side?.65:1)*detail;i++){
-      const a=seed+i*2.39996,h=.5+.5*sin(9.17*i),q=.5+.5*sin(a*19.);
-      const v=fade((age-h*.135)/(.4+.39*q)),k=1-(1-v)**3;
+    // Snow rolls over the tips of eight unfurling petals.
+    if(age<.93)for(let i=0;i<(lite?46:90)*(side?.65:1)*detail;i++){
+      const a=seed+i*2.39996,h=.5+.5*sin(9.17*i),q=Math.abs(cos(4*(a-seed)));
+      const v=fade((age-h*.052)/(.57+.28*h)),k=1-(1-v)**4;
       if(v<=0||v>=1)continue;
-      const r=RANGE.burst*k*(.57+.36*q),X=x+r*cos(a),Z=z+r*sin(a);
-      const f=sin(v*Math.PI),Y=floorAt(X,Z)+.03+f*(.07+.42*h*h);
-      const col=i%7===0?rose:i%2?white:ink;
-      dot(X,Y,Z,(.39+.92*h)*(.61+.64*v),col,.56*f,3+.33*q);
-      dot(X,Y+.24*f,Z,.17+.15*q,col,.47*f,2+.26*h);
+      const r=RANGE.burst*k*(.48+.43*q),X=x+r*cos(a),Z=z+r*sin(a);
+      const f=sin(v*Math.PI),Y=floorAt(X,Z)+.06+f*(.06+.98*q**6);
+      const col=q>.97?rose:q>.49?white:ink;
+      dot(X,Y,Z,.4+.71*h,col,.59*f,3+.33*q);
+      petal(X,Y+f*h,Z,.074+.11*q,f,a+t*6);
     }
-    // The darker ink settles first. Small snowflakes and plum petals lag
-    // behind in the air, leaving a readable footprint even from overhead.
-    for(let i=0;i<(side?(lite?98:244):lite?174:418)*detail;i++){
+    for(let i=0;i<(side?(lite?86:188):lite?149:324)*detail;i++){
       const a=i*2.39996+seed,q=.5+.5*cos(i*19.27),h=.5+.5*sin(i*5.37+seed);
       const v=fade((age-h*.23)/(.43+.86*q));
       if(v<=0||v>=1)continue;
       const r=RANGE.burst*(.17+.83*h)*(1-(1-v)**4);
-      const X=x+cos(a)*r+v*v*.61,Z=z+sin(a)*r;
+      const X=x+cos(a+.38*v*v)*r,Z=z+sin(a+.38*v*v)*r;
       const f=fade(7*v)*fade(3.4*(1-v)),Y=floorAt(X,Z)+.084+v*(1-v)*(.78+6.6*q*q);
-      if(i%7===0){petal(X,Y,Z,.04+.083*h,f,a+v*7);continue}
+      if(i%5===0){petal(X,Y,Z,.056+.089*h,f,a+v*7);continue}
       const col=i%6?white:ink;
       dot(X,Y,Z,.011+.041*h,col,f,2);
       if(i%4===1)dot(X,Y,Z,.135+.26*q,white,f*.76);
@@ -440,7 +446,7 @@ export function arenaEffects(parent){
     if(e.kind!=='flame'||reach<.1)return;
     if(Math.abs(dy)<span*.34)floor.trail(x,z,dx,dz,t);
     if(t>=1.03)return;
-    const f=fade((1.02-t)*2.5),tip=fade(t*5),width=side?.92:1;
+    const f=fade((.96-t)*3),tip=fade(t/.28),width=side?.92:1;
     // Move only newly emitted fire with the echo's hands. The impact point
     // and the trail stay where the room resolved this cast. A later swap
     // must never stretch the cone from one end of the field to the other.
@@ -452,19 +458,18 @@ export function arenaEffects(parent){
       }
     }
     jets.jet([ox,oy,oz],e.to,t,side,e.drift);
-    // Airborne flecks drift away from the direction of travel. Keep the
-    // centre clear for following a moving target through an echo cast.
     for(let j=1;j<=4;j++){
       const u=tip*j/4,[px,py,pz]=arc(u,0,0),r=width*(.25+reach*u*.12);
       if(py<floorAt(px,pz)+3.2)floor.add(px,pz,1.66+r,ember,width*f*.46);
-      dot(px,py+.27*r,pz,1.94*r,ember,f*.51);
+      dot(px,py+.27*r,pz,1.94*r,ember,f*.38);
     }
-    for(let i=0;i<(side?24:38)*detail;i++){
-      const u=tip*((t*1.38+i*.618)%1),a=seed+2.4*i+.95*u;
-      const r=(.09+Math.min(2.55,u*reach*(.197+.08*sin(i))))*width;
-      const p=arc(u,r,a,1.98*u*u),col=i%4?ember:white;
-      line(...p,...arc(u*.92,r*.96,a-.12,1.96*u*u),.014,col,f);
-      dot(...p,.024+.021*u,col,f,2);
+    for(let i=0;i<(side?23:37)*detail;i++){
+      const v=(t*3+i*.618)%1,hit=i%2;
+      const u=tip*(hit?1-.09*v:v),a=seed+2.4*i+v;
+      const r=(.09+Math.min(2.35,u*reach*.176))*(hit?v:1)*width;
+      const p=arc(u,r,a,u*u*.9),col=i%3?gold:ember;
+      line(...p,...arc(hit?tip:u*.85,r*.63,a-.16,u*u*.71),.019,col,f);
+      dot(...p,.07+.04*u,col,f,5);
     }
   }
   return (events,time,id,third,fighters)=>{

@@ -154,10 +154,10 @@ function courses(batch,eye,originX,originZ,dx,dz,shiftU,shiftV,w,d,stagger,radiu
 
 // Retrieve an interior window of each published raster only on a tile
 // change. Local texels remain identical as the camera crosses tile origins.
-function sampleWindow(canvas,frame){
+function sampleWindow(canvas,frame,radius){
   const n=canvas.width,scale=n/frame.z;
-  // Tile centre drift <21 m, course radius <=18 m, furthest corner <2 m.
-  const half=Math.ceil(41*scale),start=n/2-half,side=2*half;
+  // Allow 20 m for paving and corners beyond the tile centre drift.
+  const half=Math.ceil(radius*scale),start=n/2-half,side=2*half;
   const data=canvas.getContext('2d').getImageData(start,start,side,side).data;
   return {data,offset:(x,z)=>4*((Math.floor((z-frame.y)*scale)-start)*side+Math.floor((x-frame.x)*scale)-start)};
 }
@@ -208,7 +208,7 @@ export function movePaving(eye,map,frame,land,road){
     const {plan}=active,i=plan.offset(x,z);
     if(plan.data[i]<239||plan.data[i+3]<238)return 0;
     // Avoid a synchronous road readback until the first paved texel.
-    const ink=active.ink??=sampleWindow(road,frame);
+    const ink=active.ink??=sampleWindow(road,frame,plan.radius);
     const j=ink.offset(x,z),kind=ink.data[j];
     if(kind>132&&ink.data[j+3]>24)return 0;
     return (kind>=77&&ink.data[j+3]>160)||patios?.(x,z)?6:5;

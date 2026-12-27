@@ -10,6 +10,11 @@ export function roomInput(room,app,summary,isMap,pause,enterPlay){
   const log=guide.querySelector('output'),touch=matchMedia('(pointer:coarse)').matches;
   let editing='',showUntil=0,line='',lastName='',draft='',composing=false;
   let report='',pending=false,receipt='';
+  let recentUntil=0,unread=false;
+  function endPreview(){
+    if(!recentUntil)return;
+    recentUntil=0;unread=false;guide.hidden=true;input.hidden=false;guide.inert=false;
+  }
   const chatLabel=input.getAttribute('aria-label');
   const feedbackLabel=ui.feedback;
   function showReport(){
@@ -19,6 +24,7 @@ export function roomInput(room,app,summary,isMap,pause,enterPlay){
   function openFeedback(){
     if(editing&&editing!=='feedback')return;
     if(!editing){
+      endPreview();
       pause();editing='feedback';positionChat();
       input.setAttribute('aria-label',feedbackLabel);
       input.value=report;showReport();guide.hidden=false;
@@ -56,10 +62,25 @@ export function roomInput(room,app,summary,isMap,pause,enterPlay){
     guide.hidden=false;
     if(bottom)log.scrollTop=log.scrollHeight;
   }
-  addEventListener('ubc:chat',e=>{
+  addEventListener('ubc:chat',()=>{
     if(editing==='chat')showLog();
-    else feedback(entry(e.detail));
+    else if(!editing&&!room.choosing&&room.online!==null&&!isMap()){
+      // The room already filtered muted senders. Never focus or pause here.
+      recentUntil=performance.now()+10000;unread=true;
+    }
   });
+  function refreshLog(){
+    if(!recentUntil)return;
+    if(room.online===null||isMap()||performance.now()>=recentUntil)return endPreview();
+    // One log update per HUD tick, even when a packet delivers a backlog.
+    if(unread){
+      unread=false;
+      input.hidden=true;guide.inert=true;
+      log.innerText=room.chatHistory().slice(-4).map(entry).join('\n');
+      guide.hidden=false;
+      log.scrollTop=log.scrollHeight;
+    }
+  }
   guide.addEventListener('mousedown',e=>{if(e.target!==input)e.preventDefault()});
   addEventListener('ubc:chat-error',()=>feedback('⏳ 1 s'));
   function ensureCaret(){
@@ -67,6 +88,7 @@ export function roomInput(room,app,summary,isMap,pause,enterPlay){
   }
   function begin(mode){
     if(isMap()||editing||(room.online===null&&!(room.choosing&&mode==='name')))return;
+    endPreview();
     pause();
     app.classList.add('pointer');
     editing=mode;
@@ -120,6 +142,7 @@ export function roomInput(room,app,summary,isMap,pause,enterPlay){
     if(command){
       const on=command[1].toLowerCase()==='mute';
       room.mute(command[2],on);
+      showLog();
       feedback((on?'🔇  ':'🔊  ')+command[2]);
     }else if(!room.sendChat(raw)){
       feedback(!cleanText(raw,120)?'Enter  ·  1–120':room.online===null?'Offline':'⏳ 1 s');
@@ -213,6 +236,7 @@ export function roomInput(room,app,summary,isMap,pause,enterPlay){
     get editing(){return !!editing;},
     get naming(){return editing==='name';},
     status(fallback){
+      refreshLog();
       if(editing==='chat')return performance.now()<showUntil?line:'';
       if(room.choosing)return performance.now()<showUntil?line:ui.start;
       if(room.online===null){lastName='';return fallback;}

@@ -430,8 +430,10 @@ export function student(cycling=false){
     const upright=.98-weight*(.009+.019*run)-(.052+.023*run)*bounce;
     const bloom=combat?.burst||0,jet=combat?.flame||0,plant=(bloom+jet)*(1-weight);
     const pelvis=mix(upright,1.057+.005*effort*stroke*stroke,seat)+.025*transfer-.074*plant;
-    const lean=mix(.025+.006*breath+weight*(.063+.112*run),.49+effort*.039,seat)+.13*jet-.064*bloom;
-    const yaw=mix(.108*sway*weight,.024*stroke+steering*.035,seat)+.17*jet;
+    const age=combat?.age||0;
+    const sweep=bloom?T.MathUtils.smoothstep(age,.06,.35):0;
+    const lean=mix(.025+.006*breath+weight*(.063+.112*run),.49+effort*.039,seat)+.13*jet+bloom*(.19-.27*sweep);
+    const yaw=mix(.108*sway*weight,.024*stroke+steering*.035,seat)+.17*jet+bloom*(.48*sweep-.24);
     const offsetX=mix(-.020*passing*weight+.004*breath,.013*stroke,seat)-.077*transfer;
     hips.position.set(offsetX,pelvis,-.226*seat);
     hips.rotation.y=-yaw*.52;
@@ -459,14 +461,17 @@ export function student(cycling=false){
         wrist.y=mix(wrist.y,shoulder.y-.16+reach*(.17+Math.sin(aim)*.53),.94);
         wrist.z=mix(wrist.z,shoulder.z+(.29+.258*reach)*Math.cos(aim),.96);
         if(jet){
+          const recoil=.052*Math.sin(age*18)*Math.exp(-3*age);
           wrist.x=mix(wrist.x,side*.11,jet);
-          wrist.y=mix(wrist.y,shoulder.y-.04+.45*Math.sin(aim),jet);
-          wrist.z=mix(wrist.z,shoulder.z+(side<0?.55:.38)*Math.cos(aim),jet);
+          wrist.y=mix(wrist.y,shoulder.y-.04+.45*Math.sin(aim)+recoil,jet);
+          wrist.z=mix(wrist.z,shoulder.z+(side<0?.49:.38)*Math.cos(aim)-recoil,jet);
         }
         if(bloom){
-          wrist.x=mix(wrist.x,side*.71,bloom);
-          wrist.y=mix(wrist.y,shoulder.y+.17,bloom);
-          wrist.z=mix(wrist.z,shoulder.z+.15,bloom);
+          // Gather at the sternum, then lead the outward arc with one palm.
+          const arc=T.MathUtils.smoothstep(age+side*.04,.06,.49);
+          wrist.x=mix(wrist.x,side*(.065+.525*arc),bloom);
+          wrist.y=mix(wrist.y,shoulder.y-.12+.29*Math.sin(arc*Math.PI)+side*.21*arc,bloom);
+          wrist.z=mix(wrist.z,shoulder.z+.31-.18*arc,bloom);
         }
       }
       solveElbow(side,shoulder,wrist,elbow);

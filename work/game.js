@@ -579,7 +579,7 @@ function setQuality(mode){
 const campusAPI=Object.freeze({
   joinGuest:room.joinGuest,setNickname:room.setNickname,sendChat:room.sendChat,chatHistory:room.chatHistory,
   graphics:()=>({...display.read(),quality:lightingBudget.quality,activeQuality:quality.active,
-    fpsLimit:pace.limit,fpsTarget:pace.target,pressure:lightingBudget.pressure,
+    fps:pace.fps,fpsLimit:pace.limit,fpsTarget:pace.target,pressure:lightingBudget.pressure,
     qualityOptions:quality.options,pixelRatio:renderer.getPixelRatio()}),setQuality,
   snapshot,interiors:()=>interiors.state(),creations:community.list,searchPlaces:(text,limit)=>searchCatalog(landmarks,text,limit),teleportPlace,teleportPoint,
   drawNearby:(canvas,options)=>paintMap(canvas,player.p,player.yaw,options),
@@ -657,11 +657,13 @@ function showLocation(now){
 function syncHUD(state){
   locator.hidden=state.mapOpen||room.choosing;panel.hidden=!state.mapOpen;
   const road=state.street||'UBC Vancouver';if(streetSlot.textContent!==road)streetSlot.textContent=road;
-  const remaining=arena.timer,clock=remaining||state.clock,label=remaining?stadium:campusLabel;
+  const metric=pace.fps===null?'':' · '+pace.fps+' FPS';
+  const remaining=arena.timer,clock=remaining||state.clock;
+  const label=(remaining?stadium:campusLabel)+(state.online===null?metric:'');
   if(clockSlot&&clockSlot.textContent!==clock)clockSlot.textContent=clock;
   if(clockSummary&&clockSummary.textContent!==label)clockSummary.textContent=label;
   onlineSlot.parentElement.hidden=state.online===null;
-  const count=roomLabel(state.online);
+  const count=state.online===null?'':roomLabel(state.online)+metric;
   if(onlineSlot.textContent!==count)onlineSlot.textContent=count;
   if(!miniSlot||state.mapOpen)return;
   const p=state.position;
@@ -707,36 +709,44 @@ function frame(now){
   community.step(now/1000,!room.choosing&&!firstCampusFrame&&!loadingQuality&&!settingsOpen&&!chat.editing,mapMode,message);
   player.jumpHeight=jump.step(dt);
   sound.update(player,mapMode||settingsOpen||loadingQuality,distance,boosting(),driveInput,motorImpact,chase,dt);
-  if(player.mode==='ferrari'){
-    const x=player.p[0]+Math.sin(player.yaw),z=player.p[1]+Math.cos(player.yaw);
-    camera.position.set(x,support(x,z)+1.13,z);
-  }else if(player.mode!=='walk'){
-    const x=player.p[0]-.38*Math.sin(player.yaw),z=player.p[1]-.38*Math.cos(player.yaw);camera.position.set(x,ground(...player.p)+1.59,z);
-  }else camera.position.set(player.p[0],ground(...player.p)+(overviewPosition?viewHeight:studyView?.opticalHeight&&Math.hypot(player.p[0]-studyView.x,player.p[1]-studyView.z)<.02?studyView.opticalHeight:1.65)+(walking?Math.sin(bob)*.045:0),player.p[1]);
+  if(!arena.active||mapMode){
+    if(player.mode==='ferrari'){
+      const x=player.p[0]+Math.sin(player.yaw),z=player.p[1]+Math.cos(player.yaw);
+      camera.position.set(x,support(x,z)+1.13,z);
+    }else if(player.mode!=='walk'){
+      const x=player.p[0]-.38*Math.sin(player.yaw),z=player.p[1]-.38*Math.cos(player.yaw);camera.position.set(x,ground(...player.p)+1.59,z);
+    }else camera.position.set(player.p[0],ground(...player.p)+(overviewPosition?viewHeight:studyView?.opticalHeight&&Math.hypot(player.p[0]-studyView.x,player.p[1]-studyView.z)<.02?studyView.opticalHeight:1.65)+(walking?Math.sin(bob)*.045:0),player.p[1]);
+  }
   let localSky=skyReadout;
   if(!mapMode){
-  const viewYaw=viewHeading(),sin=Math.sin(viewYaw),cos=Math.cos(viewYaw);
-  camera.lookAt(camera.position.x+sin*Math.cos(player.pitch),camera.position.y+Math.sin(player.pitch),camera.position.z+cos*Math.cos(player.pitch));
   walkWeight=T.MathUtils.damp(walkWeight,walking?1:0,17,dt);
   walker.group.visible=thirdPerson()&&player.mode==='walk'&&!mapMode;
   if(walker.group.visible||arena.active&&!mapMode){
     walker.group.position.set(player.p[0],support(...player.p)+player.jumpHeight,player.p[1]);
     walker.group.rotation.y=player.yaw;walker.step(bob,walkWeight,arena.active||boosting(),dt,arena.pose());
   }
-  if(thirdPerson()&&!mapMode){
-    const [px,pz]=player.p;
-    const car=player.mode==='ferrari';
-    const reach=car?6.85+Math.max(0,player.speed)*.025:player.mode==='bike'&&studyView?.guided?studyView.followDistance:4.3;
-    let back=0;for(let d=.20;d<=reach;d+=.20){if(!canWalk([px-d*sin,pz-d*cos],true))break;back=d;}
-    const eyeX=px-back*sin,eyeZ=pz-back*cos;
-    camera.position.set(eyeX,Math.max(ground(eyeX,eyeZ)+.30,ground(...player.p)+(car&&back<2.8?3.65:2.13)+back*.17),eyeZ);
-    if(back<.65)walker.group.visible=false;
-    const pad=powered(player.mode)&&phone?clamp((560-app.clientHeight)/160,0,1):0;
-    camera.lookAt(px+sin*3,ground(...player.p)+(car?.88:1.36)+player.pitch*2-pad*(car?1.71:1.58),pz+cos*3);
-    trackCanopyView(camera,px,ground(px,pz)+1.1,pz);
-  }else trackCanopyView(null);
-  camera.position.y+=player.jumpHeight*(thirdPerson()?.5:1);
-  if(arena.active)arena.follow();
+  if(arena.active){
+    // The arena camera already casts its own cover ray.
+    arena.follow();
+    if(thirdPerson())trackCanopyView(camera,player.p[0],ground(...player.p)+1.1,player.p[1]);
+    else trackCanopyView(null);
+  }else{
+    const viewYaw=viewHeading(),sin=Math.sin(viewYaw),cos=Math.cos(viewYaw);
+    camera.lookAt(camera.position.x+sin*Math.cos(player.pitch),camera.position.y+Math.sin(player.pitch),camera.position.z+cos*Math.cos(player.pitch));
+    if(thirdPerson()&&!mapMode){
+      const [px,pz]=player.p;
+      const car=player.mode==='ferrari';
+      const reach=car?6.85+Math.max(0,player.speed)*.025:player.mode==='bike'&&studyView?.guided?studyView.followDistance:4.3;
+      let back=0;for(let d=.20;d<=reach;d+=.20){if(!canWalk([px-d*sin,pz-d*cos],true))break;back=d;}
+      const eyeX=px-back*sin,eyeZ=pz-back*cos;
+      camera.position.set(eyeX,Math.max(ground(eyeX,eyeZ)+.30,ground(...player.p)+(car&&back<2.8?3.65:2.13)+back*.17),eyeZ);
+      if(back<.65)walker.group.visible=false;
+      const pad=powered(player.mode)&&phone?clamp((560-app.clientHeight)/160,0,1):0;
+      camera.lookAt(px+sin*3,ground(...player.p)+(car?.88:1.36)+player.pitch*2-pad*(car?1.71:1.58),pz+cos*3);
+      trackCanopyView(camera,px,ground(px,pz)+1.1,pz);
+    }else trackCanopyView(null);
+    camera.position.y+=player.jumpHeight*(thirdPerson()?.5:1);
+  }
   // Publish the new phase before windows, vegetation and vehicles sample it.
   localSky=updateSun(westTime.date,mapMode,camera.position,now/1000);
   for(const s of stationSigns){s.visible=!mapMode&&s.position.distanceToSquared(camera.position)<150*150;if(s.visible)s.rotation.y=Math.atan2(camera.position.x-s.position.x,camera.position.z-s.position.z);}
@@ -821,7 +831,7 @@ function frame(now){
     app.dispatchEvent(new Event('campus-painted'));
   }
   const pressure=lightingBudget.pressure;
-  pace.finish(performance.now()-frameStart);
+  pace.finish(performance.now()-frameStart,document.hidden);
   if(pressure!==lightingBudget.pressure&&(lightingBudget.quality==='auto'||lightingBudget.forceEco))resize();
   requestAnimationFrame(frame);
 }

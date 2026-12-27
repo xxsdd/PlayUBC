@@ -5,12 +5,6 @@ export const COST={bolt:0,flame:25,clone:25,swap:0,burst:60,dodge:25};
 export const GUARD_DRAIN=9;
 export const ECHO_TIME=15,ECHO_SPEED=4.2,ROUND_TIME=600;
 export const COOLDOWN={bolt:.25,flame:1.3,clone:ECHO_TIME,swap:1,burst:6,dodge:.5};
-// Paired flanks leave the centre lane open. Gaps in each L let players
-// change direction without being trapped against the wall.
-export const WALLS=[
-  [10,10,7,.46,2.55],[16,3,.46,7,2.8],[-9,22,.48,7,2.4],[-16,28,7,.46,2.65],
-  [32,-9,8,.46,2.7],[38,-2,.46,7,2.4],[15,46,9,.46,2.65],[23,39,.48,7,2.7]
-].flatMap(([u,v,w,d,h])=>[1,-1].map(sign=>({x:CENTER[0]+sign*u,z:CENTER[1]+sign*v,w,d,h})));
 // The stadium patch of world.terrain. The room never loads the full campus.
 export const DEM={x:60,z:1340,nx:12,nz:12,step:20,h:[
   81.1,81.7,82.4,82.9,83.6,84.1,84.1,84.8,89.4,89.6,89.8,90.9,
@@ -33,6 +27,16 @@ export function floorAt(x,z){
   return f+g<=1?h[n]*(1-f-g)+h[n+1]*f+h[n+nx]*g:
     h[n+nx+1]*(f+g-1)+h[n+1]*(1-g)+h[n+nx]*(1-f);
 }
+// Mirrored routes pass a tall screen, an open crossing and a low firing shelf.
+// Shear each slab to its surveyed endpoints for both collision and rendering.
+export const WALLS=[
+  [10,10,7,.65,2.55],[16,3,1.2,9,3.4],[-10,22,1.25,8,.94],[-18,29,9,1.45,3.55],
+  [34,-17,12,1.4,3.25],[37,-33,11,.95,.96],[20,43,11,1.24,1.04],[45,15,1.55,13,3.5]
+].flatMap(([u,v,w,d,h])=>[1,-1].map(sign=>{
+  const x=CENTER[0]+sign*u,z=CENTER[1]+sign*v,a=w>d?w/2:0,b=d>w?d/2:0;
+  const slope=(floorAt(x+a,z+b)-floorAt(x-a,z-b))/Math.max(w,d);
+  return {x,y:floorAt(x,z),z,w,d,h,slope};
+}));
 export const radial=(x,z)=>Math.hypot(x-CENTER[0],z-CENTER[1]);
 // Transform displacements to the ellipse's unit disk for the same boundary
 // across collision, map markers, projectile clipping and line rendering.
@@ -53,7 +57,7 @@ export function outsidePoint(x,z){
   return edgePoint(Math.atan2(x-CENTER[0],z-CENTER[1]),2);
 }
 
-// The room clips a straight path once per summon or swap. Both the room
+// The room clips a straight path once per summon. Both the room
 // and renderer can then sample it without stepping or reading the owner pose.
 export function echoOrigins(f,now){
   if(!f?.echo||f.hp===0||!(f.cloneUntil>now))return [];
@@ -63,17 +67,24 @@ export function echoOrigins(f,now){
   return [{x,y:floorAt(x,z),z,side:1,yaw,moving:now<stop}];
 }
 // Ground travel uses padded footprints. Sight and muzzle rays use the
-// unpadded 3D slabs, including their heights.
+// unpadded 3D slabs. Test height last, only on horizontal overlap.
 export function wallRange(from,aim,limit,pad=0){
   for(const b of WALLS){
-    const y=pad?0:floorAt(b.x,b.z),low=[b.x-b.w/2-pad,y-.18,b.z-b.d/2-pad],hi=[b.x+b.w/2+pad,y+b.h,b.z+b.d/2+pad];
     let enter=0,exit=limit;
     for(let i=0;i<3;i++){
-      if(pad&&i===1)continue;
-      const d=aim[i],p=from[i];
-      if(Math.abs(d)<1e-8){if(p<low[i]||p>hi[i])exit=-1}
+      let p,d,lo,hi;
+      if(i<2){
+        p=from[i*2]-(i?b.z:b.x);d=aim[i*2];
+        hi=(i?b.d:b.w)/2+pad;lo=-hi;
+      }else{
+        if(pad)break;
+        const j=b.w>b.d?0:2;
+        p=from[1]-b.y-b.slope*(from[j]-(j?b.z:b.x));
+        d=aim[1]-b.slope*aim[j];lo=-.22;hi=b.h;
+      }
+      if(Math.abs(d)<1e-8){if(p<lo||p>hi)exit=-1}
       else{
-        const a=(low[i]-p)/d,c=(hi[i]-p)/d;
+        const a=(lo-p)/d,c=(hi-p)/d;
         enter=Math.max(enter,Math.min(a,c));exit=Math.min(exit,Math.max(a,c));
       }
       if(exit<enter)break;

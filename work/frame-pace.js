@@ -6,10 +6,12 @@ export function framePace(b,phone,option){
   let tick=0,last=-Infinity,next=0,step=Infinity,count=0,missed=0,work=0;
   let elapsed=0,good=0,mode=b.quality;
   let stable=0,retryUntil=0,cooldown=0;
+  let sample=null,frames=0,fps=null;
   const rate=n=>Math.min(limit,n===2?60:n===1?80:120);
   function clear(){count=missed=elapsed=work=0}
   return {
     limit,
+    get fps(){return fps},
     get target(){return rate(b.pressure)},
     due(now,active){
       const gap=now-tick;
@@ -35,7 +37,17 @@ export function framePace(b,phone,option){
       }
       return true;
     },
-    finish(ms){
+    finish(ms,hidden=false){
+      // Count submitted frames only, including missed time during a hitch.
+      if(hidden||sample===null||last-sample>2500){
+        sample=hidden?null:last;frames=0;fps=null;
+      }else{
+        frames++;
+        if(last-sample>=500){
+          fps=Math.round(1000*frames/(last-sample));
+          frames=0;sample=last;
+        }
+      }
       if(!count)return;
       work+=Math.min(ms,50);
       if(elapsed<1600)return;
