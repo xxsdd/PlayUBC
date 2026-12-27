@@ -79,21 +79,21 @@ export const gateway=line([80.4,190.96],[82.7,182.03]);
 export const post=[-304.2,inlet(-304.2)+.58];
 const place=(name,from,to)=>({name,pos:xy(...from),center:xy(...to)});
 export const stops=[
-  place('Swing Building',[-625,251],[-644,229]),
+  place('Swing Building',[-636.24,220],[-641,219.94]),
   place('West Parkade',[-756,251],[-740,222]),
-  place('Douglas T. Kenny Building',[-635,232],[-614,204]),
-  place('Continuing Studies Building',[-629,182],[-642,158]),
-  place('Spruce House',[-636,188],[-619,141]),
+  place('Douglas T. Kenny Building',[-621.23,179.88],[-611.25,179.78]),
+  place('Continuing Studies Building',[-635.81,150.82],[-641.01,150.42]),
+  place('Spruce House',[-624.62,142.05],[-618.61,142.05]),
   place('Ponderosa Commons North',[-637,88],[-654,65]),
   place('PCN · Alcove Lounge',[-631,62],[-642,62]),
   place('Ponderosa Office Annex',[-632,-4],[-643,-26]),
   place('Old Fire Hall',[-631,-33],[-616,-41]),
   place('Klinck Service Court',[-632,-51],[-616,-62]),
   place('X̱wi7x̱wa Library',[-634,-95],[-652,-103]),
-  place('Geography Building',[-632,-99],[-617,-121]),
-  place('West Mall Annex',[-631,-173],[-645,-202]),
-  place('University Transition Program',[-634,-214],[-620,-205]),
-  place('International House',[-658,-404],[-674,-415]),
+  place('Geography Building',[-629.17,-128.29],[-615.3,-128.2]),
+  place('West Mall Annex',[-633.42,-161],[-644.09,-171]),
+  place('University Transition Program',[-632.88,-189.51],[-621.48,-203.59]),
+  place('International House',[-651,-414.47],[-672,-415.51]),
   place('Liu Institute for Global Issues',[-686,-382],[-706,-402]),
   place('Chemistry North Wing',[-419,-87],[-407,-79]),
   place('Neville Scarfe Courtyard',[-471,146],[-488,149]),
@@ -197,7 +197,6 @@ export const flights=[
   [[-479,151],[-479,139],6,8.4,1.18,3,.13],
   [[-739,68.7],[-725,68.7],7,5.35,2.45,5,.135],
   [[-724,113.5],[-739,113.5],7.5,5,2.35,6,.125],
-  [[-615.3,-165.5],[-615.3,-118.4],41.5,3.12,6.8,7,.15],
 ].map(([a,b,m,w,d,n,rise,baseRise=0])=>{
   const wall=line(a,b),[x,z]=wall.at(m);
   return {wall,x,z,m,w,d,n,rise,baseRise,c:Math.cos(wall.angle),s:Math.sin(wall.angle)}

@@ -53,7 +53,11 @@ function lampHalos(scene,fixtures){
 export function campusLamps(scene,poolMaterial){
   // Inferred verge placements, tested against all crossing routes, tree trunks
   // and water offline in bake-campus-lamps.py. Recheck terrain on load.
-  const lamps=lampSites.filter(([x,z])=>canWalk([x,z]));
+  // Move three poles clear of the new Kenny stairs and hospital link.
+  const changes=new Map([['-492.83,434.05',[-494.79,423.468,2.061,3.9]],
+    ['-457.38,430.59',[-467.037,430.932,2.062,3.9]],
+    ['201.33,354.12',[210.34,364.94,-1.072,6.6]]]);
+  const lamps=lampSites.map(p=>changes.get(p[0]+','+p[1])??p).filter(([x,z])=>canWalk([x,z]));
   const dummy=new T.Object3D(),metal=new T.MeshStandardMaterial({color:'#565e5b',roughness:.70});
   const housing=new T.MeshStandardMaterial({color:'#414a48',roughness:.64});
   const emitter=new T.MeshStandardMaterial({color:'#d5cec0',emissive:0xffdfaa,emissiveIntensity:0});

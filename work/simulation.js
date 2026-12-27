@@ -1,3 +1,4 @@
+import {walks} from './boulevard-buildings.js';
 import {westSchedule} from './campus-timetable.js';
 import {streetObstacles,landingRise} from './boulevard-plan.js';
 import {recreationObstacles} from './survey-recreation.js';
@@ -65,7 +66,7 @@ const banks=[gardenBank,eastBank];
 // raise only the local player, their camera, wheels and contact shadows.
 import {barberSteps,inBarberRail} from './barber-steps.js';
 export function footHeight(x,z){
-  const terrain=ground(x,z)+landingRise(x,z);
+  const terrain=walks.deckAt(x,z,ground(x,z)+landingRise(x,z));
   return roseHeight(x,z,marineHeight(x,z,barberSteps(x,z,terrain+nitobeRise(x,z)+commonsStepHeight(x,z,terrain))),ground);
 }
 export function inside(p,r){
@@ -109,6 +110,7 @@ for(const b of world.buildings){
     for(const ring of obstacles(b))indexBuilding([ring]);
     continue;
   }
+  if(b[6]==='VBL10186')for(const ring of walks.obstacles(b))indexBuilding([ring]);
   if(openCanopy(b)||buchananBuilding(b))continue;
   const obstacles=surveyObstacles[b[6]];
   if(obstacles&&surveyedFootprint(b)){

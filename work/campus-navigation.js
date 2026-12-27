@@ -1,12 +1,21 @@
 import {world,bounds,canWalk,onLand,inside,dist,clamp} from './simulation.js';
 import {at as gardenPoint} from './rose-levels.js';
-import {xy as campusPoint} from './boulevard-plan.js';
+import {xy as campusPoint,uv,yaw} from './boulevard-plan.js';
 import {surveyedFootprint} from './survey-footprint.js';
 
 // A spatial index keeps local map and street lookups independent of campus size.
 const cellSize=120,cells=new Map(),streetPlaces=new Map(),streetLabels=[];
 const lower=s=>String(s).normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
-const aliases=new Map(Object.entries({'UBC Exchange':'总站 公交 巴士 bus exchange','AMS Student Nest':'学生活动中心 the nest',
+const aliases=new Map(Object.entries({
+  'Detwiller Pavilion':'UBC Hospital 2255 Wesbrook Mall Detwiler Psychiatry 精神科',
+  'Koerner Pavilion':'UBC Hospital 2211 Wesbrook Mall 医院','Purdy Pavilion':'UBC Hospital 2221 Wesbrook Mall',
+  'Centre for Brain Health':'Neuroscience Brain Science 2215 Wesbrook Mall 脑科学',
+  'Education Annex':'Memorial Road Auditorium Annex Offices 1924 West Mall',
+  'Tuning Fork':'Music Building Memorial Road 音叉',
+  'Graduate Student Centre':'Thea Koerner House Crescent Road',
+  'Buchanan A':'Main Mall','Buchanan D':'East Mall',
+  'Sing Tao Building':'Singtao School of Journalism Crescent Road',
+  'UBC Exchange':'总站 公交 巴士 bus exchange','AMS Student Nest':'学生活动中心 the nest',
   'University Boulevard Trolley Loop':'busloop bus loop trolleybus 4 14 无轨电车 电车站 公交环线 回车环',
   'C-Shore Pavilion':'C Shore Cedar 木亭 木格栅 木疙瘩 大木疙瘩',
   'Chemistry Physics Building A':'Chemistry Physics 化学物理楼 化学物理',
@@ -97,17 +106,19 @@ for(const [name,width,points] of world.roads){
 for(const s of streetPlaces.values())streetLabels.push({name:s.name,p:s.pos,minZoom:5});
 // UBC Housing lists these English house names alongside the full Saltwater names.
 // Keep the original names as destination IDs and searchable aliases.
-const saltwaterHouses=new Map([
+const buildingNames=new Map([
+  ['VBL10334','Detwiller Pavilion'],['VBL10318','Koerner Pavilion'],
+  ['VBL10388','Purdy Pavilion'],['VBL10103','Centre for Brain Health'],
   ['VBL10381','Orca House'],['VBL10383','Herring House'],['VBL10382','Octopus House'],
   ['VBL10384','Sea Otter House'],['VBL10378','Sturgeon House']
 ]);
-export function buildingLabel(row){return saltwaterHouses.get(row[6])??row[0];}
+export function buildingLabel(row){return buildingNames.get(row[6])??row[0];}
 // The proposed Lot 40 footprint covers the existing Carey Hall. Keep the
 // source record available, but don't offer a second destination on top of it.
 export const mappedBuildings=world.buildings.filter(row=>row[6]!=='VBL10449'||!surveyedFootprint(row));
 for(const row of mappedBuildings){
   const name=buildingLabel(row),rings=row[3];
-  if(name!==row[0])aliases.set(name,row[0]);
+  if(name!==row[0])aliases.set(name,row[0]+' '+(aliases.get(name)??''));
   index('buildings',{name,rings},bounds(rings[0]));
 }
 for(const [kind,rings] of world.surfaces){
@@ -199,10 +210,10 @@ export function mapSelection(p,views,district){
   return title||district(p,'',true);
 }
 export function searchCatalog(catalog,text='',limit=12){
-  const query=lower(text),terms=query.split(' ').filter(Boolean),rows=[];
+  const query=lower(text).replace(/\bsingtao\b/g,'sing tao').replace(/\bcresent\b/g,'crescent'),terms=query.split(' ').filter(Boolean),rows=[];
   for(const [id,target] of catalog){
     const name=target.name??id,normal=lower(name),hay=normal+' '+lower(aliases.get(name)??'');
-    if(!terms.every(t=>hay.includes(t)))continue;
+    if(!terms.every(t=>terms.length>1&&/^[a-z]$/.test(t)?hay.split(' ').includes(t):hay.includes(t)))continue;
     const rank=!query?0:normal===query?0:normal.startsWith(query)?1:hay.includes(query)?2:3;
     rows.push({id,name,kind:target.kind??'building',rank});
   }
@@ -226,4 +237,56 @@ export function relocate(player,p,lookAt){
   Object.assign(player,{p:p.slice(),speed:0,ride:null,request:false,deck:1,pitch:.03});
   if(lookAt&&dist(p,lookAt)>.1)player.yaw=Math.atan2(lookAt[0]-p[0],lookAt[1]-p[1]);
   return true;
+}
+
+// Face the correct side of West Mall even when two arrivals share a street.
+export function frontageLabel(p,heading){
+ const [x,z]=uv(p),direction=heading-yaw;
+ if(z> -263.5&&z<-239&&x< -582&&x>-622.2)return "Education Annex · Memorial Road"
+ if(z> -264.8&&z< -251.9&&Math.abs(x+555.3)<11.36&&(Math.abs(x+555.3)<4.5||x<-559.5))return "Music Building · Tuning Fork"
+ if(z> -264&&z<-223&&x<-519&&x>-577.1)return "Old Auditorium"
+ if(z> -368.7&&z< -306.2&&x>-448&&x<-399)return "Buchanan A"
+ if(z> -427&&z<-374.62&&x>-356&&x<-271)return "Buchanan D"
+ if(z< -400.68&&z>-450&&x>=-610&&x<-550)return x<-573?"Thea Koerner House":"Graduate Student Centre"
+ if(z> -405.8&&z<-378.2&&x>-625&&x<-589)return "Sing Tao Building"
+ if(z> -405&&z< -357&&x>-576&&x<-500.67)return "Frederic Wood Theatre"
+ if(z> -426&&z< -404&&x> -674&&x<-650)return "International House"
+ if(Math.hypot(x+448.8,z+265.38)<14.72)return "W. Robert Wyman Plaza"
+ if(x> -525&&x< -480&&z>=-265.26&&z<-244.52)return "Old Administration Building"
+ if(x> -478&&x< -449&&z> -384&&z< -335)return "Belkin Art Gallery"
+ if(x> -661&&x< -610&&z> -246&&z<6){
+  const dx=Math.sin(direction),dz=Math.cos(direction)
+  const east=x>-626.2||x>=-636.7&&(Math.abs(dx)>.34?dx>0:x> -631.8)
+  const v=(Math.abs(dx)>.33&&x<-625&&x>-639)?z+dz*Math.min(21,Math.max(0,((east?-619:-642)-x)/dx)):z
+  if(!east){
+   if(v>=-78&&v<=-58)return "Ponderosa Annex A"
+   if(v>=-47&&v<0)return "Ponderosa Annex B"
+   if(v<-116.4)return "West Mall Annex"
+  }else{
+   if(v>-181&&v< -101)return "Geography Building"
+   if(v<-191&&v>-243)return "Auditorium Annex"
+  }
+ }
+ if(x> -659&&x< -629&&z>=128.1&&z<141.9&&Math.sin(direction)<.1)return "Continuing Studies · Maple House"
+
+ if(x>36&&x<97&&z>=484&&z<534)return "Detwiller Pavilion"
+ if(x>=6.8&&x<17.6&&z>=389&&z<425&&Math.cos(direction)>.59)return "Brain Health · Koerner link"
+ if(x>=-18&&x<11.7&&z>=376&&z<442)return "Koerner Pavilion"
+ if(x>=11.7&&x<17.6&&z>=401&&z<425)return "Brain Health · Koerner link"
+ if(x>=12&&x<=83&&z>382&&z<460)return "Centre for Brain Health"
+ if(x> -659&&x< -595&&z>=125&&z<=267){
+  const dx=Math.sin(direction),dz=Math.cos(direction)
+  const east=x> -624||x>=-637&&(Math.abs(dx)>.38?dx>0:x> -631.8)
+  const hit=x> -637&&x< -624&&Math.abs(dx)>.38?
+     z+dz*Math.min(20,Math.max(0,((east?-619:-641)-x)/dx)):z
+  if(east){
+   if(hit>126.6&&hit<=156)return "Spruce House"
+   if(hit>156&&hit<164)return "Spruce House · Kenny"
+   if(hit>=164&&hit<235)return "Douglas T. Kenny Building"
+  }else{
+   if(hit>189&&hit<266)return "Swing Building"
+   if(hit>140&&hit<=189)return "Continuing Studies Building"
+  }
+ }
+ return '';
 }

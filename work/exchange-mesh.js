@@ -47,7 +47,7 @@ const entrances=new Set([
 const streetSite=site=>entrances.has(site)||Object.hasOwn(avenueSites,site)||site==='University Boulevard'||site==='Main Mall frontages';
 const warmSites=new Set(['VBL10009','VBL10067','VBL10085','VBL10087','VBL10073','VBL10099','VBL10282','VBL10235','VBL10104','VBL10119','VBL10227','VBL10256','VBL10065','VBL10407','VBL10163','VBL10047','VBL10248']);
 const customClear=new Set(['Library masonry','VBL10256','VBL10071','VBL10282','VBL10235']);
-const customWalls=new Set(['South Promenade','Engineering','VBL10338','VBL10051','VBL10065','VBL10071','VBL10354','VBL10407','VBL10086','VBL10067','VBL10284',...Object.keys(porchLights)]);
+const customWalls=new Set(['South Promenade','Engineering','VBL10315','VBL10338','VBL10051','VBL10065','VBL10071','VBL10354','VBL10407','VBL10086','VBL10067','VBL10284',...Object.keys(porchLights)]);
 
 // This renderer batches walls by building, not by finish. Keep that batching
 // and attach only the scans needed for the finish IDs present in each batch.
@@ -262,6 +262,19 @@ function finish(key,labels,site,skins,fixtures){
       diffuseColor.rgb*=mix(1.,max(.35,shade),range);
     `;
 
+    // Belkin's narrow, pale brick courses fade out at a distance.
+    if(site==='VBL10315'&&key==='wall')code+=`
+      if(abs(skin-6.)<.1){
+        vec2 course=p/vec2(.236,.078);
+        course.x+=.5*mod(floor(course.y),2.);
+        float joint=max(groove(course.y,.042),groove(course.x,.016));
+        float blockTone=textureLod(detailBits,floor(course)/256.,0.).r-.5;
+        float fine=1.-smoothstep(.38,.85,fwidth(course.y));
+        diffuseColor.rgb*=1.+(.055*blockTone-.104*joint)*fine+.074*grain+.049*fleck.r;
+        totalEmissiveRadiance+=diffuseColor.rgb*(.081-.079*terminalNight);
+        roughnessFactor=.86;
+      }
+    `;
     // The Choi garden uses natural boulders, not concrete panel joints.
     if(site==='VBL10338'&&key==='wall')code+=`
       if(skin<.5){

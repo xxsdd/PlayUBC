@@ -543,8 +543,25 @@ export function campusTrees(scene,plants){
   const firMat=foliage(bough,true),twigMat=foliage(twigImage(),false),leafMat=foliage(sprays,true);
   const cells=new Map(),rand=rng(1845),sets=new Map(),matrix=new T.Matrix4();
   const batchId=(kind,lod,variant)=>kind*6+(lod==='far'?4:lod?0:2)+variant;
+  // Keep the original tree and species indices. Only relocate trunks at the new entries.
+  const shifted=new Map([['-695.2,-95.6',[-700.46,-93.74]],
+    ['-736,-79.3',[-737.29,-78.54]],
+    ['-729.8,-82.1',[-732.31,-81.11]],
+    ['-622.9,-80.7',[-617.77,-82.93]],
+    ['-593.7,38.5',[-595.85,39.11]],
+    ['-445.7,-194.9',[-447.08,-194.63]],
+    ['-629.5,-90.7',[-626.48,-95.68]],
+    ['-657,-93.2',[-654.61,-95.62]],
+    ['-626.5,-85.4',[-622.63,-88.7]],
+    ['-632.7,-98.6',[-629.42,-104.6]],
+    ['-621.5,-78',[-614.25,-79.3]],
+    ['-725.4,-62',[-722.77,-62.69]],
+    ['-572.8,-87.8',[-570.82,-84.09]],
+    ['-531.3,-75.3',[-524.13,-69.56]],
+    ['-566.5,9.3',[-569.18,10.39]]]);
   for(const [i,record] of world.trees.entries()){
-    const [x,z,measured,evergreen]=record,[category,spread]=profiles[i];
+    const [x,z]=shifted.get(record[0]+','+record[1])??record;
+    const [,,measured,evergreen]=record,[category,spread]=profiles[i];
     const cell=Math.floor(x/100)*1024+Math.floor(z/100);
     if(!cells.has(cell))cells.set(cell,[]);
     const kind=category||(evergreen||rand()<.22?2:1),fallback=9+(i*31%57)*.10;
@@ -598,7 +615,39 @@ export function campusTrees(scene,plants){
     if(!summerTrees.has(i))cells.get(cell).push(tree);
   }
   // Estimated backdrop of the Asian Centre from the garden side.
-  const garden=[[-820,65,24,6,7],[-805,46,27,2,8],[-795,27,22,7,7],
+  const garden=[
+    // Conifers between West Mall and the edge of the grove.
+    [-643.72,163.22,19,2,9.9],
+    [-647.15,167.42,25,2,13.0],
+    [-653.86,167.58,17,2,8.8],
+    [-639.81,171.44,16,2,8.3],
+    [-647.4,175.48,26,2,13.5],
+    [-653.05,181.88,21,2,10.9],
+    [-635.28,175.26,13,2,6.8],
+    [-641.02,180.01,22,2,11.4],
+    [-647.93,183.0,20,2,10.4],
+    [-655.65,185.52,23,2,12.0],
+    [-630.82,181.95,14,2,7.3],
+    [-639.44,186.19,26,2,13.5],
+    [-633.33,187.02,21,2,10.9],
+    [-629.49,192.34,18,2,9.4],
+    [-623.69,196.85,21,2,10.9],
+    [-623.97,189.07,11,2,5.7],
+    [-639.19,199.43,15,2,7.8],
+    [-629.95,198.7,14,2,7.3],
+    [-631.46,201.2,24,2,12.5],
+    [-658.99,177.11,23,2,12.0],
+    [-669.64,180.51,19,2,9.9],
+    [-653.71,177.02,16,2,8.3],
+    [-651.65,95.06,19,2,9.9],
+    [-646.59,95.2,16,2,8.3],
+    [-637.04,124.66,16,2,8.3],
+    [-625.09,119.44,25,2,13.0],
+    [-607.33,257.23,15,2,7.8],
+    [-609.99,267.14,17,2,8.8],
+    [-586.23,295.85,19,2,9.9],
+    [-653.33,170.7,17,2,8.8],
+    [-820,65,24,6,7],[-805,46,27,2,8],[-795,27,22,7,7],
     [-783,26,26,6,7],[-766,26,23,2,7],
     // Estimated conifer fringe either side of the Rose Garden view and MOA pond.
     // Keep the centre low, with the open prospect to English Bay above it.

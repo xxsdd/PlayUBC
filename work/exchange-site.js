@@ -1,4 +1,4 @@
-import {avenueSites} from './boulevard-buildings.js';
+import {avenueSites,walks} from './boulevard-buildings.js';
 import {marineSites} from './commons-marine.js';
 import {choi,choiObstacles} from './commons-choi.js';
 import {asian,asianObstacles} from './commons-asian.js';
@@ -50,8 +50,8 @@ import {nitobe,nitobeObstacles} from './rings-nitobe.js';
 import {halls,hallsObstacles} from './rings-halls.js';
 export const ringsSites={
   VBL10331:[halls,hallsObstacles,false],
-  VBL10042:[halls,hallsObstacles,false],
-  VBL10101:[halls,hallsObstacles,false],
+  VBL10042:[(g,b)=>{halls(g,b);walks.memorial(g,10042)},hallsObstacles,false],
+  VBL10101:[(g,b)=>{halls(g,b);walks.memorial(g,10101)},hallsObstacles,false],
   VBL10230:[nitobe,nitobeObstacles,false]
 };
 export const exchangeSites={
