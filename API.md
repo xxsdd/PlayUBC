@@ -79,7 +79,7 @@ In the hybrid path, linear scene radiance and depth are encoded for transport. T
 
 ## Outdoor rendering 15–18 and 20–21
 
-The optional URL parameter `renderer=auto|webgpu|webgl` controls presentation. Auto (also the default for unknown values) and webgpu request a hardware WebGPU adapter in a secure context. They use Three.js WebGPURenderer for atmospheric lighting, final colour and presentation, with the existing WebGL2 scene and depth shaders supplying the input. A missing adapter, failed initialization or lost device selects the WebGL2 path. Explicit webgl skips WebGPU. The map bypasses the atmospheric pass. The existing quality, time, movement and network contracts are unchanged.
+The optional URL parameter `renderer=auto|webgpu|webgl` controls presentation. Auto (also the default for unknown values) combines atmospheric lighting and colour conversion with the WebGL2 display pass to avoid a full-frame transfer. Auto with `quality=ultra` retains the extra WebGPU neighbourhood filter. This combination and explicit webgpu request a hardware adapter in a secure context and use Three.js WebGPURenderer for presentation. A missing adapter, failed initialization or lost device selects the WebGL2 path. Explicit webgl always skips WebGPU. The map bypasses the atmospheric pass. The existing quality, time, movement and network contracts are unchanged.
 
 `window.ubcCampus.graphics()` returns a diagnostic snapshot with requested renderer, active backend (webgpu or webgl), scene backend, fallback reason if any, rendered frame count, WebGPU frame count and active outdoor detail and probe tile counts. No adapter identifiers or diagnostics are transmitted. No character changes are part of this release.
 

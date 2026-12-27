@@ -92,12 +92,16 @@ function sample(route,t){
   const turning=smoothstep(m,span+.15,leg-.18);
   const yaw=a+Math.PI*((back?1:0)+turning);
   const walk=smoothstep(m,0,.29)*(1-smoothstep(m,span-.29,span))+.24*Math.sin(Math.PI*turning);
-  return {x,z,a,yaw,walk,phase:d*Math.PI/.608+turning*Math.PI*2};
+  const pose=route.pose??={};
+  pose.x=x;pose.z=z;pose.a=a;pose.yaw=yaw;pose.walk=walk;
+  pose.phase=d*Math.PI/.608+turning*Math.PI*2;
+  return pose;
 }
 
 export function pedestrians(scene){
-  const routes=groups(),active=new Set(),previous=[],nearby=[];
-  const pool=new Map(),dummy=new T.Object3D();
+  const routes=groups(),nearby=[];
+  let active=[],previous=[];
+  const pool=Object.create(null),dummy=new T.Object3D();
   // Keep one soft contact under each walker even in deep shade. Daylight
   // shadows still use the actual posed skinned mesh.
   const plane=new T.PlaneGeometry(.94,.68,6,6).rotateX(-Math.PI/2);
@@ -114,36 +118,34 @@ export function pedestrians(scene){
   contacts.instanceMatrix.setUsage(T.DynamicDrawUsage);
   return (t,eye,night=0)=>{
     const eco=lightingBudget.economy,range=eco?57:99,limit=eco?12:24;
-    previous.length=0;
-    for(const person of active){person.group.visible=false;previous.push(person);}
-    active.clear();nearby.length=0;
+    const spare=previous;previous=active;active=spare;
+    for(const person of previous)person.group.visible=false;
+    active.length=0;nearby.length=0;
     for(const r of routes){
       if(night>.5&&!r.late)continue;
       if(Math.abs(r.x-eye.x)>range+r.r||Math.abs(r.z-eye.z)>range+r.r)continue;
       const v=r.path?sample(r,t):r;
       r.dist=Math.hypot(v.x-eye.x,v.z-eye.z);
       if(r.dist>range)continue;
-      if(r.path)r.pose=v;
       nearby.push(r);
     }
     nearby.sort((a,b)=>a.dist-b.dist);
     let count=0,local=0;
     for(const r of nearby){
-      if(active.size+r.count>limit)break;
+      if(active.length+r.count>limit)break;
       if(r.dist<21)local+=r.count;
       const v=r.pose??r,seated=r.mode==='table'||r.mode==='read',pair=r.count===2;
       for(let j=0;j<r.count;j++){
         const s=j*2-1,id=r.id+j*3;
         const mode=r.dist>(eco?19:31)?(seated?'seat':'far'):(r.mode??'walk');
-        const key=mode+':'+(id%16);
-        if(!pool.has(key))pool.set(key,[]);
-        const slot=pool.get(key);
-        let person=slot.find(item=>!item.group.visible);
+        const outfits=pool[mode]??=[],slot=outfits[id%16]??=[];
+        let person;
+        for(const item of slot)if(!item.group.visible){person=item;break;}
         if(!person){
           person=visitor(id,mode);slot.push(person);
           person.group.name='Campus student · '+mode;
         }
-        active.add(person);
+        active.push(person);
         const g=person.group;
         if(!g.parent)scene.add(g);
         const offset=pair?s*.438:0;

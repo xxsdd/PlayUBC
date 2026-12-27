@@ -307,13 +307,19 @@ void main(){
     gl_FragColor=vec4(log2(1.+21.*max(c,0.))*.125,encoded);
     return;
   }
-  // Standalone WebGL display curve for hardware fallback.
-  vec3 mist=mix(vec3(.48,.65,.83),vec3(.025,.043,.081),night);
-  c=mix(c,mist,(1.-exp(.00088*z))*.59*(1.-smoothstep(500.,960.,-z)));
+  // Match coastalAir without encoding depth or copying the canvas to a
+  // second graphics context. Here tap and solar both use bottom-up UVs.
+  float radius=max(0.,-z);
+  vec2 toSun=(solar.xy-tap)*vec2(px.y/px.x,1.);
+  float forward=pow(max(0.,1.-length(toSun)*.82),5.)*solar.z;
+  float horizon=clamp(1.-abs(.5-tap.y-.5*worldCamera[1][2])*1.35,0.,1.);
+  vec3 mist=mix(vec3(.48,.65,.83),vec3(.025,.043,.081),night)+vec3(1.,.69,.39)*forward*.64;
+  float path=1.-exp(-max(0.,radius-5.)*(.00064+.00124*skyState.z));
+  c=mix(c,mist,path*(.43+.48*horizon)*(1.-smoothstep(500.,960.,radius)));
   float L=lum(c);
   c*=mix(mix(vec3(.934,.989,1.057),vec3(.994,1.01,1.024),night),vec3(1.05,1.009,.953),smoothstep(.03,.46,L));
   c=max(vec3(0.),mix(vec3(L),c,1.045-.05*night));
-  c*=(1.-.28*dot(tap-.5,tap-.5))*mix(.87,1.126,night);
+  c*=(1.-.28*dot(tap-.5,tap-.5))*mix(.87,1.135,night);
   c*=1.+(.14-.09*night)*smoothstep(vec3(.036),vec3(.35),c);
   vec3 extra=max(c-.5,0.);
   gl_FragColor=vec4(min(c,vec3(.5))+extra/(1.+2.*extra),1.);

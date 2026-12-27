@@ -7,6 +7,47 @@ import {reflectSauder,piperReflection} from './south-pool.js';
 import {pocketLight} from './pocket-light.js';
 import {temporalResolve} from './temporal-resolve.js';
 
+test('occlusion uses full solid faces, preserves edges and resets before reflections or exceptions',()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(90,1,.1,500);
+  const renderer={extensions:{has:()=>false},properties:{get:()=>({currentProgram:{}})},compileAsync:async()=>{}};
+  function batch(name,g){
+    g.computeBoundingBox();
+    const o=new T.Mesh(g,new T.MeshStandardMaterial({side:T.DoubleSide}));
+    o.matrixAutoUpdate=false;o.userData.campusStatic=true;o.name=name;scene.add(o);return o;
+  }
+  const face=new T.BufferGeometry();
+  face.setAttribute('position',new T.Float32BufferAttribute([-5,-4,-10,5,-4,-10,5,4,-10,-5,4,-10],3));
+  face.setIndex([0,1,2,0,2,3]);
+  const screen=batch('Sample/wall',face);
+  const box=(x,z)=>batch('Sample/window',new T.BoxGeometry(2,2,2).translate(x,0,z));
+  const target=box(0,-30),edge=box(15,-30),front=box(0,-5),behind=box(0,20);
+  const draw=viewScope(renderer,scene,camera);
+  const visible=()=>[screen,target,edge,front,behind].map(o=>o.visible);
+  const all=[true,true,true,true,true];
+  assert.throws(()=>draw(null,prepare=>{
+    assert.deepEqual(visible(),[true,false,true,true,false]);
+    prepare(camera);assert.deepEqual(visible(),all);
+    throw Error('mirror');
+  }),/mirror/);
+  assert.deepEqual(visible(),all);
+  assert.throws(()=>draw(null,()=>{assert.equal(target.visible,false);throw Error('draw')}),/draw/);
+  assert.deepEqual(visible(),all);
+  screen.material.transparent=true;
+  draw(null,()=>assert.equal(target.visible,true));
+  screen.material.transparent=false;screen.geometry.setDrawRange(0,3);
+  draw(null,()=>assert.equal(target.visible,true));
+  screen.geometry.setDrawRange(0,Infinity);
+  const light=new T.DirectionalLight();
+  light.position.set(0,0,24);light.castShadow=true;light.shadow.autoUpdate=false;
+  light.shadow.needsUpdate=true;target.castShadow=behind.castShadow=true;
+  scene.add(light,light.target);
+  draw(null,()=>assert.deepEqual(visible(),all));
+  light.shadow.needsUpdate=false;
+  draw(null,()=>assert.deepEqual(visible(),[true,false,true,true,false]));
+  camera.position.x=11;
+  draw(null,()=>assert.equal(target.visible,true));
+});
+
 test('mobile resolve respects capability, pressure, rotation and framebuffer ownership',()=>{
   assert.equal(pocketLight({extensions:{has:()=>false}}),null);
   const prior={},camera=new T.PerspectiveCamera();
@@ -66,6 +107,37 @@ test('a small turn reuses the terrain index, a reversal updates it and hidden ro
   assert.equal(child.matrixWorld.elements[12],11);
   assert.equal(g.index.array[0],4500);assert.equal(g.index.version,version+1);
   camera.rotation.y=0;draw();assert.equal(g.index.array[0],0);
+});
+
+test('baked facade leaves reuse transforms until a matrix changes or a child is attached',()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera();
+  const frame=viewScope({extensions:{has:()=>false}},scene,camera);
+  const g=new T.BoxGeometry().translate(0,0,-12),m=new T.MeshStandardMaterial();
+  g.setAttribute('finishType',new T.Float32BufferAttribute(new Float32Array(24),1));
+  const wall=new T.Mesh(g,m),update=wall.updateMatrixWorld;
+  wall.name='Survey/wall';wall.matrixAutoUpdate=false;wall.userData.campusStatic=true;
+  let calls=0;
+  wall.updateMatrixWorld=function(force){calls++;update.call(this,force)};
+  scene.add(wall);
+  function check(z,near){
+    frame(null,()=>{
+      assert.equal(wall.matrixWorld.elements[14],z);
+      assert.equal(wall.material===m,near);
+    });
+    assert.equal(wall.material,m);
+  }
+  check(0,true);check(0,true);assert.equal(calls,0);
+  wall.matrix.makeTranslation(0,0,-400);
+  check(-400,false);check(-400,false);assert.equal(calls,1);
+  scene.position.z=400;check(0,true);
+  scene.position.z=0;check(-400,false);
+  wall.visible=false;wall.position.z=-20;wall.updateMatrix();
+  frame(null,()=>assert.equal(wall.matrixWorld.elements[14],-400));
+  wall.visible=true;check(-20,true);
+  const child=new T.Group();child.position.z=3;wall.add(child);
+  check(-20,true);assert.equal(child.matrixWorld.elements[14],-17);
+  wall.matrixAutoUpdate=true;wall.position.z=-410;
+  check(-410,false);assert.equal(child.matrixWorld.elements[14],-407);
 });
 
 test('arena decals and idle particles link in the background without hiding cover',async()=>{

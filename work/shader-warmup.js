@@ -1,6 +1,7 @@
 import {BufferAttribute,BufferGeometry,DynamicDrawUsage,Vector3,Frustum,Matrix4,Sphere,Box3,Group,MeshLambertMaterial,MeshBasicMaterial,MeshDepthMaterial,RGBADepthPacking,BackSide,DoubleSide} from 'three';
 
 import {lightingBudget} from './lighting-budget.js';
+import {campusOcclusion} from './campus-occlusion.js';
 
 // Split only the static, world-space terrain and facade index lists. A single
 // draw per material remains, but triangles in cells behind the camera are
@@ -123,10 +124,12 @@ export function wallShell(g){
 // shadow casters, but never compile the whole city just to enter a street.
 export function viewScope(renderer,scene,camera,mobile=false){
   const updateCells=viewCells(scene,camera,mobile);
+  const occlusion=campusOcclusion(scene,camera);
   const bounds=new Sphere(),box=new Box3(),hidden=[],distant=[];
   const outlines=new WeakMap(),finishes=new WeakMap(),facades=new WeakMap();
   const fullWalls=new WeakSet();
-  let wallBudget;
+  const identity=new Matrix4();
+  let wallBudget,range;
   const facade=new MeshLambertMaterial({vertexColors:true,side:DoubleSide});
   const previous=new Vector3(Infinity,0,0),view=new Frustum(),matrix=new Matrix4();
   const parallel=renderer.extensions.has('KHR_parallel_shader_compile');
@@ -166,20 +169,23 @@ export function viewScope(renderer,scene,camera,mobile=false){
     if(!o.isMesh||!o.frustumCulled||o.isInstancedMesh||o.isBatchedMesh||o.isSkinnedMesh||o.userData.campusGrid)return;
     const g=o.geometry;
     if(!g.boundingSphere)g.computeBoundingSphere();
-    bounds.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
     // Preserve terrain, sky and the skyline. Beyond scan range the full-size
     // facades keep their vertex colours and room lights, without compiling
     // a different surface shader for every block behind the foreground.
     const site=o.userData.surveyShell;
-    if(bounds.radius>180&&!site)return;
-    const range=(mobile?92:158)*(1-.09*(lightingBudget.pressure||0));
     const wall=g.attributes.finishType&&o.name.endsWith('/wall');
-    if(bounds.distanceToPoint(camera.position)<range&&!site&&!wall)return;
+    const baked=o.userData.campusStatic&&o.matrixWorld.equals(identity);
+    let sphere=g.boundingSphere;
+    if(!site){
+      if(!baked)sphere=bounds.copy(sphere).applyMatrix4(o.matrixWorld);
+      if(sphere.radius>180||!wall&&sphere.center.distanceToSquared(camera.position)<(range+sphere.radius)**2)return;
+    }
     if(!g.boundingBox)g.computeBoundingBox();
     // Surveyed exteriors are immutable. Keep their world-space boxes across
     // frames, invalidating on a transform or geometry change.
     let world=box;
-    if(site||g.attributes.finishType){
+    if(baked)world=g.boundingBox;
+    else if(site||g.attributes.finishType){
       let cached=facades.get(o);
       if(!cached||cached.g!==g||!cached.matrix.equals(o.matrixWorld)){
         cached={g,matrix:o.matrixWorld.clone(),box:g.boundingBox.clone().applyMatrix4(o.matrixWorld)};
@@ -223,7 +229,7 @@ export function viewScope(renderer,scene,camera,mobile=false){
     if(wall){
       if(!outlines.has(g))outlines.set(g,wallShell(g));
       exchange(o,facade,outlines.get(g));
-    }else if(!g.attributes.finishType&&bounds.radius>27){
+    }else if(!g.attributes.finishType&&sphere.radius>27){
       return;
     }else if(!g.attributes.finishType||!o.name.endsWith('/window')){
       hidden.push(o);o.visible=false;
@@ -293,6 +299,8 @@ export function viewScope(renderer,scene,camera,mobile=false){
     exchange(o,proxy);
   }
   function inspect(o){
+    if(progressive&&o.userData.campusStatic&&o.parent===scene&&o.matrixWorld.equals(identity)&&
+       occlusion.skip(o,view,reach&&forecast))return;
     detail(o);
     if(progressive&&o.visible)preview(o);
     // Warm dormant particle batches only while the arena is nearby.
@@ -307,6 +315,8 @@ export function viewScope(renderer,scene,camera,mobile=false){
   // and temporary swaps with the main pass, using the mirror's own frustum.
   let reflectionPass=false;
   function reflection(lens){
+    // The mirror has a different eye and can see behind our blockers.
+    occlusion.restore(detail);
     reflectionPass=true;
     view.setFromProjectionMatrix(matrix.multiplyMatrices(lens.projectionMatrix,lens.matrixWorldInverse));
     return preview;
@@ -393,7 +403,14 @@ export function viewScope(renderer,scene,camera,mobile=false){
       // The renderer and shadow pass both skip invisible subtrees. A newly
       // visible root gets its complete transform chain before its first draw.
       scene.updateWorldMatrix(false,false);
-      for(const root of scene.children)if(root.visible)root.updateMatrixWorld(true);
+      // Baked leaf batches already carry campus coordinates. Even a manual
+      // matrix edit or a child attached later must resume normal propagation.
+      const same=scene.matrixWorld.equals(identity);
+      for(const root of scene.children)if(root.visible){
+        if(same&&root.userData.campusStatic&&!root.matrixAutoUpdate&&!root.matrixWorldNeedsUpdate&&
+           !root.children.length&&root.matrixWorld.equals(root.matrix))continue;
+        root.updateMatrixWorld(true);
+      }
     }
     scene.matrixWorldAutoUpdate=false;
     try{
@@ -414,6 +431,8 @@ export function viewScope(renderer,scene,camera,mobile=false){
       waiting.clear();
       reflectionPass=false;
       wallBudget=mobile?6000:16000;
+      range=(mobile?92:158)*(1-.09*(lightingBudget.pressure||0));
+      if(progressive)occlusion.begin();
       scene.traverseVisible(inspect);
       if(jump&&parallel&&(changed||!progressive)){
         scene.traverseVisible(prepare);
@@ -439,10 +458,12 @@ export function viewScope(renderer,scene,camera,mobile=false){
       }
       // Upload the previous batch's newly visible textures before issuing
       // more driver work. Canvas uploads may synchronously drain the queue.
+      if(progressive)occlusion.hide();
       const result=draw(progressive?reflection:undefined);
       if(progressive&&!changed)stream(target);
       return result;
     }finally{
+      occlusion.restore();
       scene.matrixWorldAutoUpdate=auto;
       batch.children.length=0;
       for(const o of hidden)o.visible=true;

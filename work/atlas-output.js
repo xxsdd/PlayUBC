@@ -62,11 +62,13 @@ fn coastalAir(frame: texture_2d<f32>, atUV: vec2<f32>, sun: vec4<f32>, settings:
 }`);
 
 export async function prepareOutput(canvas){
-  const q=new URLSearchParams(location.search).get('renderer');
+  const query=new URLSearchParams(location.search),q=query.get('renderer');
   const requested=['webgl','webgpu'].includes(q)?q:'auto';
   const stats={requested,backend:'webgl',scene:'webgl2',fallback:null,frames:0,webgpuFrames:0};
   const api={source:canvas,stats,read:()=>({...stats,...streamStats(),...surfaceStats()})};
-  if(requested==='webgl')return api;
+  // Only Ultra samples neighbouring pixels in the second API. All other
+  // Auto presets can shade directly from full-precision radiance and depth.
+  if(requested==='webgl'||requested==='auto'&&query.get('quality')!=='ultra')return api;
   if(!navigator.gpu||!globalThis.OffscreenCanvas){stats.fallback='unavailable';return api}
   let renderer,device;
   try{

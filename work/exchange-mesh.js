@@ -677,7 +677,7 @@ export function exchangeBuilder(scene,building){
       if(!shared.has(b.key))shared.set(b.key,finish(b.key,labels,building[6],skins,fixtures));
       const mesh=new T.Mesh(geometry,shared.get(b.key));
       // Facade vertices are baked in campus coordinates.
-      mesh.matrixAutoUpdate=false;
+      mesh.matrixAutoUpdate=false;mesh.userData.campusStatic=true;
       mesh.name=building[6]+'/'+id;mesh.receiveShadow=true;
       mesh.userData.sharedFoliage=b.key==='maple'||b.key==='boxwood';
       mesh.castShadow=building[6]!=='South Promenade'&&(b.key==='wall'||b.key==='window'||b.key==='maple'||b.key==='boxwood');

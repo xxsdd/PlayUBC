@@ -50,6 +50,35 @@ test('sustained misses step down gradually and require sustained headroom to rec
   assert.equal(pace.target,120);
 });
 
+test('a proven fast desktop recovers from a short dip in stages but backs off on a relapse',()=>{
+  const {play,pace}=clock();
+  play(240,5);
+  play(30,3.4,24);
+  assert.equal(pace.target,60);
+  play(240,2);
+  assert.equal(pace.target,60);
+  play(240,3);
+  assert.equal(pace.target,80);
+  play(240,3.3);
+  assert.equal(pace.target,120);
+  play(30,3.4,24);
+  play(240,6);
+  assert.equal(pace.target,60);
+  play(240,9);
+  assert.equal(pace.target,80);
+});
+
+test('leaving gameplay cancels the quick retry and no retry ignores slow CPU work',()=>{
+  for(const inactive of [false,true]){
+    const {play,pace}=clock(false,'80');
+    play(240,5);
+    play(30,3.4,24);
+    if(inactive)play(240,1,2,false);
+    play(240,7,inactive?4:12);
+    assert.equal(pace.target,60);
+  }
+});
+
 test('only adaptive modes reduce render pixels, and an explicit selection resets pressure',()=>{
   for(const query of ['auto','eco','balanced','high','ultra']){
     const budget={},q=qualityControl({query,budget,capable:true});
