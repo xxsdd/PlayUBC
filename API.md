@@ -1,6 +1,6 @@
 # UBC Simulator
 
-## Thunderbird Stadium free-for-all v4
+## Thunderbird Stadium free-for-all v5
 
 The arena displays Bolt, Guard, Flame, Echo, Lotus and Dodge. Echo and Lotus map to the existing clone and burst actions. Personal HP, MP, stamina, magazine, echo duration and recharge use the current room snapshot. The skill strip derives cooldowns from confirmed casts in room time. Echo never adds an MP surcharge. F becomes Swap while an echo is active. Active players see the remaining round time from the room clock.
 
@@ -17,6 +17,8 @@ F summons one echo for up to 15 seconds at 25 MP. The room supplies echo as [ori
 The arena keeps its perimeter and spawn points. Flank paths, cover height, ground and collision use the same stadium data in the room and client. A player can move between cover and fire over low sections.
 
 The room mirrors each bolt, flame and burst once at the same time from the independent echo position. An echo event has echo:1 and the owner's seq. Each uses its own cover and range tests and 30% damage. Only the base attack is charged (one bolt charge or 25/60 MP for Q/R). No mirrored guard, dodge or clone actions. Only the room determines positions and contacts.
+
+Bolt has a fixed launch and destination after firing. Flame emits for 0.64 seconds. During emission, the existing arena pose may include aim without another action. The room accepts normalized directions, follows the current shooter and the original echo independently, and returns an optional fighter field jet as [flameSeq, dx, dy, dz] for the active direction. Missing or invalid directions retain the last valid aim. Recheck the cone from each moving source on its owner's pose updates. One cast costs 25 MP once, and can hit or be blocked by any given opponent once per source. Never damage the owner. Guard, swap, dodge, knockout, exit and round reset interrupt emission. An expired echo cannot keep emitting. The initial flame events remain the only launch cues. No new endpoint or extra pose traffic.
 
 The first join starts a 600 second round. roundEnd is its absolute deadline in room seconds or zero for an empty arena. Late entrants join the running round. On the first room update at the deadline, advance to the next round, clear scores, actions and resources, then respawn active players with full resources, new placement and fresh protection. Empty rooms stop the clock. Use the existing pose loop and room memory with no extra timers, requests or persistence.
 

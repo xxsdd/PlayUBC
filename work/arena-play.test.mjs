@@ -2,23 +2,23 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 import {buildSync} from 'esbuild';
-import {PerspectiveCamera} from 'three';
+import {PerspectiveCamera,Vector3} from 'three';
 import {arenaPlay,aimRay,approach} from './arena-play.js';
-import {AMMO,RELOAD,edgeDistance,edgePoint,floorAt,CENTER} from './arena-rules.js';
+import {AMMO,RELOAD,edgeDistance,edgePoint,floorAt,CENTER,trace,RANGE} from './arena-rules.js';
 import {Arena} from './cloudflare/arena.mjs';
 
 const [cx,cz]=CENTER;
 const spawn={x:cx,y:floorAt(cx,cz-24),z:cz-24,yaw:0,hp:100,mp:100,st:100,
   warp:1,cloneUntil:0,ammo:AMMO,reloadUntil:0};
 
-function client(){
+function client(busy=false){
   const player={p:[...approach],yaw:0,pitch:0,jumpHeight:0};
   const camera=new PerspectiveCamera(70,1,.1,300);
   let third=false;
   const noop=()=>{},cues=[];
   const arena=arenaPlay({
-    player,camera,app:{classList:{add:noop,remove:noop},focus:noop},
-    walker:{group:{visible:true}},sound:{combat:e=>cues.push(e.kind)},
+    player,camera,app:{classList:{add:noop,remove:noop},focus:noop,hasAttribute:k=>busy&&k==='aria-busy'},
+    walker:{group:{visible:true,position:new Vector3()},step:noop},sound:{combat:e=>cues.push(e.kind)},
     held:new Set(),stop:noop,view:()=>third,setView:t=>third=t,invalidate:noop,land:()=>{player.jumpHeight=0}
   });
   const receive=(fighters,time=100)=>arena.receive({fighters,id:'local',events:[]},time);
@@ -31,6 +31,23 @@ function client(){
   }
   return {player,camera,arena,receive,ready,join,cues,third:()=>third};
 }
+
+test('stadium warmup is covered, bounded and never spawns or moves the player',()=>{
+  const {arena,camera,player,cues}=client(true);
+  arena.tick(false);
+  const start=player.p.slice();
+  for(let i=0;i<4;i++){
+    arena.prime();
+    assert.equal(Math.sign(camera.position.z-cz),i%2?-1:1);
+  }
+  camera.position.set(1,2,3);arena.prime();
+  assert.deepEqual(camera.position.toArray(),[1,2,3]);
+  assert.deepEqual(player.p,start);assert.deepEqual(cues,[]);
+  assert.equal(arena.active,false);assert.equal(arena.take(),undefined);
+  const visible=client();
+  visible.arena.tick(false);visible.arena.prime();
+  assert.equal(visible.camera.position.length(),0);
+});
 
 test('room deadline drives the clock and a new round releases controls and resets the view',()=>{
   const {arena,join,player}=client();join();
@@ -206,6 +223,63 @@ test('no aim snap to an off-axis fighter and no client-side clone casts',()=>{
   assert.deepEqual(arena.take(),{shield:false});
   const copy=arena.snapshot();copy.fighters.local.hp=0;
   assert.equal(arena.snapshot().self.hp,100);
+});
+test('Q steers through the crosshair in existing poses only, without a second cast',()=>{
+  const {arena,player,camera,join,ready}=client();join();
+  arena.inputs({code:'KeyQ'});
+  const shot=arena.take();
+  assert.equal(shot.action,'flame');
+  ready({jet:[shot.seq,...shot.aim]});
+  arena.snapshot().self.jet[0]=999;
+  assert.equal(arena.snapshot().fighters.local.jet[0],shot.seq);
+  player.yaw=Math.PI/2;player.pitch=.2;arena.follow();
+  assert.equal(arena.urgent,false);
+  const steering=arena.take();
+  assert.deepEqual(Object.keys(steering).sort(),['aim','shield']);
+  const eye=camera.getWorldDirection(new Vector3()).multiplyScalar(15+Math.hypot(camera.position.x-spawn.x,camera.position.z-spawn.z)).add(camera.position);
+  const source=new Vector3(spawn.x,spawn.y+1.35,spawn.z);
+  assert.ok(steering.aim[0]>.94&&eye.sub(source).normalize().distanceTo(new Vector3(...steering.aim))<1e-6);
+  arena.press('guard',true);
+  assert.deepEqual(arena.take(),{shield:true});
+  ready({});arena.press('guard',false);
+  assert.deepEqual(arena.take(),{shield:false});
+});
+test('only a local lotus opens the shoulder view and its camera eases back to the same aim',()=>{
+  const {arena,camera,join}=client();join();
+  const start=camera.position.clone();
+  const flower=(time,echo)=>arena.receive({id:'local',fighters:{local:spawn},
+    events:[{owner:'local',kind:'burst',time,echo}]},time+.36);
+  flower(100,1);arena.follow();assert.ok(camera.position.distanceTo(start)<1e-5);
+  flower(101,0);arena.follow();assert.ok(camera.position.distanceTo(start)>1);
+  arena.receive({id:'local',fighters:{local:spawn},events:[]},102.2);
+  arena.follow();assert.ok(camera.position.distanceTo(start)<1e-5);
+});
+
+test('near wall contact stays centred on a shoulder-camera sweep',()=>{
+  const {arena,player,camera,join}=client();join();
+  camera.aspect=16/9;camera.updateProjectionMatrix();
+  player.pitch=0;player.yaw=0;player.p=[cx+10,cz+3];
+  arena.follow();arena.inputs({code:'KeyQ'});
+  const {aim}=arena.take();
+  const origin=[player.p[0],floorAt(...player.p)+1.35,player.p[1]];
+  const d=trace(origin,aim,RANGE.flame);
+  assert.ok(d>5&&d<8);
+  const screen=new Vector3(...origin).addScaledVector(new Vector3(...aim),d).project(camera);
+  assert.ok(Math.hypot(screen.x,screen.y)<.001);
+});
+test('a bolt has one local recoil while support skills keep the firing hand free',t=>{
+  let now=1000;
+  t.mock.method(performance,'now',()=>now);
+  const {arena,join,camera}=client();join();
+  const eye=camera.position.clone(),sight=camera.getWorldDirection(new Vector3());
+  arena.press('bolt',true);arena.take();arena.press('bolt',false);
+  assert.equal(arena.pose().cast,1);
+  now+=53;arena.follow();
+  assert.ok(eye.distanceTo(camera.position)>.01);
+  assert.ok(sight.distanceTo(camera.getWorldDirection(new Vector3()))<1e-6);
+  now+=250;arena.follow();
+  assert.ok(eye.distanceTo(camera.position)<.00001);
+  arena.inputs({code:'KeyF'});arena.take();assert.equal(arena.pose().cast,0);
 });
 test('the unadjusted third-person camera can fire along either opening sightline',()=>{
   for(const order of [['local','rival'],['rival','local']]){

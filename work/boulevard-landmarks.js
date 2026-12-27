@@ -336,7 +336,9 @@ export function installBoulevard(scene,ground){
   return (eye,map,night,time)=>{
     if(map)return;
     motion.timeSec.value=time;motion.darkness.value=night;
-    const near=Math.hypot(eye.x-lamps[10].x,eye.z-lamps[10].z)<125;
+    const distance=Math.hypot(eye.x-lamps[10].x,eye.z-lamps[10].z),near=distance<125;
+    // The etched acrylic strips disappear into the skyline long before this.
+    columns.visible=strips.visible=distance<380;
     if(near&&(!pulse||time-pulse.t>2.6)&&lamps.some(l=>Math.hypot(l.x-eye.x,l.z-eye.z)<3.1))
       pulse={x:eye.x,z:eye.z,t:time};
     if(pulse||lastPhase!==night){

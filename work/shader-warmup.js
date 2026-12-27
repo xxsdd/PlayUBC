@@ -167,6 +167,7 @@ export function viewScope(renderer,scene,camera,mobile=false){
         // The image decode may still be pending. Warm the textured variant
         // using its real Texture objects without forcing an early upload.
         variants.add('bay');
+        const tile=Object.create(o);tile.children=[];batch.children.push(tile);
         const leaf=Object.create(o);leaf.children=[];leaf.material=previewMaterial(m);batch.children.push(leaf);
       }
       const variant=m?.isMeshBasicMaterial&&(o.isInstancedMesh||m.map)?
@@ -175,7 +176,8 @@ export function viewScope(renderer,scene,camera,mobile=false){
       const shared=variant&&!variants.has(variant);
       if(shared)variants.add(variant);
       const street=o.isInstancedMesh&&o.material?.isMeshLambertMaterial&&!o.userData.groundDetail;
-      if(!shared&&!o.userData.sharedFoliage&&!o.isSkinnedMesh&&!street&&!o.customDepthMaterial&&
+      const fighter=stadium&&o.geometry?.attributes.surfaceData;
+      if(!shared&&!fighter&&!o.userData.sharedFoliage&&!o.isSkinnedMesh&&!street&&!o.customDepthMaterial&&
         !o.userData.primeShader&&!o.isPoints&&!(o.isInstancedMesh&&o.material?.isShaderMaterial))return;
       if(!seen.has(o.material)&&prepared.get(o)!==o.material){
         seen.add(o.material);
@@ -362,7 +364,7 @@ export function viewScope(renderer,scene,camera,mobile=false){
     if(!renderer.initTexture)return;
     for(const m of pending){
       const u=renderer.properties.get(m).uniforms;
-      for(const t of [m.map,m.normalMap,m.roughnessMap,m.emissiveMap,u?.siteScan?.value,u?.siteMicro?.value,u?.branches?.value]){
+      for(const t of [m.map,m.normalMap,m.roughnessMap,m.emissiveMap,u?.siteScan?.value,u?.siteMicro?.value]){
         if(t?.isTexture&&!t.isRenderTargetTexture&&!t.isVideoTexture&&t.version>0&&
            t.image?.width*t.image?.height>=65536&&t.image.complete!==false&&
            renderer.properties.get(t).__version!==t.version&&!uploads.includes(t))uploads.push(t);

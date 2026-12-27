@@ -349,14 +349,15 @@ function trainer(){
 
 const axis=new T.Vector3();
 const reach=new T.Vector3(),bend=new T.Vector3();
-function solveElbow(side,shoulder,wrist,elbow){
+function solveElbow(side,shoulder,wrist,elbow,casting){
   // Keep a constant sleeve length, including when a runner pumps their arms.
   const upper=.276,lower=.237;
   reach.subVectors(wrist,shoulder);
   const d=Math.min(upper+lower-.001,reach.length());
   reach.normalize();wrist.copy(shoulder).addScaledVector(reach,d);
   const along=(upper*upper-lower*lower+d*d)/(2*d);
-  bend.set(side*.23,-.40,-1);
+  if(casting)bend.set(-.48,-1,-.32);
+  else bend.set(side*.23,-.40,-1);
   bend.addScaledVector(reach,-bend.dot(reach)).normalize();
   elbow.copy(shoulder).addScaledVector(reach,along).addScaledVector(bend,Math.sqrt(Math.max(0,upper*upper-along*along)));
 }
@@ -398,6 +399,17 @@ export function pedestrian(color=0xae654a){
   }};
 }
 
+// The hand origin is also the projectile socket. Keep the palm on it and
+// spread the fingers above the emission point, with the thumb toward the body.
+let openPalm;
+function castHand(){
+  return openPalm??=sculpt(({oval})=>{
+    oval(skin,0,-.014,-.014,.044,.051,.024);
+    for(let i=-1.5;i<2;i++)oval(skin,i*.027,.054-.006*i*i,-.01,.011,.046-.004*i*i,.011,.1,-.21*i);
+    oval(skin,-.047,-.004,-.013,.014,.038,.014,.24,.76);
+  });
+}
+
 export function student(cycling=false){
   const group=new T.Group(),torso=piece('field jacket',jacket),face=piece(cycling?'helmet':'hair',()=>head(cycling));
   const hips=piece('waist',()=>sculpt(({oval})=>oval(pants,0,0,0,.171,.107,.116)));
@@ -428,20 +440,24 @@ export function student(cycling=false){
     const bounce=weight*stride*stride;
     const breath=.5-.5*Math.cos(clock*2.09);
     const upright=.98-weight*(.009+.019*run)-(.052+.023*run)*bounce;
-    const bloom=combat?.burst||0,jet=combat?.flame||0,plant=(bloom+jet)*(1-weight);
-    const pelvis=mix(upright,1.057+.005*effort*stroke*stroke,seat)+.025*transfer-.074*plant;
+    const bloom=combat?.burst||0,jet=combat?.flame||0,plant=combat?1-weight:0;
+    const ready=combat?1-bloom:0,shot=combat?.cast||0,hit=combat?.hit||0;
+    const drive=Math.max(shot,jet),kick=4*shot*(1-shot),aim=(combat?.pitch||0)*.76;
+    const pelvis=mix(upright,1.057+.005*effort*stroke*stroke,seat)+.025*transfer-.079*plant-.018*ready*weight;
     const age=combat?.age||0;
     const sweep=bloom?T.MathUtils.smoothstep(age,.06,.35):0;
-    const lean=mix(.025+.006*breath+weight*(.063+.112*run),.49+effort*.039,seat)+.13*jet+bloom*(.19-.27*sweep);
-    const yaw=mix(.108*sway*weight,.024*stroke+steering*.035,seat)+.17*jet+bloom*(.48*sweep-.24);
+    const lean=mix(.025+.006*breath+weight*(.063+.112*run),.49+effort*.039,seat)
+      +ready*(.087-.079*weight)+.099*drive-.083*kick-.143*hit+bloom*(.19-.27*sweep);
+    const yaw=mix(.108*sway*weight,.024*stroke+steering*.035,seat)
+      +.255*ready+.205*drive-.134*kick-.172*hit+bloom*(.48*sweep-.24);
     const offsetX=mix(-.020*passing*weight+.004*breath,.013*stroke,seat)-.077*transfer;
     hips.position.set(offsetX,pelvis,-.226*seat);
     hips.rotation.y=-yaw*.52;
     torso.position.copy(hips.position);
-    torso.rotation.set(lean,yaw,mix(.029*passing*weight,.028*stroke,seat),'YXZ');
+    torso.rotation.set(lean,yaw,mix(.029*passing*weight,.028*stroke,seat)+.043*drive+.08*hit,'YXZ');
     face.position.set(0,.659,.018).applyQuaternion(torso.quaternion).add(hips.position);
-    face.rotation.set(mix(.007+.011*breath-.023*bounce,.078+.015*stroke,seat),
-      yaw*.29+steering*.13*seat+.041*Math.sin(clock*.94)*(1-weight)*(1-seat),
+    face.rotation.set(mix(.007+.011*breath-.023*bounce,.078+.015*stroke,seat)-.57*aim-.08*hit,
+      yaw*(.29-.24*ready)+steering*.13*seat+.041*Math.sin(clock*.94)*(1-weight)*(1-seat),
       .012*passing*weight*(1-seat)+.32*seat*steering,'YXZ');
     for(const {side,upper,fore,hand,thigh,shin,shoe} of limbs){
       const forward=stride*side*weight;
@@ -453,18 +469,18 @@ export function student(cycling=false){
       grip.set(side*.29,1.14,.251);
       wrist.lerpVectors(grounded,grip,seat);
       wrist.y+=.063*transfer;
+      const casting=combat&&side<0;
       if(combat){
-        // Retain the shoulder and elbow constraints during the palm strike.
-        const reach=side<0?combat.cast:combat.guard;
-        const aim=combat.pitch*.5;
-        wrist.x=mix(wrist.x,side*(.215-.095*reach),.92);
-        wrist.y=mix(wrist.y,shoulder.y-.16+reach*(.17+Math.sin(aim)*.53),.94);
-        wrist.z=mix(wrist.z,shoulder.z+(.29+.258*reach)*Math.cos(aim),.96);
-        if(jet){
-          const recoil=.052*Math.sin(age*18)*Math.exp(-3*age);
-          wrist.x=mix(wrist.x,side*.11,jet);
-          wrist.y=mix(wrist.y,shoulder.y-.04+.45*Math.sin(aim)+recoil,jet);
-          wrist.z=mix(wrist.z,shoulder.z+(side<0?.49:.38)*Math.cos(aim)-recoil,jet);
+        // -X is anatomical right. Plant the off foot and let the free arm
+        // sweep back while the lead palm drives out and recoils.
+        if(casting){
+          const reach=.294+.199*drive-.071*kick;
+          wrist.set(-.267-.045*kick,shoulder.y-.142+.18*drive+.062*kick+reach*Math.sin(aim),
+            shoulder.z+reach*Math.cos(aim));
+        }else{
+          const guard=combat.guard;
+          wrist.set(.27+.126*drive-.15*guard,shoulder.y-.229-.109*drive+guard*(.28+.33*Math.sin(aim)),
+            shoulder.z+.177-.289*drive+.32*guard);
         }
         if(bloom){
           // Gather at the sternum, then lead the outward arc with one palm.
@@ -474,9 +490,14 @@ export function student(cycling=false){
           wrist.z=mix(wrist.z,shoulder.z+.31-.18*arc,bloom);
         }
       }
-      solveElbow(side,shoulder,wrist,elbow);
+      solveElbow(side,shoulder,wrist,elbow,casting);
       link(upper,shoulder,elbow);link(fore,elbow,wrist);hand.position.copy(wrist);
-      hand.rotation.set(mix(forward*.23-armPump*.52,-.55,seat),.16*side*(1-seat),-.074*side*(1-seat));
+      if(side<0)hand.geometry=casting?castHand():garments.get('hand');
+      if(casting){
+        hand.position.addScaledVector(axis,.025);
+        hand.position.y+=.025;
+        hand.rotation.set(-aim-.46*(1-drive),.13,.28-.2*drive+.21*kick);
+      }else hand.rotation.set(mix(forward*.23-armPump*.52,-.55,seat),.16*side*(1-seat),-.074*side*(1-seat));
       hip.set(side*.094,0,0).applyQuaternion(hips.quaternion).add(hips.position);
       // During a dismount one leg reaches down while the other arcs away
       // from the crank. Use the reverse path for a mount. Keep a small bend
@@ -486,7 +507,7 @@ export function student(cycling=false){
       pedalPos.set(side*.139,.415+Math.sin(a)*crankRadius,-.088+Math.cos(a)*crankRadius);
       if(motor)pedalPos.set(side*.238,.43,-.11);
       sole.set(side*(.102-.017*weight),.094+lift*(.118+.131*run),forward*(.316+.067*run));
-      sole.x+=side*.108*plant;sole.z+=side*.155*plant;
+      sole.x+=side*.137*plant;sole.z+=side*.174*plant;
       foot.lerpVectors(sole,pedalPos,footBlend);
       foot.x+=side*transfer*(side>0?.138:.071);
       foot.z-=transfer*(side>0?.226:.058);
@@ -498,7 +519,7 @@ export function student(cycling=false){
       if(motor)knee.x=side*.318;
       link(thigh,hip,knee);link(shin,knee,foot);shoe.position.copy(foot);
       // Running toe-off, with the supporting sole flat on the ground.
-      shoe.rotation.x=-lift*side*sway*(.48+.38*run)*(1-seat)+transfer*.19;
+      shoe.rotation.set(-lift*side*sway*(.48+.38*run)*(1-seat)+transfer*.19,plant*(side<0?-.35:.08)||0,0);
     }
   }
   function step(bob,motion=0,running=false,dt=0,combat=null){

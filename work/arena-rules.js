@@ -93,3 +93,35 @@ export function wallRange(from,aim,limit,pad=0){
   }
   return limit;
 }
+
+// First intersection of a manual ray and the upright target capsule. No snapping.
+export function contact(origin,d,f){
+  const x=origin[0]-f.x,y=origin[1]-f.y,z=origin[2]-f.z;
+  const radius=.44,lo=.38,hi=1.47;
+  const a=d[0]**2+d[2]**2,b=x*d[0]+z*d[2],c=x*x+z*z-radius**2;
+  let distance=Infinity;
+  if(a>1e-8&&b*b>=a*c){
+    const t=Math.max(0,(-b-Math.sqrt(b*b-a*c))/a);
+    if((c<=0||b<=0)&&y+t*d[1]>=lo&&y+t*d[1]<=hi)distance=t;
+  }
+  for(const end of [lo,hi]){
+    const h=y-end,u=b+h*d[1],v=c+h*h;
+    if(v<=0)return 0;
+    if(u<0&&u*u>=v)distance=Math.min(distance,-u-Math.sqrt(u*u-v));
+  }
+  return distance;
+}
+
+// Clip the shot or moving flame to the same boundary, cover and turf on both peers.
+export function trace(origin,d,limit){
+  const [x,z]=disk(origin[0]-CENTER[0],origin[2]-CENTER[1]),[u,v]=disk(d[0],d[2]);
+  const a=u*u+v*v,b=x*u+z*v;
+  if(a>1e-12)limit=Math.min(limit,(Math.sqrt(b*b+a*(1-x*x-z*z))-b)/a);
+  limit=wallRange(origin,d,limit);
+  if(d[1]<.3){
+    for(let n=.5;n<limit;n+=.5){
+      if(origin[1]+n*d[1]<=floorAt(origin[0]+d[0]*n,origin[2]+d[2]*n))return n;
+    }
+  }
+  return limit;
+}

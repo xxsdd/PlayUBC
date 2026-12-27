@@ -7,10 +7,6 @@ import {CENTER,WALLS,floorAt,WATCH,wallRange,walkArena} from './arena-rules.js';
 
 const [x,z]=CENTER;
 function setup(t,makeStudent){
-  const noop=()=>{};
-  const ctx={beginPath:noop,ellipse:noop,fill:noop,moveTo:noop,lineTo:noop,quadraticCurveTo:noop};
-  globalThis.document={createElement:()=>({getContext:()=>ctx})};
-  t.after(()=>{delete globalThis.document});
   const scene=new Scene(),camera=new PerspectiveCamera();
   camera.position.set(x,83,z);
   const arena=arenaWorld(scene,makeStudent);
@@ -70,6 +66,30 @@ test('cover tracks the banks and low shelves let a standing fighter aim over the
       assert.equal(ray.intersectObject(rock).length===0,b.h<1.2);
     }
   }
+});
+
+test('stadium parapets stay inside room bounds to within their shallow inlay and render as one batch each',t=>{
+  const {stage}=setup(t);
+  let triangles=0;
+  const p=new Vector3();
+  for(const [i,b] of WALLS.entries()){
+    const wall=stage.getObjectByName('Stadium cover '+i);
+    assert.equal(wall.children.length,0);
+    assert.equal(Array.isArray(wall.material),false);
+    assert.equal(wall.material.transparent,false);
+    const {index,attributes:{position}}=wall.geometry;
+    triangles+=index.count/3;
+    let top=-Infinity;
+    for(let j=0;j<position.count;j++){
+      p.fromBufferAttribute(position,j).applyMatrix4(wall.matrixWorld);
+      assert.ok(Math.abs(p.x-b.x)<=b.w/2+.03&&Math.abs(p.z-b.z)<=b.d/2+.03);
+      const y=p.y-b.y-b.slope*(b.w>b.d?p.x-b.x:p.z-b.z);
+      assert.ok(y>=-.221&&y<=b.h+.001);
+      top=Math.max(top,y);
+    }
+    assert.ok(Math.abs(top-b.h)<.001);
+  }
+  assert.ok(triangles<4000,'all sixteen covers including maple reliefs');
 });
 
 test('both spawns can reach the far side by either flank with two metres of clearance',()=>{
@@ -134,19 +154,66 @@ test('warm guard and echo batches stay hidden until needed and are reused',t=>{
 test('newly emitted flame follows a travelling echo without dragging old fire across a swap',t=>{
   const {arena,stage,camera}=setup(t);
   const flame=stage.children.find(c=>c.geometry?.attributes.motion);
-  const y=floorAt(x,z),self={hp:100,x,y,z,cloneUntil:15,echo:[x,z,Math.PI/2,0,12]};
+  const y=floorAt(x,z),self={hp:100,x,y,z,jet:[7,0,0,1],cloneUntil:15,echo:[x,z,Math.PI/2,0,12]};
   const draw=()=>arena.draw({time:.48,camera,third:true,id:'self',fighters:{self}});
-  arena.effect({kind:'flame',owner:'self',echo:1,time:0,from:[x,y+1.35,z],to:[x,y+1.35,z+15]});
+  arena.effect({kind:'flame',seq:7,owner:'self',echo:1,time:0,from:[x,y+1.35,z],to:[x,y+1.35,z+15]});
   draw();
   const {origin}=flame.geometry.attributes;
   const points=()=>Array.from({length:flame.geometry.instanceCount},(_,i)=>origin.getX(i));
   const initial=points();
   assert.ok(initial.some((v,i)=>v>x+1.25&&origin.getZ(i)<z+4));
   self.echo=[x-29,z,Math.PI/2,.3,10];
-  draw();assert.deepEqual(points(),initial);
+  delete self.jet;
+  draw();assert.ok(points().length&&points().every(v=>v>x-2));
 });
 
-test('one full grounded snow burst at each independent cast origin',t=>{
+test('a moving flame follows the live wrist and aim on both clients, then leaves its last trajectory',t=>{
+  const {arena,stage,camera}=setup(t);
+  const mesh=stage.children.find(c=>c.geometry?.attributes.motion);
+  const {origin,motion}=mesh.geometry.attributes;
+  const body=new Mesh(),hand=new Mesh();
+  hand.name='hand';hand.position.set(-.16,1.25,.45);body.add(hand);
+  body.position.set(x,floorAt(x,z),z);
+  const f={hp:100,jet:[8,0,0,1]};
+  const draw=(time,aim)=>arena.draw({time,camera,third:true,id:aim?'caster':'peer',
+    aim,fighters:{caster:f},roots:new Map([['caster',body]])});
+  const check=()=>{
+    const i=mesh.geometry.instanceCount-1;
+    assert.ok(i>0);
+    const p=new Vector3().fromBufferAttribute(origin,i);
+    assert.ok(p.distanceTo(hand.getWorldPosition(new Vector3()))<.52);
+    return new Vector3().fromBufferAttribute(motion,i);
+  };
+  arena.effect({kind:'flame',seq:8,owner:'caster',time:0,from:[x,82,z],to:[x,82,z+15]});
+  draw(.21);assert.ok(check().z>.96);
+  body.position.set(x+2,81.5,z+1);body.rotation.y=Math.PI/2;
+  draw(.36,[1,0,0]);assert.ok(check().x>.96);
+  f.jet=[8,-1,0,0];body.position.x-=1;body.rotation.y=-Math.PI/2;
+  draw(.54);assert.ok(check().x<-.96);
+  delete f.jet;body.position.x+=30;
+  draw(.71);
+  assert.ok(mesh.visible&&origin.getX(mesh.geometry.instanceCount-1)<x+2);
+  draw(1);assert.equal(mesh.visible,false);
+});
+
+test('a moving shooter emits one bolt from the wrist and server confirmation never restarts it',t=>{
+  const {arena,stage,camera}=setup(t);
+  const mesh=stage.children.find(c=>c.geometry?.attributes.aStart);
+  const {aStart}=mesh.geometry.attributes;
+  const hand=new Mesh();hand.name='hand';hand.position.set(x+1.2,82.3,z+.49);
+  const draw=time=>arena.draw({time,camera,id:'self',third:true,roots:new Map([['self',hand]])});
+  const e={kind:'bolt',owner:'self',seq:9,time:0,from:[x,82,z],to:[x+20,82,z]};
+  arena.effect({...e,predicted:true});draw(0);
+  const head=()=>new Vector3().fromBufferAttribute(aStart,0);
+  const start=hand.position.clone();assert.ok(start.distanceTo(head())<.0001);
+  hand.position.z+=3;draw(.06);
+  const mid=head();assert.ok(mid.x>start.x&&mid.z<=start.z);
+  arena.effect({...e,time:.081,from:[x+2,82,z+2],to:[x+18,82,z]});draw(.09);
+  assert.ok(head().x>mid.x&&head().z<start.z);
+  assert.ok([...Array(mesh.geometry.instanceCount).keys()].every(i=>aStart.getZ(i)<z+1));
+});
+
+test('both lotus fans share one draw, then dissolve before the independent ground prints',t=>{
   const {arena,stage,draw,camera}=setup(t);
   const floor=stage.children.find(c=>c.geometry?.attributes.stamp).geometry;
   const base=floor.instanceCount;
@@ -155,12 +222,20 @@ test('one full grounded snow burst at each independent cast origin',t=>{
     arena.effect({kind:'burst',echo,time:0,from,to:from});
   }
   draw(.68);
+  const lotus=stage.children.find(c=>c.geometry?.attributes.fan);
+  const fans=lotus.geometry.attributes.fan;
+  assert.equal(lotus.geometry.instanceCount,2*fans.meshPerAttribute);
+  assert.deepEqual([fans.getX(0),fans.getX(1)],[x+14,x]);
+  assert.ok(Math.abs(fans.getY(0)-floorAt(x+14,z))<1e-4);
   assert.equal(floor.instanceCount,base+2);
   assert.deepEqual([base,base+1].map(i=>floor.attributes.stamp.getX(i)).sort((a,b)=>a-b),[x,x+14]);
   assert.equal(floor.attributes.stamp.getZ(base),floor.attributes.stamp.getZ(base+1));
-  camera.position.x+=WATCH+20;draw(.7);
+  draw(1);
+  assert.equal(floor.instanceCount,base+2);
+  assert.equal(lotus.visible,false);
+  camera.position.x+=WATCH+20;draw(1.1);
   assert.equal(stage.visible,false);
-  camera.position.x=x;draw(.72);
+  camera.position.x=x;draw(1.12);
   assert.equal(floor.instanceCount,base);
 });
 
