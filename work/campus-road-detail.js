@@ -2,7 +2,7 @@ import * as T from 'three';
 import {world} from './simulation.js';
 import exchange from './exchange-edges.json';
 import {movePaving} from './course-relief.js';
-import {siteTile,updateSurfaceTile} from './site-surfaces.js';
+import {updateSurfaceTile,pavingWindow} from './site-surfaces.js';
 
 // A metre-aligned near-field tile retains sub-metre joints without a giant
 // campus texture. Red encodes surface, green edge/joint, blue wear or paint.
@@ -109,7 +109,11 @@ function detail(r){
 let lastX=Infinity,lastZ=Infinity;
 export function updateRoadTile(eye,map){
   if(map)return movePaving(eye,true);
-  const cx=Math.round(eye.x/32)*32,cz=Math.round(eye.z/32)*32;if(cx===lastX&&cz===lastZ)return movePaving(eye,false,tileFrame.value,siteTile.value.image,blank);
+  // Leave a dead band around a tile boundary so changing cameras or
+  // walking back and forth doesn't rasterize and upload both tiles again.
+  if(Math.max(Math.abs(eye.x-lastX),Math.abs(eye.z-lastZ))<21)
+    return movePaving(eye,false,tileFrame.value,pavingWindow,blank);
+  const cx=Math.round(eye.x/32)*32,cz=Math.round(eye.z/32)*32;
   lastX=cx;lastZ=cz;
   const left=cx-span/2,top=cz-span/2,roads=new Set();
   for(let x=Math.floor(left/cell);x<=Math.floor((left+span)/cell);x++)for(let z=Math.floor(top/cell);z<=Math.floor((top+span)/cell);z++)
@@ -133,5 +137,5 @@ export function updateRoadTile(eye,map){
   }
   updateSurfaceTile(left,top);
   tileFrame.value.set(left,top,span);tex.needsUpdate=true;
-  movePaving(eye,false,tileFrame.value,siteTile.value.image,blank);
+  movePaving(eye,false,tileFrame.value,pavingWindow,blank);
 }

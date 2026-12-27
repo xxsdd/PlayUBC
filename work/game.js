@@ -652,9 +652,9 @@ function frame(now){
   }
   const seconds=(now-lastFrame)/1000;
   if(!firstCampusFrame&&!loadingQuality){
-    const economy=lightingBudget.economy;
+    const {economy,reduced}=lightingBudget;
     observeLightingFrame(document.hidden||mapMode||interiors.room?0:seconds);
-    if(lightingBudget.quality==='auto'&&lightingBudget.economy!==economy)resize();
+    if(lightingBudget.reduced!==reduced||(lightingBudget.quality==='auto'&&lightingBudget.economy!==economy))resize();
   }
   updateFinishQuality();
   const dt=clamp(seconds,0,.075);lastFrame=now;

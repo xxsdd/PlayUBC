@@ -652,7 +652,10 @@ export function campusTrees(scene,plants){
       mesh.geometry.setAttribute('crownShift',shift);
       mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=fine;mesh.receiveShadow=true;
       if(fine){
-        const cutout=mesh.material.alphaTest?{map:mesh.material.map,alphaTest:.34,side:T.DoubleSide}:{};
+        // Match the PCF shadow pass from the very first compile, including
+        // the bark map which Three copies even on solid trunk materials.
+        const cutout=mesh.material.alphaTest?{map:mesh.material.map,alphaTest:.34,side:T.DoubleSide}:
+          {map:mesh.material.map,side:T.BackSide};
         mesh.customDepthMaterial=crownMaterial(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,...cutout}),false,mesh===meshes[0]);
       }
       scene.add(mesh);

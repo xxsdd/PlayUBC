@@ -5,6 +5,26 @@ import {viewScope,wallShell} from './shader-warmup.js';
 import {campusAmbience} from './campus-ambience.js';
 import {reflectSauder,piperReflection} from './south-pool.js';
 
+test('a small turn reuses the terrain index, a reversal updates it and hidden roots catch up',()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.1,1200);
+  const g=new T.BufferGeometry(),pos=new Float32Array(9000*3);
+  for(let i=0;i<9000;i++)pos[i*3+2]=i<4500?-450:450;
+  g.setAttribute('position',new T.BufferAttribute(pos,3));
+  const terrain=new T.Mesh(g),root=new T.Group(),child=new T.Group();
+  terrain.userData.campusGrid=true;scene.add(terrain,root);root.add(child);
+  root.visible=false;root.position.x=7;child.position.x=4;
+  const scope=viewScope({extensions:{has:()=>false}},scene,camera);
+  const draw=()=>scope(null,()=>assert.equal(g.drawRange.count,4500));
+  draw();
+  const version=g.index.version;
+  assert.equal(g.index.array[0],0);assert.equal(child.matrixWorld.elements[12],0);
+  camera.rotation.y=.12;draw();assert.equal(g.index.version,version);
+  root.visible=true;camera.rotation.y=Math.PI;draw();
+  assert.equal(child.matrixWorld.elements[12],11);
+  assert.equal(g.index.array[0],4500);assert.equal(g.index.version,version+1);
+  camera.rotation.y=0;draw();assert.equal(g.index.array[0],0);
+});
+
 test('nearby materials compile once per target and the original scene survives a jump',async()=>{
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(61,1,.1,1200);
   const box=new T.BoxGeometry(),mat=new T.MeshStandardMaterial();

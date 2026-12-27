@@ -12,6 +12,12 @@ const ctx=canvas.getContext('2d',{willReadFrequently:true});
 const tex=new T.CanvasTexture(canvas);tex.anisotropy=8;
 export const siteTile={value:tex};
 let cache,left=Infinity,top=Infinity;
+// Share the same readback with the paving generator. Its query window is
+// smaller than the planted area, with an identical texel origin and scale.
+export function pavingWindow(){
+  const x0=left,z0=top;
+  return {data:cache,offset:(x,z)=>4*((Math.floor((z-z0)*texels)-res/8)*(3*res/4)+Math.floor((x-x0)*texels)-res/8)};
+}
 const key=(x,z)=>x*512+z;
 const coord=(v,o)=>o+.08*v,ox=world.terrain.x,oz=world.terrain.z;
 const types=['','#00ff00','#00ff00','#000000','#ff0000','#ff0000','#0000ff','#0000ff','#0000ff'];

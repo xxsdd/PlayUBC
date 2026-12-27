@@ -1,4 +1,4 @@
-import {BufferAttribute,BufferGeometry,DynamicDrawUsage,Vector3,Frustum,Matrix4,Sphere,Box3,Group,MeshLambertMaterial,MeshBasicMaterial,DoubleSide} from 'three';
+import {BufferAttribute,BufferGeometry,DynamicDrawUsage,Vector3,Frustum,Matrix4,Sphere,Box3,Group,MeshLambertMaterial,MeshBasicMaterial,MeshDepthMaterial,RGBADepthPacking,BackSide,DoubleSide} from 'three';
 
 // Split only the static, world-space terrain and facade index lists. A single
 // draw per material remains, but triangles in cells behind the camera are
@@ -25,16 +25,30 @@ function cellIndex(mesh,margin){
     cell.sphere.radius+=16;
   }
   const buf=new BufferAttribute(new Index(length),1).setUsage(DynamicDrawUsage);
+  let active=[],next=[];
   g.setIndex(buf);
   return (eye,view)=>{
-    let n=0;
+    // Keep the identical prefix already on the GPU. A small turn often
+    // crosses no cell boundaries at all, or only changes the tail.
+    let n=0,start=-1;
     for(const {sphere,ids} of cells.values()){
-      if(sphere.distanceToPoint(eye)>margin&&!view.intersectsSphere(sphere))continue;
-      buf.array.set(ids,n);n+=ids.length;
+      if(sphere.center.distanceToSquared(eye)>(margin+sphere.radius)**2&&!view.intersectsSphere(sphere))continue;
+      if(start<0&&active[next.length]!==ids)start=n;
+      if(start>=0)buf.array.set(ids,n);
+      next.push(ids);n+=ids.length;
     }
+    const prev=active;active=next;next=prev;next.length=0;
     g.setDrawRange(0,n);
-    buf.clearUpdateRanges();
-    if(n){buf.addUpdateRange(0,n);buf.needsUpdate=true}
+    // Keep any pending ranges until Three has consumed them.
+    if(start>=0){
+      const pending=buf.updateRanges[0];
+      if(pending){
+        n=Math.max(n,pending.start+pending.count);
+        start=Math.min(start,pending.start);
+        buf.clearUpdateRanges();
+      }
+      buf.addUpdateRange(start,n-start);buf.needsUpdate=true;
+    }
   };
 }
 
@@ -86,7 +100,7 @@ export function wallShell(g){
 export function viewScope(renderer,scene,camera,mobile=false){
   const updateCells=viewCells(scene,camera,mobile);
   const bounds=new Sphere(),box=new Box3(),hidden=[],distant=[];
-  const outlines=new WeakMap(),finishes=new WeakMap();
+  const outlines=new WeakMap(),finishes=new WeakMap(),facades=new WeakMap();
   const facade=new MeshLambertMaterial({vertexColors:true,side:DoubleSide});
   const previous=new Vector3(Infinity,0,0),view=new Frustum(),matrix=new Matrix4();
   const parallel=renderer.extensions.has('KHR_parallel_shader_compile');
@@ -95,6 +109,7 @@ export function viewScope(renderer,scene,camera,mobile=false){
   const batch=new Group();
   const previews=new WeakMap(),waiting=new Map(),pending=new Set();
   const linking=new Map();
+  const skinDepth=new MeshDepthMaterial({depthPacking:RGBADepthPacking,side:BackSide});
   let delay=0;
   function warmShared(){
     // Canopies and instanced street details can appear all at once on a
@@ -102,14 +117,16 @@ export function viewScope(renderer,scene,camera,mobile=false){
     const seen=new Set();
     scene.traverse(o=>{
       const street=o.isInstancedMesh&&o.material?.isMeshLambertMaterial&&!o.userData.groundDetail;
-      if(!o.userData.sharedFoliage&&!o.isSkinnedMesh&&!street)return;
+      if(!o.userData.sharedFoliage&&!o.isSkinnedMesh&&!street&&!o.customDepthMaterial&&
+        !o.userData.primeShader&&!o.isPoints&&!(o.isInstancedMesh&&o.material?.isShaderMaterial))return;
       if(!seen.has(o.material)&&prepared.get(o)!==o.material){
         seen.add(o.material);
         const leaf=Object.create(o);leaf.children=[];batch.children.push(leaf);
       }
-      if(o.userData.sharedFoliage&&o.customDepthMaterial&&!seen.has(o.customDepthMaterial)){
-        seen.add(o.customDepthMaterial);
-        const depth=Object.create(o);depth.children=[];depth.material=o.customDepthMaterial;batch.children.push(depth);
+      const depth=o.customDepthMaterial??(o.isSkinnedMesh&&skinDepth);
+      if(depth&&!seen.has(depth)){
+        seen.add(depth);
+        const leaf=Object.create(o);leaf.children=[];leaf.material=depth;batch.children.push(leaf);
       }
     });
   }
@@ -131,10 +148,21 @@ export function viewScope(renderer,scene,camera,mobile=false){
     const wall=g.attributes.finishType&&o.name.endsWith('/wall');
     if(bounds.distanceToPoint(camera.position)<range&&!site&&!wall)return;
     if(!g.boundingBox)g.computeBoundingBox();
-    const distance=box.copy(g.boundingBox).applyMatrix4(o.matrixWorld).distanceToPoint(camera.position);
+    // Surveyed exteriors are immutable. Keep their world-space boxes across
+    // frames, invalidating on a transform or geometry change.
+    let world=box;
+    if(site||g.attributes.finishType){
+      let cached=facades.get(o);
+      if(!cached||cached.g!==g||!cached.matrix.equals(o.matrixWorld)){
+        cached={g,matrix:o.matrixWorld.clone(),box:g.boundingBox.clone().applyMatrix4(o.matrixWorld)};
+        facades.set(o,cached);
+      }
+      world=cached.box;
+    }else box.copy(g.boundingBox).applyMatrix4(o.matrixWorld);
+    const distance=world.distanceToPoint(camera.position);
     // Keep the actual silhouette in the shadow map behind the player,
     // without submitting sub-window trim for the entire outer cascade.
-    if(distance<range&&(!wall||distance<72||view.intersectsBox(box)))return;
+    if(distance<range&&(!wall||distance<72||view.intersectsBox(world)))return;
     if(site){
       // Keep the building silhouettes and per-room lighting across campus.
       // Skip per-site material scan decodes for panels too far to resolve.
@@ -260,7 +288,12 @@ export function viewScope(renderer,scene,camera,mobile=false){
     previous.copy(camera.position);
     updateCells();
     const auto=scene.matrixWorldAutoUpdate;
-    if(auto)scene.updateMatrixWorld();
+    if(auto){
+      // The renderer and shadow pass both skip invisible subtrees. A newly
+      // visible root gets its complete transform chain before its first draw.
+      scene.updateWorldMatrix(false,false);
+      for(const root of scene.children)if(root.visible)root.updateMatrixWorld(true);
+    }
     scene.matrixWorldAutoUpdate=false;
     try{
       camera.updateMatrixWorld();
@@ -280,7 +313,15 @@ export function viewScope(renderer,scene,camera,mobile=false){
           try{
             progress?.(.28);
             renderer.setRenderTarget(target);
-            return renderer.compileAsync(batch,camera,scene).then(()=>progress?.(.94));
+            return renderer.compileAsync(batch,camera,scene).then(()=>{
+              // Three checks link status in compileAsync, but reads uniforms
+              // synchronously on first use. Resolve the ready shared programs
+              // now, before the driver is busy with streamed facade shaders.
+              for(const program of renderer.info?.programs??[]){
+                if(program.isReady?.())program.getUniforms?.();
+              }
+              progress?.(.94);
+            });
           }finally{renderer.setRenderTarget(prior)}
         }
       }

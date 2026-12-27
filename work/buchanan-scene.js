@@ -130,8 +130,11 @@ export function buchananScene(scene){
     }
     return materialFor(kind,color);
   });
-  const garden=new T.Group();
-  eastPlanting(garden);
+  const garden=new T.Group(),groundCover=new T.Group();
+  // A single instanced draw submits the entire stream bed, even when
+  // looking across campus. Keep its tall canopy separate from the pebbles.
+  eastPlanting(groundCover);
+  garden.add(groundCover);
   courtyardCanopies(garden);
   evergreenCores(garden);
   root.add(garden);
@@ -144,7 +147,9 @@ export function buchananScene(scene){
   return (eye,map,night)=>{
     dusk.value=night;
     root.visible=!map&&Math.hypot(eye.x-cx,eye.z-cz)<800;
-    if(globalThis.__ubcMobile)garden.visible=Math.hypot(eye.x-center.x,eye.z-center.z)<radius+(garden.visible?115:95);
+    const distance=Math.hypot(eye.x-center.x,eye.z-center.z)-radius;
+    if(globalThis.__ubcMobile)garden.visible=distance<(garden.visible?115:95);
+    groundCover.visible=distance<(groundCover.visible?162:145);
     if(root.visible)for(const [mat,intensity] of lights)mat.emissiveIntensity=night*intensity;
   };
 }

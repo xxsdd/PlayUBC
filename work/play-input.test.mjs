@@ -4,6 +4,28 @@ import {thumbstick,walkAxes} from './play-input.mjs';
 import {qualityControl} from './quality.mjs';
 import {lightingBudget,observeLightingFrame} from './lighting-budget.js';
 
+test('persistent low frame rates trim only the automatic and eco buffers, with staged recovery',()=>{
+  const frames=(n,s)=>{while(n--)observeLightingFrame(s)};
+  for(const phone of [true,false]){
+    const q=qualityControl({budget:lightingBudget,capable:true,phone});
+    const ratio=()=>q.ratio(1,800,400);
+    frames(65,1/30);
+    assert.equal(q.active,phone?'eco':'balanced');
+    frames(45,.05);frames(1,0);frames(40,.05);
+    assert.equal(ratio(),1);
+    frames(25,.05);
+    assert.equal(ratio(),.8);
+    frames(730,1/60);
+    assert.equal(ratio(),1);
+    assert.equal(q.active,phone?'eco':'balanced');
+    frames(730,1/60);
+    assert.equal(q.active,phone?'eco':'high');
+    for(const preset of ['high','balanced']){
+      q.select(preset);frames(130,.05);assert.equal(ratio(),1);
+    }
+  }
+});
+
 test('only sustained pressure trims large auto buffers and stable play restores them',()=>{
   const q=qualityControl({budget:lightingBudget,capable:true,query:'auto'});
   const ratio=()=>q.ratio(1,3840,2160),normal=ratio();

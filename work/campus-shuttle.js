@@ -372,6 +372,10 @@ export function transitMeshes(T,scene,ground,engine,data,sign,night,support){
    }else if(busFinish>.5){roughnessFactor=.83;metalnessFactor=.02;}
   `)
  }
+ // Three stores one current program per material. A ready bus shell does
+ // not mean its instanced door variant is linked. Let both stream separately.
+ const doorFinish=solid.clone()
+ doorFinish.onBeforeCompile=solid.onBeforeCompile
  const glass=new T.MeshStandardMaterial({color:0x315661,roughness:.14,transparent:true,depthWrite:false,opacity:.38})
  glass.onBeforeCompile=s=>{
   s.uniforms.busNight=night
@@ -537,7 +541,7 @@ export function transitMeshes(T,scene,ground,engine,data,sign,night,support){
   box(0,-.752,0,.065,.643,.448,ink)
   box(-.04,-.515,0,.017,.062,.525,gold)
   box(-.036,-.772,0,.015,.347,.481,blue)
-  const doors=new T.InstancedMesh(batch(),solid,entries.length*2)
+  const doors=new T.InstancedMesh(batch(),doorFinish,entries.length*2)
   root.add(doors)
   for(const child of root.children)child.matrixAutoUpdate=false
   const model={root,L,w,doorZ:entries.map(at),available:[],count:0}
