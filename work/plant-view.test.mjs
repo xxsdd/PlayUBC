@@ -52,3 +52,48 @@ test('narrow fields of view retain margin for small camera rotations and reframe
   camera.aspect=1;camera.updateProjectionMatrix();plants.update();
   m.onBeforeRender(null,null,camera);assert.equal(m.count,2);m.onAfterRender();
 });
+
+test('turning exchanges only the two misplaced clumps and keeps all instance data together',()=>{
+  const camera=new PerspectiveCamera(60,1,.13,7500),plants=plantView(camera);
+  const mesh=new InstancedMesh(undefined,undefined,600),matrix=mesh.instanceMatrix;
+  const tint=new InstancedBufferAttribute(new Float32Array(600*3),3);
+  const edge=new InstancedBufferAttribute(new Float32Array(600),1);
+  plants.add([mesh],[tint,edge]);
+  for(let i=0;i<600;i++){
+    const x=i===85?40:i===510?-80:0,z=i<300||i===510?-80:80;
+    mesh.setMatrixAt(i,new Matrix4().makeTranslation(x,0,z));
+    tint.setXYZ(i,x,i,z);edge.setX(i,i);
+  }
+  plants.update();
+  const data=[matrix,tint,edge];
+  for(const attr of data)attr.clearUpdateRanges();
+  camera.rotation.y=.37;plants.update();
+  mesh.onBeforeRender(null,null,camera);assert.equal(mesh.count,300);
+  mesh.onAfterRender();assert.equal(mesh.count,600);
+  for(const attr of data){
+    assert.deepEqual(attr.updateRanges,[85,510].map(i=>({start:i*attr.itemSize,count:attr.itemSize})));
+  }
+  for(let i=0;i<600;i++){
+    const id=i===85?510:i===510?85:i;
+    assert.equal(edge.getX(i),id);assert.equal(tint.getY(i),id);
+    assert.equal(tint.getX(i),id===85?40:id===510?-80:0);
+    assert.equal(matrix.array[i*16+12],tint.getX(i));assert.equal(matrix.array[i*16+14],tint.getZ(i));
+  }
+  // A smaller patch can stream in while the batch is still hidden.
+  // Retain both dirty spans until the next actual upload.
+  mesh.count=100;matrix.needsUpdate=true;plants.update();
+  for(const attr of data)assert.deepEqual(attr.updateRanges,[{start:0,count:511*attr.itemSize}]);
+});
+
+test('no upload when just the visible count changes',()=>{
+  const camera=new PerspectiveCamera(60,1,.13,7500),plants=plantView(camera);
+  const mesh=new InstancedMesh(undefined,undefined,2);
+  plants.add([mesh]);
+  mesh.setMatrixAt(0,new Matrix4().makeTranslation(0,0,-80));
+  mesh.setMatrixAt(1,new Matrix4().makeTranslation(40,0,-80));
+  plants.update();
+  const version=mesh.instanceMatrix.version;
+  camera.rotation.y=.37;plants.update();
+  mesh.onBeforeRender(null,null,camera);assert.equal(mesh.count,1);mesh.onAfterRender();
+  assert.equal(mesh.instanceMatrix.version,version);
+});

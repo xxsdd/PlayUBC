@@ -233,7 +233,8 @@ export function arenaEffects(parent){
           p.xy+=n*position.y*r;
         }else p.xy+=position.xy*r;
         tint.a*=smoothstep(.55,1.8,-p.z);
-        gl_Position=projectionMatrix*p;
+        // Only ribbons can have one end inside the near fade.
+        gl_Position=kind!=1.&&tint.a<=0.?vec4(2.,2.,2.,1.):projectionMatrix*p;
       }`,
     fragmentShader:`
       uniform sampler2D noiseTex;

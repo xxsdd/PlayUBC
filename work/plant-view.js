@@ -17,6 +17,24 @@ export function plantView(camera){
       mesh.onAfterRender=()=>{mesh.count=batch.count};
     }
   }
+  function seen(m,i,tree){
+    const p=i*16;
+    bounds.center.fromArray(m,p+12);
+    if(tree){
+      const height=m[p+5],widthSq=Math.max(m[p]**2+m[p+2]**2,m[p+8]**2+m[p+10]**2);
+      bounds.center.y+=height*.5;
+      bounds.radius=.65*Math.sqrt(height*height+widthSq)+2.5;
+    }else bounds.radius=3.5;
+    return frustum.intersectsSphere(bounds);
+  }
+  function swap(data,i,k){
+    for(const {array,itemSize} of data){
+      const a=i*itemSize,b=k*itemSize;
+      for(let j=0;j<itemSize;j++){
+        const v=array[b+j];array[b+j]=array[a+j];array[a+j]=v;
+      }
+    }
+  }
   function update(){
     const moved=eye.distanceToSquared(camera.position)>4||
       Math.abs(rotation.dot(camera.quaternion))<.999||!previous.equals(camera.projectionMatrix);
@@ -34,33 +52,45 @@ export function plantView(camera){
     }
     for(const s of batches){
       const first=s.primary.instanceMatrix;
-      if(!moved&&s.version===first.version&&s.count===s.primary.count)continue;
+      const fresh=s.version!==first.version||s.count!==s.primary.count;
+      if(!moved&&!fresh)continue;
       s.count=s.primary.count;
       const m=first.array;
-      let n=0,changed=false;
-      for(let i=0;i<s.count;i++){
-        const p=16*i;
-        bounds.center.fromArray(m,p+12);
-        if(s.tree){
-          const height=m[p+5],widthSq=Math.max(m[p]**2+m[p+2]**2,m[p+8]**2+m[p+10]**2);
-          bounds.center.y+=height*.5;
-          bounds.radius=.65*Math.sqrt(height*height+widthSq)+2.5;
-        }else bounds.radius=3.5;
-        if(!frustum.intersectsSphere(bounds))continue;
-        if(n!==i){
-          changed=true;
-          for(const {array,itemSize} of s.data){
-            const a=i*itemSize,b=n*itemSize;
-            for(let j=0;j<itemSize;j++){
-              const v=array[b+j];array[b+j]=array[a+j];array[a+j]=v;
-            }
-          }
+      let n=0,lo=s.count,hi=0,left=0,right=0;
+      if(s.tree){
+        // Preserve the existing order of visible trees for near shadows.
+        for(let i=0;i<s.count;i++)if(seen(m,i,true)){
+          if(n!==i){lo=Math.min(lo,n);hi=i+1;swap(s.data,n,i)}
+          n++;
         }
-        n++;
+      }else{
+        // Opaque ground cover has no draw order. Only exchange instances
+        // on the wrong side of the split when a small turn moves the edge.
+        let end=s.count;
+        while(n<end){
+          if(seen(m,n,false)){n++;continue}
+          do{end--}while(end>n&&!seen(m,end,false));
+          if(n===end)break;
+          if(!hi){lo=n;hi=end+1}
+          left=n+1;right=end;
+          swap(s.data,n,end);n++;
+        }
       }
-      if(s.count&&(changed||s.version!==first.version))for(const attribute of s.data){
-        attribute.clearUpdateRanges();
-        attribute.addUpdateRange(0,s.count*attribute.itemSize);
+      if(fresh){lo=0;hi=s.count}
+      if(hi)for(const attribute of s.data){
+        // Split only when skipping a large gap pays for a second upload.
+        let a=lo*attribute.itemSize,b=hi*attribute.itemSize;
+        if(!fresh&&right-left>Math.max(256,(hi-lo)/2)&&!attribute.updateRanges.length){
+          attribute.addUpdateRange(a,left*attribute.itemSize-a);
+          a=right*attribute.itemSize;
+        }else{
+          // A hidden batch can turn again before Three uploads it.
+          for(const r of attribute.updateRanges){
+            a=Math.min(a,r.start);b=Math.max(b,r.start+r.count);
+          }
+          attribute.clearUpdateRanges();
+        }
+        attribute.addUpdateRange(a,b-a);
         attribute.needsUpdate=true;
       }
       s.visible=n;s.version=first.version;

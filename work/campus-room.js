@@ -156,8 +156,8 @@ export function campusRoom(scene,bikes,readPose,fireworks,onClock,arena){
         const distance=travel*Math.sign((p.x-pos.x)*Math.sin(p.yaw)+(p.z-pos.z)*Math.cos(p.yaw));
         peer.motor.animate(distance,T.MathUtils.clamp(Math.sin(turn)*5,-1,1),distance/Math.max(.001,dt),false,false,dt);
       }else if(!motor)peer.avatar.step(peer.phase,p.mode==='bus'?0:Math.min(1,travel/Math.max(.01,dt)),false,dt,arena?.pose(key));
-      peer.label.update(p.nickname,peer.bubble?.until>now?peer.bubble.text:'',pos.distanceTo(eye),viewHeight,camera,bike);
       if(fighter&&arena.active)peer.label.sprite.visible=false;
+      else peer.label.update(p.nickname,peer.bubble?.until>now?peer.bubble.text:'',pos.distanceTo(eye),viewHeight,camera,bike);
     }
   }
   function receive(data,at){

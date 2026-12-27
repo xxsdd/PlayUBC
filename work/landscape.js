@@ -22,7 +22,7 @@ import {turfMaterial,nearbyBlades} from './turf.js';
 import {family,bayColor,bayMaterial,detailedFrontages,floorCount,hasPitch} from './campus-buildings.js';
 import {updateRoadTile} from './campus-road-detail.js';
 import {mallEntrance} from './campus-mall.js';
-import {gardenBank} from './library-bank.js';
+import {gardenBank,terrainPatches} from './library-bank.js';
 import {libraryScene} from './library-scene.js';
 import {mainMallScene} from './mainmall-scene.js';
 import {buchananBuilding,libraryBuilding,mainMallBuilding} from './simulation.js';
@@ -58,6 +58,12 @@ function terrain(scene){
   }
   const surface=new T.Mesh(geo,grassMaterial);
   surface.userData.campusGrid=true;
+  // Discard the coarse grid wherever it has been replaced by detailed banks.
+  // Keep the original heights intact for physics and navigation.
+  const h=Float32Array.from(t.h);
+  for(const {cell:[x0,z0,x1,z1]} of terrainPatches)
+    for(let z=z0;z<=z1;z++)h.fill(-Infinity,z*t.nx+x0,z*t.nx+x1+1);
+  surface.userData.terrainGrid={...t,h};
   surface.receiveShadow=true;scene.add(surface);
   // Sunlight supplies the ocean and the three distant ridge layers.
   return surface;

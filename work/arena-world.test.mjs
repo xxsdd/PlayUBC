@@ -1,19 +1,19 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {Scene,PerspectiveCamera,Raycaster,Vector3} from 'three';
+import {Scene,PerspectiveCamera,Raycaster,Vector3,Mesh} from 'three';
 import {arenaWorld} from './arena-world.js';
 import {lightingBudget} from './lighting-budget.js';
 import {CENTER,WALLS,floorAt,WATCH} from './arena-rules.js';
 
 const [x,z]=CENTER;
-function setup(t){
+function setup(t,makeStudent){
   const noop=()=>{};
   const ctx={beginPath:noop,ellipse:noop,fill:noop,moveTo:noop,lineTo:noop,quadraticCurveTo:noop};
   globalThis.document={createElement:()=>({getContext:()=>ctx})};
   t.after(()=>{delete globalThis.document});
   const scene=new Scene(),camera=new PerspectiveCamera();
   camera.position.set(x,83,z);
-  const arena=arenaWorld(scene);
+  const arena=arenaWorld(scene,makeStudent);
   const draw=time=>arena.draw({time,camera,third:true,id:'self'});
   draw(0);
   const stage=scene.getObjectByName('Stadium arena');
@@ -65,6 +65,28 @@ test('only deliberate guard input places a shield, including during spawn immuni
   self.shield=true;draw(.2);assert.equal(shields().length,1);
   arena.effect({kind:'block',time:.25,from:[x,82,z+9],to:[x,82,z],target:'self'});
   self.shield=false;draw(.32);assert.equal(shields().length,0);
+});
+
+test('warm guard and echo batches stay hidden until needed and are reused',t=>{
+  let rigs=0;
+  const {arena,stage,camera}=setup(t,()=>{
+    rigs++;
+    const group=new Mesh();group.name='Torso';
+    return {group,step(){}};
+  });
+  const count=stage.children.length;
+  const parts=stage.children.filter(m=>m.isInstancedMesh&&m.renderOrder===12);
+  const guard=stage.children.find(m=>m.material?.uniforms?.born);
+  assert.ok(parts.length&&parts.every(m=>m.instanceColor&&!m.visible));
+  assert.equal(guard.visible,false);
+  const self={hp:100,x,y:floorAt(x,z),z,yaw:0,shield:true,cloneUntil:15,echo:[x,z,Math.PI/2,0,12]};
+  const draw=time=>arena.draw({time,camera,third:true,id:'self',fighters:{self}});
+  draw(1);
+  assert.ok(guard.visible&&parts.some(m=>m.visible&&m.count));
+  self.shield=false;draw(16);
+  assert.ok(!guard.visible&&parts.every(m=>!m.visible));
+  assert.equal(stage.children.length,count);
+  assert.equal(rigs,1);
 });
 
 test('newly emitted flame follows a travelling echo without dragging old fire across a swap',t=>{

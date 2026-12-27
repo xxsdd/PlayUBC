@@ -127,6 +127,19 @@ export function viewScope(renderer,scene,camera,mobile=false){
   const occlusion=campusOcclusion(scene,camera);
   const bounds=new Sphere(),box=new Box3(),hidden=[],distant=[];
   const outlines=new WeakMap(),finishes=new WeakMap(),facades=new WeakMap();
+  // The spectator approach faces away from the district seen on spawn.
+  // Spread its skyline conversion over idle frames near the stadium only.
+  let stadium=false,scan=0;
+  function prepareSkyline(){
+    const start=performance.now();
+    for(let n=0;scan<scene.children.length&&n<100;scan++,n++){
+      const o=scene.children[scan],g=o.geometry;
+      if(!o.userData.campusStatic||!o.name.endsWith('/wall')||!g?.attributes.finishType||
+          !g.boundingBox||outlines.has(g)||g.boundingBox.distanceToPoint(camera.position)<200)continue;
+      outlines.set(g,wallShell(g));
+      if(performance.now()-start>.75){scan++;break}
+    }
+  }
   const fullWalls=new WeakSet();
   const identity=new Matrix4();
   let wallBudget,range;
@@ -145,10 +158,24 @@ export function viewScope(renderer,scene,camera,mobile=false){
   function warmShared(){
     // Canopies and instanced street details can appear all at once on a
     // turn. Prime their shared variants, including the foliage depth pass.
-    const seen=new Set();
+    const seen=new Set(),variants=new Set();
     scene.traverse(o=>{
+      // The stadium spawn reverses the camera. Warm one representative of
+      // each shared variant, not every sign, nameplate or building texture.
+      const m=o.material;
+      if(!variants.has('bay')&&o.userData.campusGrid&&m?.userData?.bayLight&&m.map&&m.emissiveMap){
+        // The image decode may still be pending. Warm the textured variant
+        // using its real Texture objects without forcing an early upload.
+        variants.add('bay');
+        const leaf=Object.create(o);leaf.children=[];leaf.material=previewMaterial(m);batch.children.push(leaf);
+      }
+      const variant=m?.isMeshBasicMaterial&&(o.isInstancedMesh||m.map)?
+        'batch'+[!!o.isInstancedMesh,!!m.map,!!o.instanceColor,m.side,m.vertexColors,m.transparent].join('/'):
+        o.isSprite&&m?.map&&!m.fog?'sprite':o.name?.endsWith('/sign')&&m?.isMeshStandardMaterial?'sign':null;
+      const shared=variant&&!variants.has(variant);
+      if(shared)variants.add(variant);
       const street=o.isInstancedMesh&&o.material?.isMeshLambertMaterial&&!o.userData.groundDetail;
-      if(!o.userData.sharedFoliage&&!o.isSkinnedMesh&&!street&&!o.customDepthMaterial&&
+      if(!shared&&!o.userData.sharedFoliage&&!o.isSkinnedMesh&&!street&&!o.customDepthMaterial&&
         !o.userData.primeShader&&!o.isPoints&&!(o.isInstancedMesh&&o.material?.isShaderMaterial))return;
       if(!seen.has(o.material)&&prepared.get(o)!==o.material){
         seen.add(o.material);
@@ -274,7 +301,18 @@ export function viewScope(renderer,scene,camera,mobile=false){
     // The ground itself is already present. Its overlays have no useful
     // diffuse fallback while their custom programs are being linked.
     if(overlay){hidden.push(o);o.visible=false;return}
-    let proxy=previews.get(m);
+    const proxy=previewMaterial(m,m.userData?.bayLight&&!m.map?.image?untextured:previews);
+    proxy.color.copy(m.color);proxy.emissive?.copy(m.emissive);
+    proxy.emissiveIntensity=m.emissiveIntensity;proxy.opacity=m.opacity;
+    if(m.userData?.bayLight){
+      if(!proxy.map)proxy.color.setHex(0x999890);
+      proxy.emissiveIntensity=proxy.emissiveMap?m.userData.bayLight.value*.78:0;
+    }
+    exchange(o,proxy);
+  }
+  const untextured=new WeakMap();
+  function previewMaterial(m,cache=previews){
+    let proxy=cache.get(m);
     if(!proxy){
       // A temporary translucent finish must not compile two new lighting
       // passes just to cover the time it takes to prepare the real glass.
@@ -284,19 +322,13 @@ export function viewScope(renderer,scene,camera,mobile=false){
       // shader. Without the mask the temporary building glows solid white.
       const bay=m.userData?.bayLight;
       proxy=new Surface({vertexColors:bay?false:m.vertexColors,side:DoubleSide,
-        ...(bay&&!m.transparent&&m.map?.image?{map:m.map,emissiveMap:m.emissiveMap?.image?m.emissiveMap:null}:{}),
+        ...(bay&&!m.transparent&&m.map&&cache===previews?{map:m.map,emissiveMap:m.emissiveMap??null}:{}),
         ...(m.transparent&&m.map?.image?{map:m.map}:{}),
         transparent:m.transparent,depthWrite:m.depthWrite});
       proxy.forceSinglePass=true;
-      previews.set(m,proxy);
+      cache.set(m,proxy);
     }
-    proxy.color.copy(m.color);proxy.emissive?.copy(m.emissive);
-    proxy.emissiveIntensity=m.emissiveIntensity;proxy.opacity=m.opacity;
-    if(m.userData?.bayLight){
-      if(!proxy.map)proxy.color.setHex(0x999890);
-      proxy.emissiveIntensity=proxy.emissiveMap?m.userData.bayLight.value*.78:0;
-    }
-    exchange(o,proxy);
+    return proxy;
   }
   function inspect(o){
     if(progressive&&o.userData.campusStatic&&o.parent===scene&&o.matrixWorld.equals(identity)&&
@@ -305,10 +337,13 @@ export function viewScope(renderer,scene,camera,mobile=false){
     if(progressive&&o.visible)preview(o);
     // Warm dormant particle batches only while the arena is nearby.
     // Actual casts and the arena walls always remain immediately visible.
-    if(progressive&&o.userData.streamEffects)for(const child of o.children){
-      const m=child.material;
-      if(!child.visible&&m?.isShaderMaterial&&!pending.has(m)&&!renderer.properties.get(m).currentProgram)
-        waiting.set(m,{o:child,priority:-1});
+    if(progressive&&o.userData.streamEffects){
+      stadium=true;
+      for(const child of o.children){
+        const m=child.material;
+        if(!child.visible&&m?.isShaderMaterial&&!pending.has(m)&&!renderer.properties.get(m).currentProgram)
+          waiting.set(m,{o:child,priority:-1});
+      }
     }
   }
   // A reflection can see cold surfaces behind the player. Share the queue
@@ -327,7 +362,7 @@ export function viewScope(renderer,scene,camera,mobile=false){
     if(!renderer.initTexture)return;
     for(const m of pending){
       const u=renderer.properties.get(m).uniforms;
-      for(const t of [m.map,m.normalMap,m.roughnessMap,m.emissiveMap,u?.siteScan?.value,u?.siteMicro?.value]){
+      for(const t of [m.map,m.normalMap,m.roughnessMap,m.emissiveMap,u?.siteScan?.value,u?.siteMicro?.value,u?.branches?.value]){
         if(t?.isTexture&&!t.isRenderTargetTexture&&!t.isVideoTexture&&t.version>0&&
            t.image?.width*t.image?.height>=65536&&t.image.complete!==false&&
            renderer.properties.get(t).__version!==t.version&&!uploads.includes(t))uploads.push(t);
@@ -432,6 +467,7 @@ export function viewScope(renderer,scene,camera,mobile=false){
       reflectionPass=false;
       wallBudget=mobile?6000:16000;
       range=(mobile?92:158)*(1-.09*(lightingBudget.pressure||0));
+      stadium=false;
       if(progressive)occlusion.begin();
       scene.traverseVisible(inspect);
       if(jump&&parallel&&(changed||!progressive)){
@@ -461,6 +497,7 @@ export function viewScope(renderer,scene,camera,mobile=false){
       if(progressive)occlusion.hide();
       const result=draw(progressive?reflection:undefined);
       if(progressive&&!changed)stream(target);
+      if(stadium&&!jump&&scan<scene.children.length&&performance.now()-now<5)prepareSkyline();
       return result;
     }finally{
       occlusion.restore();

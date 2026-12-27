@@ -91,6 +91,7 @@ export function gullFlight(scene,sky){
   });
   const flock=new T.Mesh(geometry,material);
   flock.userData.noAutoCast=true;flock.name='Coastal gulls';
+  flock.userData.primeShader=true;
   scene.add(flock);
   return map=>{flock.visible=!map&&sky.sunOn.value>.24;};
 }

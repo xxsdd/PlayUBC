@@ -28,7 +28,9 @@ export function fireJets(parent,noiseTex,lite){
         p.xy+=origin.w*(right*local.x+axis*local.y*(1.21+1.24*min(1.,speed)));
         state=phase;
         state.x*=smoothstep(.66,2.,-p.z);
-        gl_Position=projectionMatrix*p;
+        // Each billboard has a single eye depth. Cull fully faded quads
+        // before rasterization, especially when the camera is in the jet.
+        gl_Position=state.x<=0.?vec4(2.,2.,2.,1.):projectionMatrix*p;
         screenPos=gl_Position.xy/max(.1,gl_Position.w);
       }`,
     fragmentShader:`
