@@ -1,11 +1,9 @@
-import {gzipAsync} from '@gfx/zopfli';
+import {pack} from './pack.mjs';
 
-// One request at a time. Transfer the result, never the editable input.
-self.onmessage=async({data})=>{
+self.onmessage=({data})=>{
   try{
-    const raw=typeof data==='string'?new TextEncoder().encode(data):data;
-    const bytes=await gzipAsync(raw,{numiterations:2});
-    self.postMessage({bytes},[bytes.buffer]);
+    const packed=pack(data);
+    self.postMessage({packed},packed.map(([,bytes])=>bytes.buffer));
   }catch(err){
     self.postMessage({error:String(err)});
   }

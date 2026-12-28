@@ -62,4 +62,6 @@ test('GitHub overlays preserve Studio changes and stop on conflicts',()=>{
  const old={a:'one',b:'two'}, git={...old,b:'new'}, local={...old,a:'other'};
  assert.deepEqual(combine(old,git,local),{a:'other',b:'new'});
  assert.throws(()=>combine(old,git,{...local,b:'different'}),/both changed/);
+ assert.deepEqual(combine({a:'old',b:'old'},{a:'new',b:'old',c:'local'}, {c:'local'}),
+   {a:'new',b:'old',c:'local'});
 });

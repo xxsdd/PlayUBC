@@ -73,7 +73,9 @@ async function ship(cwd=root,title='Update PlayUBC gameplay'){
   if(!api('').permissions?.push)throw Error('Accept your GitHub invitation or use a fork and regular PR.');
   const base=main();
   if(git('rev-parse','HEAD')!==base)throw Error('Start from current main, reapply your files and preview again.');
-  const tree=git('write-tree');
+  const option=process.argv.indexOf('--overlay');
+  const tree=option===-1?git('write-tree'):
+    require('./overlay.cjs').overlay(cwd,base,process.argv[option+1],process.argv[option+2]);
   const diff=git('diff','--no-renames','--name-status',base,tree).split('\n').map(row=>row.split('\t'));
   const files=diff.map(row=>row[1]);
   if(!diff.every(([status,file])=>file&&['M','A'].includes(status))||!scope(files))

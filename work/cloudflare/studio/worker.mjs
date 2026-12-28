@@ -1,4 +1,6 @@
-import {previewBytes,partBytes} from './limits.mjs';
+import {previewBytes,partBytes,manifestBytes,blockBytes} from './limits.mjs';
+import {digest as blockHash} from './upload.mjs';
+import {setup,readPart,expire,stage,receive} from './segments.mjs';
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; sandbox"};
 const json=(data,status=200)=>Response.json(data,{status,headers});
 const error=(status,message)=>json({error:message},status);
@@ -25,7 +27,8 @@ export default {
       if(request.method==='POST'){
         if(request.headers.get('Origin')!==url.origin)return error(403,'Wrong origin.');
         const size=Number(request.headers.get('content-length'));
-        if(!Number.isSafeInteger(size)||size<1||size>(url.pathname==='/api/preview'?previewBytes:1024)||request.headers.has('Content-Encoding'))return error(413,'Check upload size.');
+        const max=['/api/preview','/api/blocks'].includes(url.pathname)?previewBytes:url.pathname==='/api/stage'?manifestBytes:1024;
+        if(!Number.isSafeInteger(size)||size<1||size>max||request.headers.has('Content-Encoding'))return error(413,'Check upload size.');
       }
       if(!(await env.WRITE_LIMIT.limit({key:request.headers.get('CF-Connecting-IP')||'local'})).success)return error(429,'Please wait one minute.');
     }
@@ -37,6 +40,8 @@ export class Releases{
     this.env=env;
     this.ctx=ctx;
     this.db=ctx.storage.sql;
+    this.cache=new Map();
+    setup(this.db);
     this.db.exec('CREATE TABLE IF NOT EXISTS invites (id TEXT PRIMARY KEY, label TEXT, digest TEXT UNIQUE)');
     this.db.exec('CREATE TABLE IF NOT EXISTS builds (id TEXT PRIMARY KEY, author TEXT, base INTEGER, created INTEGER, src BLOB, desktop BLOB, mobile BLOB)');
     this.db.exec('CREATE TABLE IF NOT EXISTS log (version INTEGER PRIMARY KEY, id TEXT, author TEXT, at INTEGER, restored INTEGER)');
@@ -51,18 +56,31 @@ export class Releases{
     }
     const build=path.match(/^\/build\/([a-f0-9-]{36})\/(desktop|mobile)$/);
     if(build){
-      const row=this.rows('SELECT '+build[2]+' AS payload FROM builds WHERE id=?',build[1])[0];
-      return row?bytes(row.payload):error(404,'Expired preview.');
+      const data=readPart(this,build[1],build[2]);
+      return data?bytes(data):error(404,'Expired preview.');
     }
     const digest=await hash((request.headers.get('Authorization')||'').slice(7));
     const owner=!!this.env.OWNER_HASH&&digest===this.env.OWNER_HASH;
     const ci=!!this.env.CI_HASH&&digest===this.env.CI_HASH;
     const post=request.method==='POST';
-    let form={},payload;
+    let form={},payload,chunks;
     if(!owner&&!ci&&!this.rows('SELECT id FROM invites WHERE digest=?',digest).length)return error(403,'This invitation is unavailable.');
     if(post){
       try{
-        if(path==='/api/preview'){
+        if(path==='/api/blocks'){
+          const fd=await request.formData();
+          if(!fd.has('version'))return error(400,'Missing version.');
+          form={id:fd.get('id'),version:Number(fd.get('version'))};
+          chunks=[];
+          for(const [key,file] of fd){
+            if(key==='version'||key==='id')continue;
+            if(typeof file==='string'||file.size>blockBytes||!/^[a-f0-9]{64}$/.test(key))
+              return error(400,'Invalid block.');
+            const data=await file.arrayBuffer();
+            if(await blockHash(data)!==key)return error(400,'Block checksum mismatch.');
+            chunks.push([key,data]);
+          }
+        }else if(path==='/api/preview'){
           const fd=await request.formData();
           form={version:Number(fd.get('version'))};
           payload=await Promise.all(['src','desktop','mobile'].map(k=>fd.get(k).arrayBuffer()));
@@ -80,8 +98,8 @@ export class Releases{
       invites:owner?this.rows('SELECT id,label FROM invites'):undefined});
     const source=path.match(/^\/api\/source\/([a-f0-9-]{36})$/);
     if(!post&&source){
-      const row=this.rows('SELECT src FROM builds WHERE id=?',source[1])[0];
-      return row?bytes(row.src):error(404,'Unavailable.');
+      const data=readPart(this,source[1],'src');
+      return data?bytes(data):error(404,'Unavailable.');
     }
     if(!post)return error(404,'Unavailable.');
     if(!owner&&['/api/restore','/api/invite','/api/revoke'].includes(path))return error(403,'Owner access required.');
@@ -96,10 +114,12 @@ export class Releases{
       return json({ok:true});
     }
     if(form.version!==head.version)return error(409,'The live version changed. Export your draft, reload and reconcile the changes.');
-    if(path==='/api/preview'){
+    if(path==='/api/blocks'||path==='/api/complete')return receive(this,form,chunks,who,head,json,error);
+    if(path==='/api/preview'||path==='/api/stage'){
+      const since=expire(this,Date.now());
+      if(this.rows('SELECT (SELECT count(*) FROM builds WHERE created>? AND author=?)+(SELECT count(*) FROM uploads WHERE author=?) AS n',since,who.id,who.id)[0].n>=20)return error(429,'Hourly preview limit reached.');
+      if(path==='/api/stage')return stage(this,form.parts,who,head,json,error);
       const id=crypto.randomUUID();
-      this.db.exec('DELETE FROM builds WHERE created<? AND id NOT IN (SELECT id FROM log WHERE id IS NOT NULL)',Date.now()-7*86400000);
-      if(this.rows('SELECT count(*) AS n FROM builds WHERE created>? AND author=?',Date.now()-3600000,who.id)[0].n>=20)return error(429,'Hourly preview limit reached.');
       this.db.exec('INSERT INTO builds VALUES(?,?,?,?,?,?,?)',id,who.id,head.version,Date.now(),...payload);
       return json({id,version:head.version});
     }
