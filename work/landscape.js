@@ -180,7 +180,7 @@ export function makeWorld(scene,camera,prepareGround){
   const streetLight=installBoulevard(scene,ground);
   addDetail('University Boulevard',xy(-320,90),g=>streetFurniture(g,addDetail));
   addDetail('Main Mall frontages',xy(-448,93),g=>mallFronts(g,world.buildings));
-  for(const r of rows)if(!avenueSites[r.id])addDetail('Retail '+r.id,r.at(r.L/2),g=>shopRow(g,r));
+  for(const r of rows)if(!avenueSites[r.id]&&r.id!=="VBL10065")addDetail('Retail '+r.id,r.at(r.L/2),g=>shopRow(g,r));
   addDetail('Hawthorn Place',[-100,992],hawthorn);
   addDetail('UBC Science front',xy(-350,128),walks.biology);
   addDetail('Food Nutrition East Mall',xy(-265,271),walks.fnh);

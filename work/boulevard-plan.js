@@ -43,7 +43,7 @@ export const rows=[
   ['Mercante',20,'MERCANTE','#983e2d','pizza']]],
  ['VBL10256',[-212.9,85.86],[-202.3,88.76],[
   ['Loafe Café',10,'LOAFE   CAFÉ','#49372d','coffee']]],
- ['VBL10065',[-270.4,159],[-270.4,149],[
+ ['VBL10065',[-296.45,118.81],[-306.45,118.81],[
   ['The Corner Store',10,'THE CORNER STORE','#224e66','market']]]
 ].map(([id,a,b,bays])=>{
   const side=line(a,b);
@@ -117,7 +117,8 @@ export const stops=[
   })))
 ];
 // Racks on the outer edge of the sidewalk, leaving the shops' central aisles open.
-export const racks=[[-334,-79.48],[-567.88,-83.53],[-405.34,32.9],[-409.24,32.9],[-413.14,32.9],[-417.04,32.9],[68.6,197.15],[7.55,152.46],[-79,125.71],[-313.4,109.8],[-492.2,104.4],[-671.5,106.6]];
+export const racks=[[-334,-79.48],[-567.88,-83.53],[-405.34,32.9],[-409.24,32.9],[-413.14,32.9],[-417.04,32.9],[68.6,197.15],[7.55,152.46],[-79,125.71],[-492.2,104.4],[-671.5,106.6]];
+export const timberFeet=Array.from({length:11},(_,i)=>[-475.8,330-(i+.5)*85/11]);
 export function streetObstacles(){
   const rect=(f,a,b,l,r)=>[f(a,l),f(b,l),f(b,r),f(a,r)];
   const box=(x,z,w,d)=>rect(xy,x-w,x+w,z-d,z+d);

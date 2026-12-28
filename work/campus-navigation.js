@@ -19,8 +19,13 @@ const aliases=new Map(Object.entries({
   'School of Population & Public Health':'SPPH School of Population and Public Health School of Population and Health 2206 East Mall 人口与公共卫生学院',
   'Food, Nutrition and Health Building':'FNH Food Nutrition and Health Food Nutrion and Health 2205 East Mall 食品营养与健康楼',
   'Pulp and Paper Centre':'PPC 2385 East Mall Bioproducts Institute 纸浆与造纸中心',
+  'Stone Garden Bell':'鐘銘 钟铭 蔡章閣 石園 石园 C.K. Choi Stone Garden bell inscription',
+  'Rabindranath Tagore':'泰戈爾 泰戈尔 Asian Centre bust',
   'Irving South Terrace':'Irving K Barber Learning Centre IKBLC 南门 南門',
   'Irving Southwest Entrance':'Irving K Barber Learning Centre IKBLC 西南门 西南門',
+  'Goddess of Democracy':'民主女神 民主女神像 紀念六四英烈 六四 纪念碑 statue plaque',
+  'Memorial Road Steps':'C.K. Choi Music Memorial Road stairs ramp 无障碍通道 台阶',
+  'Main Campus Greenhouse':'Horticulture Greenhouses West Mall 温室 园艺楼',
   'Irving East Entrance':'Irving K Barber Learning Centre IKBLC East Mall 东门',
   'Detwiller Pavilion':'UBC Hospital 2255 Wesbrook Mall Detwiler Psychiatry 精神科',
   'Koerner Pavilion':'UBC Hospital 2211 Wesbrook Mall 医院','Purdy Pavilion':'UBC Hospital 2221 Wesbrook Mall',
@@ -257,10 +262,13 @@ export function relocate(player,p,lookAt){
 // Face the correct side of West Mall even when two arrivals share a street.
 export function frontageLabel(p,heading){
  const [x,z]=uv(p),direction=heading-yaw;
+ if(Math.hypot(x+190,z+176)<10)return "Goddess of Democracy"
+ if(x> -610&&x< -567&&z> -277.9&&z< -248.7)return z> -251.72?"Memorial Road · Step-free path":"Memorial Road · Steps to Music"
  if(x> -271&&x< -236&&z> -238&&z< -119&&Math.sin(direction)<-.2)return "Irving K. Barber Learning Centre"
  if(x>-756&&x< -678&&z> -269.9&&z< -239)return Math.cos(direction)<-.1?"Asian Centre":"Fraser River Parkade"
  if(x>-667&&x<-602&&z>388&&z<476){
     if(x< -650&&Math.sin(direction)<-.1)return "University Services Building"
+    if(z>412&&z<450)return "Main Campus Greenhouse"
  }
  if(z> -263.5&&z<-239&&x< -582&&x>-622.2)return "Education Annex · Memorial Road"
  if(z> -264.8&&z< -251.9&&Math.abs(x+555.3)<11.36&&(Math.abs(x+555.3)<4.5||x<-559.5))return "Music Building · Tuning Fork"
