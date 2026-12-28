@@ -1,6 +1,6 @@
-import {elevation,ribbon,lobbyDoors} from './survey-faces.js';
+import {elevation,ribbon,lobbyDoors,streetFixtures} from './survey-faces.js';
 
-const taupe='#b6a79a', ash='#aca093', underside='#8f8171', dark='#352e2b';
+const taupe='#c0bdb2', ash='#b5b2a7', underside='#8b8981', dark='#292d2c';
 function concrete(f,l,r,y,t,d,c=taupe){
   f.panel(l,r,y,t,d,c,'concrete');
   f.shelf(l,r,y,-.02,d,underside,'concrete');
@@ -13,7 +13,7 @@ function concrete(f,l,r,y,t,d,c=taupe){
 
 function doorway(g,f,x,d,h,steps,wide=false){
   const w=wide?3.12:2.07;
-  const y=Math.max(f.grade(x-w,d),f.grade(x+w,d),f.grade(x,d))+(steps?.33:.09);
+  const y=wide&&steps?landing-g.base:Math.max(f.grade(x-w,d),f.grade(x+w,d),f.grade(x,d))+(steps?.33:.09);
   f.panel(x-w,x+w,y-.36,h,d-.03,dark);
   ribbon(f,x-w,x+w,y+.01,h-.19,d,1.08,8,dark,true);
   lobbyDoors(g,f,x,y,d+.09,'#aa9e8b');
@@ -21,7 +21,7 @@ function doorway(g,f,x,d,h,steps,wide=false){
   for(let k=-1;k<=1;k++)f.box(x+k*1.68,h-.212,d+.89,1.18,.062,.16,'#fff0bc','light');
   const n=steps?4:1;
   for(let i=0;i<n;i++){
-    const s=d+.54+i*.34;
+    const s=d+(i===0?.518:.868+i*.34);
     const t=y-i*.107;
     const bottom=Math.min(t-.19,f.grade(x-w,s),f.grade(x+w,s))-.26;
     f.box(x,(t+bottom)/2,s,2*w+.38,t-bottom,i?.337:1.03,taupe,'concrete');
@@ -50,17 +50,61 @@ function link(g,f,h){
 }
 // East Mall. Use the setback of the solid bands in the oblique and
 // frontal photos. The depth estimate on mirrored glass is unstable.
-const recess=-3.65,pier=21.32;
+const recess=-3.65,pier=21.32,landing=92.502;
+export function foodEntryGrade(x,z,h){
+  // Match the four treads in the surveyed entry reveal, including the slight yaw.
+  if(x> -277.5 && x< -275 && z>264 && z<272){
+    const u=293.68-z+.00155*(x+273.71),d=x+273.71-.00155*u;
+    if(Math.abs(u-25.78)<3.31&&d>=recess&&d<recess+2.129){
+      return Math.max(h,landing-.107*Math.max(0,Math.min(3,1+Math.floor((d-recess-1.108)/.34))));
+    }
+  }
+  return h;
+}
+// The southern glazed lab folds around the corner. Deep blue ceramic bands
+// alternate with teal vision panels, narrow pressure caps and shade ledges.
+function glassLab(f,h,j){
+  const w=f.L,n=j===17?13:j===18?5:2,post='#35585d',silver='#bfccca';
+  f.panel(0,w,-2.8,h,0,'#275968','metal')
+  f.panel(0,w,-2.69,-.32,.024,'#87877f','concrete');
+  for(let k=0;k<3;k++){
+    const a=k*5.132-.313,b=a+1.118,c=b+2.673,t=a+5.132;
+    f.panel(0,w,a,b,.031,k===0?'#286781':'#277783','metal');
+    f.panel(0,w,c,t,.031,'#24758b','metal');
+    for(let i=0;i<n;i++){
+      const u=w*i/n,v=w*(i+1)/n;
+      f.panel(u+.024,v-.022,b,c,.04,['#138084','#176872','#1b666d','#17757a'][(i+k)%4],(i+k*3)%9===2?'warmglass':'glass');
+      f.panel(u,u+.044,a,t,.067,post);
+    }
+    for(let y of [b,c,t])f.box(w/2,y,.096,w+.123,.069,.155,silver);
+    if(k>0){
+      f.box(w/2,c+.289,.217,w+.409,.075,.553,'#a6b8b8');
+      for(let i=0;i<=n;i+=2)f.box(w*i/n,c+.196,.216,.045,.13,.379,post);
+    }
+  }
+  f.panel(0,w,15.095,h,.048,'#287181','metal');
+  f.box(w/2,h-.115,.144,w+.318,.247,.336,silver);
+  f.box(0,h/2-.12,.078,.103,h+.684,.109,'#57797c');
+}
+function slot(f,h){
+  const w=f.L;
+  f.panel(0,w,-2.13,h,0,ash,'concrete');
+  const a=w-.834,b=w-.153;
+  f.panel(a,b,-1.233,h-.551,.034,'#1c606e','glass');
+  for(let z of [a,b])f.box(z,7.129,.116,.081,17.443,.219,'#cecdc3');
+  for(let k=0;k<9;k++)f.box((a+b)/2,-.335+k*1.949,.093,.713,.067,.077,'#abb4b8');
+  for(let k=0;k<8;k++)f.panel(.01,a-.032,k*1.964,k*1.964+.031,.013,'#847e74');
+}
 export function fnhObstacles(b){
   const ring=b[3][0],f=elevation({base:0},ring,24);
   const xy=(x,d)=>{const [u,,v]=f.at(x,0,d);return [u,v]};
   const wall=ring.slice(),r=f.L-3.22;
   wall.splice(25,0,xy(.4,0),xy(.4,recess),xy(r,recess),xy(r,0));
-  return [wall,Array.from({length:16},(_,i)=>xy(pier+1.27*Math.cos(i*Math.PI/8),-2.29+1.27*Math.sin(i*Math.PI/8)))];
+  return [wall,...streetFixtures(f,[[20.64,2.12,.09,.09],[19.96,2.12,.09,.09],[21.32,2.12,.09,.09],[22.59,-2.48,.055,1.685],[28.97,-2.48,.055,1.685]]),Array.from({length:16},(_,i)=>xy(pier+1.27*Math.cos(i*Math.PI/8),-2.29+1.27*Math.sin(i*Math.PI/8)))];
 }
 
 function eastMall(g,f,h){
-  const r=f.L-3.22,x=25.78,a=1.44,b=4.16,c=6.98,d=9.75,e=h-2.74;
+  const r=f.L-3.22,x=25.78,a=1.244,b=4.431,c=6.903,d=10.014,e=h-3.471;
   for(const [l,u] of [[0,.4],[r,f.L]])concrete(f,l,u,-4,h,1.87,ash);
   for(const u of [.4,r])f.jamb(u,-4,h,recess-.1,1.86,taupe,'concrete');
   function band(y,t,depth,back,top){
@@ -73,11 +117,17 @@ function eastMall(g,f,h){
       f.panel(u,u+.023,y,t,depth+.012,'#89796b');
     }
   }
-  band(a,b,-1.68,recess-.1);
-  band(c,d,.14,-1.84);
+  band(a,b,-1.065,recess-.1);
+  band(c,d,.724,-1.84);
   band(e,h,1.9,-.09,true);
   for(const [lo,hi,z] of [[-4,a,recess],[b,c,-1.74],[d,e,.07]]){
-    ribbon(f,.4,r,lo,hi,z,1.78,6,dark);
+    f.panel(.396,r,lo,hi,z-.036,dark);
+    const n=18,span=(r-.4)/n;
+    for(let i=0;i<n;i++){
+      const p=.4+i*span;
+      f.panel(p+.032,p+span-.032,lo+.04,hi-.042,z,'#304348',i%7===4?'glass':'darkglass')
+      if(i%3===0)f.box(p,(lo+hi)/2,z+.082,.132,hi-lo,.194,'#474845')
+    }
     if(lo>0)f.panel(.4,r,hi-.79,hi-.733,z+.02,dark);
   }
   for(let i=0;i<10;i++){
@@ -91,15 +141,15 @@ function eastMall(g,f,h){
     g.quad([f.at(u,-4,v),f.at(s,-4,t),f.at(s,a,t),f.at(u,a,v)],taupe,'concrete');
   }
   doorway(g,f,x,recess+.07,a,true,true);
-  doorway(g,f,pier-4.4,recess+.07,a,false,true);
+
   const u=x-5.14,y=f.grade(u,2.12);
   for(const t of [-.68,.68])f.box(u+t,y+.8,2.12,.07,1.68,.085,'#bdb7ad');
   g.sign('Food, Nutrition and Health',f.at(u,y+1.36,2.12),1.74,.56,f.yaw,'#f7f5e9','#183151');
-  g.sign('2205 East Mall',f.at(x,a+.43,-1.64),2.3,.46,f.yaw,'#ffedcb',dark);
+  g.sign('2205 East Mall',f.at(x,a+.43,-1.046),2.3,.46,f.yaw,'#ffedcb',dark);
 }
 function longFace(g,f,h,j){
   const {L,box}=f;
-  const court=j===2,door=j===17;
+  const court=j===2;
   const left=1.15,right=L-1.28;
   const a=2.41,b=a+2.99,c=b+2.41,d=c+2.84,e=h-2.74;
   concrete(f,0,left,-3.47,h,.64,ash);
@@ -124,7 +174,7 @@ function longFace(g,f,h,j){
     box(x,e-.09,1.06,.088,.156,1.59,dark);
     if(k<n)box(x+(right-left)/n/2,e-.098,.68,.99,.053,.088,'#ffe8bb','light');
   }
-  if(door)doorway(g,f,left+(Math.floor(n/2)+.5)*(right-left)/n,.042,a,false);
+
   if(court)box(L/2,c-.07,1.28,L-.72,.12,.14,'#65594d');
 }
 
@@ -132,6 +182,8 @@ export function fnh(g,b){
   const ring=b[3][0],h=b[1];
   for(let j=0;j<ring.length;j++){
     const f=elevation(g,ring,j),L=f.L;
+    if(j===17||j===18||j===19){glassLab(f,h,j);continue}
+    if(j===20){slot(f,h);continue}
     if(j===10){link(g,f,h);continue}
     if(j===24){eastMall(g,f,h);continue}
     if(L>18){longFace(g,f,h,j);continue}

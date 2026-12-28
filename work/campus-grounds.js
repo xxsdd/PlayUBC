@@ -199,6 +199,9 @@ export function campusGroundShader(shader){
     vec2 delta=turfXZ-corridorFrame.xy,axis=corridorFrame.zw;
     vec2 site=vec2(dot(delta,vec2(axis.x,-axis.y)),dot(delta,axis.yx));
     if(all(greaterThan(site,buchananBasin.xy))&&all(lessThan(site,buchananBasin.zw)))discard;
+    // Surface replacement, including the two open wells beside the west steps.
+    vec2 porch=vec2(site.y+263.4,118.27-site.x);
+    if(abs(porch.x)<15.057 && porch.y>2.70 && porch.y<17.277)discard;
     vec2 siteUV=(site+vec2(86.,525.))/vec2(268.,542.);
     float border=min(min(site.x+86.,182.-site.x),min(site.y+525.,17.-site.y));
     vec4 survey=texture2D(corridorCover,vec2(siteUV.x,1.-siteUV.y));
