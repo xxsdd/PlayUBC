@@ -7,6 +7,6 @@
     "three": "^0.180.0"
   },
   "devDependencies": {
-    "@gfx/zopfli": "1.0.15"
+    "pako": "2.1.0"
   }
 }

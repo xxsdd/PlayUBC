@@ -10,13 +10,14 @@ import {gunzipSync} from 'node:zlib';
 import assert from 'node:assert/strict';
 import {prepare} from './catalog.cjs';
 import worker,{Releases} from './worker.mjs';
-import {previewBytes,partBytes} from './limits.mjs';
+import {previewBytes,streamBytes} from './limits.mjs';
+import {readPart} from './segments.mjs';
 import {restore} from './compile.mjs';
 
 prepare();
 const extraKiB=Number(process.argv[3]??28);
 const assets=['index.html','app.js','browser.min.js','compile.mjs','studio.css','base.json',
-  'esbuild.wasm','gzip-worker.js','limits.mjs','pack.mjs'];
+  'esbuild.wasm','gzip-worker.js','limits.mjs','upload.mjs'];
 const assetURL=file=>new URL('./dist/'+file,import.meta.url);
 const base=JSON.parse(readFileSync(assetURL('base.json')));
 const {sources}=base;
@@ -32,15 +33,16 @@ assert.ok(key);
 const browser=await chromium.launch({channel:process.argv[2]});
 try{
   const p=await browser.newPage();
-  let size=0,workerLoads=0;
+  let size=0,workerLoads=0,batches=0;
   await p.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url()),path=url.pathname;
     if(url.origin!==root)return route.abort();
     if(path.startsWith('/api/')){
       const body=req.postDataBuffer(),headers=await req.allHeaders();
       if(body){
-        assert.equal(path,'/api/preview');
-        size=body.length;headers['content-length']=String(size);
+        assert.ok(['/api/stage','/api/blocks','/api/complete'].includes(path));
+        if(path==='/api/blocks')batches++;
+        size=Math.max(size,body.length);headers['content-length']=String(body.length);
       }
       const res=await worker.fetch(new Request(url,{headers,method:req.method(),body}),env);
       return route.fulfill({status:res.status,contentType:'application/json',body:Buffer.from(await res.arrayBuffer())});
@@ -63,11 +65,12 @@ try{
   const link=await p.locator('#play').getAttribute('href');
   assert.ok(link,await p.locator('#status').textContent());
   const id=new URL(link).searchParams.get('v');
-  const [row]=store.rows('SELECT src,desktop,mobile FROM builds WHERE id=?',id);
+  const row=Object.fromEntries(['src','desktop','mobile'].map(name=>[name,readPart(store,id,name)]));
   assert.deepEqual(await restore(JSON.parse(gunzipSync(row.src)),base),{...sources,'contributor.js':extra});
   assert.equal(sources['game.js'],readFileSync(new URL('../../game.js',import.meta.url),'utf8'));
-  for(const part of Object.values(row))assert.ok(part.byteLength<=partBytes);
-  assert.ok(workerLoads<=1);
+  for(const part of Object.values(row))assert.ok(part.byteLength<=streamBytes);
+  assert.equal(workerLoads,1);
+  assert.ok(batches>=1);
   for(const target of ['desktop','mobile']){
     const res=await worker.fetch(new Request(root+'/build/'+id+'/'+target),env);
     assert.equal(res.status,200);
@@ -85,6 +88,6 @@ try{
   await p.locator('#files').selectOption('campus-walks.js');
   assert.equal(await p.locator('#editor').inputValue(),sources['campus-walks.js'].replaceAll('\r\n','\n'));
   assert.ok(size>0&&size<=previewBytes);
-  console.log('Guest browser preview OK',size,'bytes with',extraKiB,'KiB extra,',previewBytes-size,'remaining',
+  console.log('Guest browser preview OK',batches,'batches, peak',size,'bytes with',extraKiB,'KiB extra,',previewBytes-size,'remaining',
     Object.values(row).map(part=>part.byteLength),workerLoads,'worker loads,',Date.now()-start,'ms');
 }finally{await browser.close();db.close()}

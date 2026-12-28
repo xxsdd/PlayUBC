@@ -3,7 +3,8 @@ import {gunzipSync} from 'node:zlib';
 import {execFileSync} from 'node:child_process';
 import {build,combine} from './bundle.mjs';
 import {prepare} from './catalog.cjs';
-import {partBytes} from './limits.mjs';
+import {streamBytes,streams,sourceLimit} from './limits.mjs';
+import {upload} from './upload.mjs';
 import {restore} from './compile.mjs';
 const host='https://playubc-studio.packaging-team.workers.dev';
 const prod=process.argv[2]==='production';
@@ -13,7 +14,7 @@ async function api(path,data){
     headers:{Origin:host,Authorization:'Bearer '+process.env.STUDIO_RELEASE_KEY},
     body:data instanceof FormData?data:data?JSON.stringify(data):undefined});
   if(!r.ok)throw Error('Studio returned '+r.status+' for '+path.split('/')[0]);
-  return path.startsWith('source/')?JSON.parse(gunzipSync(Buffer.from(await r.arrayBuffer()),{maxOutputLength:5000000})):r.json();
+  return path.startsWith('source/')?JSON.parse(gunzipSync(Buffer.from(await r.arrayBuffer()),{maxOutputLength:sourceLimit})):r.json();
 }
 const {head}=await api('state');
 if(prod){
@@ -49,15 +50,14 @@ if(prod){
   if(!response.ok||(await response.text()).trim()!==process.env.GITHUB_SHA)throw Error('Superseded main revision.');
 }
 // A preview artifact is opaque data. Never load its scripts or follow paths from it.
-const data=new FormData();
-data.set('version',head.version);
-for(const name of ['src','desktop','mobile']){
+const packed=[];
+for(const name of streams){
   const file=out+'/'+name+'.gz';
   const stat=fs.lstatSync(file);
-  if(!stat.isFile()||stat.size>partBytes)throw Error('Invalid build payload');
-  data.set(name,new Blob([fs.readFileSync(file)]));
+  if(!stat.isFile()||stat.size>streamBytes)throw Error('Invalid build payload');
+  packed.push([name,fs.readFileSync(file)]);
 }
-const {id}=await api('preview',data);
+const {id}=await upload(api,head.version,packed);
 if(!/^[a-f0-9-]{36}$/.test(id))throw Error('Invalid release ID');
 if(prod){
   const live=await api('publish',{version:head.version,id});
