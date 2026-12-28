@@ -1,16 +1,46 @@
-export async function compile(esbuild,sources,deps,mobile){
-  const external=new Set(deps);
+async function geometryKey(name,text){
+  const bytes=new TextEncoder().encode(text.replaceAll('\r\n','\n'));
+  const sum=await crypto.subtle.digest('SHA-256',bytes);
+  return './'+name+'#'+Array.from(new Uint8Array(sum),v=>v.toString(16).padStart(2,'0')).join('');
+}
+
+async function sharedGeometry(sources,deps){
   // Only self-contained geometry with the same source as the packaged
   // version can be shared. A local edit always compiles from its own text.
   const shared=new Map();
   for(const spec of deps){
     const hit=/^\.\/([a-z-]+\.js)#([a-f0-9]{64})$/.exec(spec);
     if(!hit||typeof sources[hit[1]]!=='string'||!globalThis.crypto?.subtle)continue;
-    const bytes=new TextEncoder().encode(sources[hit[1]].replaceAll('\r\n','\n'));
-    const sum=await crypto.subtle.digest('SHA-256',bytes);
-    const hex=Array.from(new Uint8Array(sum),v=>v.toString(16).padStart(2,'0')).join('');
-    if(hex===hit[2])shared.set(hit[1],spec);
+    if(await geometryKey(hit[1],sources[hit[1]])===spec)shared.set(hit[1],spec);
   }
+  return shared;
+}
+
+export async function snapshot(sources,deps){
+  const files={...sources};
+  for(const [name,geometry] of await sharedGeometry(sources,deps)){
+    if(!sources[name].includes('\r'))files[name]={geometry};
+  }
+  return JSON.stringify(files);
+}
+
+export async function restore(snapshot,base){
+  const files={...snapshot};
+  for(const [name,item] of Object.entries(files)){
+    if(typeof item==='string')continue;
+    const key=item?.geometry;
+    const text=base.archive?.[key]??base.sources[name];
+    if(typeof key!=='string'||!key.startsWith('./'+name+'#')||!base.deps.includes(key)||
+       typeof text!=='string'||await geometryKey(name,text)!==key)
+      throw Error('Missing or invalid packaged geometry: '+name);
+    files[name]=text.replaceAll('\r\n','\n');
+  }
+  return files;
+}
+
+export async function compile(esbuild,sources,deps,mobile){
+  const external=new Set(deps);
+  const shared=await sharedGeometry(sources,deps);
   const result=await esbuild.build({entryPoints:['game.js'],write:false,bundle:true,
     platform:'browser',format:'iife',target:'es2021',minify:true,legalComments:'inline',
     // Older desktop catalogs expose raw binary views. Mark those as default

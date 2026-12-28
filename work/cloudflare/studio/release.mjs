@@ -4,6 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {build,combine} from './bundle.mjs';
 import {prepare} from './catalog.cjs';
 import {partBytes} from './limits.mjs';
+import {restore} from './compile.mjs';
 const host='https://playubc-studio.packaging-team.workers.dev';
 const prod=process.argv[2]==='production';
 const out=process.env.RUNNER_TEMP+'/studio-bundle';
@@ -25,7 +26,7 @@ if(prod){
   if(!/^[a-f0-9]{40}$/.test(before))throw Error('Missing base commit');
   const git=(args)=>execFileSync('git',args,{encoding:'utf8'});
   const changed=git(['diff','--no-renames','--name-only',before,'HEAD','--','.']).split('\n').filter(v=>/^work\/(?:cloudflare\/(?:mobile-render\.js|social\.mjs)|[^/]+\.[cm]?js)$/.test(v)).map(v=>v.slice(5));
-  const active=head.id?await api('source/'+head.id):base.sources;
+  const active=head.id?await restore(await api('source/'+head.id),base):base.sources;
   // Generated modules have no editable Studio source equivalent. Refresh them
   // only for changes to their inputs, including a scene-only merge.
   const sceneChange=git(['diff','--name-only',before,'HEAD','--','../scenes','../tools/scenes.cjs']).trim();

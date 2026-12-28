@@ -1,4 +1,4 @@
-import {compile} from './compile.mjs';
+import {compile,snapshot,restore} from './compile.mjs';
 import {pack} from './pack.mjs';
 const $=id=>document.getElementById(id);
 const key=location.hash.slice(1);
@@ -89,7 +89,7 @@ async function load(){
   }
   try{
     base??=await (await fetch('/base.json')).json();
-    files=state.head.id?await request('source/'+state.head.id):{...base.sources};
+    files=state.head.id?await restore(await request('source/'+state.head.id),base):{...base.sources};
     if(!files||typeof files['game.js']!=='string'||Object.entries(files).some(([n,v])=>!valid(n)||typeof v!=='string'))throw Error('Invalid snapshot.');
   }catch(err){
     if(!state.owner)throw err;
@@ -155,7 +155,7 @@ $('preview').onclick=()=>run(async()=>{
   await initialized;
   const data=new FormData();
   data.set('version',state.head.version);
-  const parts={src:JSON.stringify(files)};
+  const parts={src:await snapshot(files,base.deps)};
   for(const target of ['desktop','mobile'])parts[target]=await compile(window.esbuild,files,base.deps,target==='mobile');
   for(const [name,bytes] of await packPreview(parts))data.set(name,new Blob([bytes]));
   const result=await request('preview',data);

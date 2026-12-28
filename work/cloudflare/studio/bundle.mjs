@@ -1,4 +1,4 @@
-import {compile} from './compile.mjs';
+import {compile,snapshot} from './compile.mjs';
 import esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,7 +10,7 @@ import {pack} from './pack.mjs';
 const dir=path.dirname(fileURLToPath(import.meta.url));
 export async function build(sources,deps,output){
   fs.mkdirSync(output,{recursive:true});
-  const parts={src:JSON.stringify(sources)};
+  const parts={src:await snapshot(sources,deps)};
   for(const target of ['desktop','mobile'])parts[target]=await compile(esbuild,sources,deps,target==='mobile');
   const packed=await pack(parts,data=>gzipSync(data,{level:9}),async data=>{
     const {gzipAsync}=await import('@gfx/zopfli');
