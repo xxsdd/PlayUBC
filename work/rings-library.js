@@ -1,6 +1,9 @@
+import {westCourt} from './barber-court.js';
+import {westMasonry} from './barber-front.js';
 // Additional street-level relief for the existing Library Garden scene.
 // X runs to the right as one faces the entrance, Z points out of the wall.
 // Bind the ornament to the same frames as model-library.py and ladner-clock.
+import {walks} from './boulevard-buildings.js';
 import site from './library-site.json';
 import {world} from './simulation.js';
 import {foundation} from './building-foundations.js';
@@ -167,155 +170,9 @@ function barber(m){
     }
   }
   }
-  // The original side stacks have plain window ribbons. Add small lights
-  // separated by deep stone mullions, and return the projecting head to the bay.
-  for(const x of [-11.6,11.7]){
-    // Dressed returns at the lower edge of the recessed reading bays.
-    // Alternate full and half blocks to break the straight corner joint.
-    for(const sign of [-1,1]){
-      for(let row=0;row<16;row++){
-        const width=(row%2?.352:.515);
-        box(x+sign*(4.28-width*.5),.765+row*.87,3.119,width,.829,.084,
-          ['#918d85','#a19b90','#8d897f','#99948a'][(row+(sign+1))%4]);
-      }
-    }
-    for(let i=0;i<9;i++){
-      // The plinth under the paired casements has three courses. Offset
-      // alternate joints and recess the bottom course into the rebate.
-      const a=x+(i-4)*.909;
-      for(let row=0;row<3;row++){
-        const u=a+(row===1?.4545:0);
-        const shade=['#8b897e','#969586','#908e80','#a3a194','#949081'];
-        const at=(i*3+row+(x<0?1:0))%shade.length;
-        if(row===1&&i===0)box(a-.228,.998,2.835,.434,.41,.193,shade[at]);
-        const end=row===1&&i===8;
-        box(end?u-.227:u,.58+row*.418,2.835,end?.435:.893,.407,row===0?.161:.193,shade[at]);
-      }
-      box(a,1.646,2.887,.901,.112,.185,trim);
-    }
-    for(const h of [2,7.5]){
-      for(let j=0;j<4;j++){
-        const a=x-2.46+j*1.61;
-        for(const k of [-1,0,1]){
-          const u=a+k*.687,b=k===0?.047:.0785;
-          box(u,h+1.845,3.029,2*b,3.71,.28,ash);
-          // Chamfered stone faces and recessed dark glazing beads. Keep
-          // a continuous masonry highlight even at the oblique ride view.
-          for(const side of [-1,1]){
-            if(k===side)continue;
-            const v=u+side*b;
-            quad([v,h,3.169],[v,h+3.68,3.169],[v+side*.048,h+3.68,2.982],[v+side*.048,h,2.982],stone);
-            box(v+side*.046,h+1.84,2.959,.032,3.68,.077,'#393e40','metal');
-          }
-        }
-        for(let i=1;i<=5;i++)box(a,h+i*.611,2.987,1.336,.043,.065,deep,'metal');
-        box(a,h+1.8,3.113,1.47,.102,.136,trim);
-        const lip=(u,y,z)=>[a+u,h+y,z];
-        quad(lip(-.79,.035,2.977),lip(.79,.035,2.977),lip(.79,-.062,3.287),lip(-.79,-.062,3.287),'#c0baac');
-        box(a,h-.105,3.224,1.586,.087,.127,'#a59e8f');
-        box(a,h-.163,3.217,1.586,.028,.105,'#59564a');
-      }
-      box(x,h+3.737,3.016,7.35,.168,.356,ash);
-      box(x,h-.12,3.107,7.803,.086,.233,trim);
-    }
-    for(const sign of [-1,1])for(let j=0;j<14;j++){
-      box(x+sign*4.042,1.06+j*.851,3.093,.584,.032,.139,deep);
-    }
-    box(x,12.827,3.042,8.851,.257,.712,ash);
-    box(x,12.687,3.07,8.89,.043,.706,deep);
-    box(x,13.061,2.893,8.47,.226,.379,stone);
-    box(x,12.596,3.091,8.836,.102,.366,deep);
-    // Deep, dark undercut on the projecting cornice in the west view.
-    box(x,12.992,3.184,8.962,.104,.646,'#5a554e');
-    for(const d of [-1,1])box(x+4.39*d,12.992,1.193,.152,.104,4.004,'#605a52');
-    for(let i=0;i<9;i++){
-      const a=x-3.968+.992*i;
-      box(a,13.104,3.177,.983,.124,.59,i%3===2?'#867f75':'#928e81');
-      box(a,13.18,3.123,.983,.042,.604,'#aba69a');
-    }
-    for(let i=-6;i<=6;i++)box(x+.656*i,12.455,3.161,.173,.213,.262,ash);
-    // Short openings in the stone spandrels and bronze trim in side stacks.
-    for(let i=-3;i<=3;i++){
-      box(x+i*.984,6.54,2.772,.197,.116,.085,'#56514c','metal');
-      box(x+i*.984,6.63,2.782,.236,.049,.106,ash);
-    }
-  }
-  {
-  const {box,rod,path}=walk(m,worldAt(121.74,-263.4),yaw-Math.PI/2,base('VBL10080')-2.65);
-  // Smaller pointed lights and curved tracery sit forward of the historic
-  // west lancet. Avoid covering the stained glass and the two outer openings.
-  const lancet=(x,lo,r,h,z,w,col)=>{
-    for(const sign of [-1,1]){
-      const arc=Array.from({length:11},(_,i)=>{
-        const t=i/10;return [x+sign*r*(1-t*t),lo+h*(1.44*t-.44*t*t),z];
-      });
-      path(arc,w,w*1.27,col);
-    }
-  };
-  const fenestra=(x,h,r,z)=>{
-    const pt=i=>[x+r*Math.cos(i*Math.PI/8),h+r*Math.sin(i*Math.PI/8),z];
-    path(Array.from({length:17},(_,i)=>pt(i)),.076,.112,trim);
-    for(let k=0;k<4;k++)rod([x,h,z],pt(2+k*4),.057,.084,stone);
-  };
-  for(let k=-1;k<=1;k++){
-    const x=k*1.489;
-    lancet(x,13.366,.733,1.059,.292,.123,ash);
-    for(const j of [-1,1]){
-      const a=x+.36*j;
-      lancet(a,13.014,.329,.574,.325,.075,trim);
-      box(a,11.139,.222,.049,3.66,.093,stone);
-    }
-    box(x,11.542,.307,.089,4.329,.144,ash);
-    fenestra(x,13.88,.218,.309);
-  }
-  fenestra(0,15.046,.592,.29);
-  for(const d of [-1,1]){
-    fenestra(1.047*d,14.437,.332,.254);
-    box(2.269*d,11.553,.225,.127,4.59,.172,ash);
-    lancet(d*4.9,12.277,.816,1.366,.264,.104,trim);
-    box(d*4.9,10.889,.316,.091,3.171,.108,ash);
-    for(const h of [9.137,9.278])box(d*4.29,h,.213,3.104,.128,.338,h>9.2?trim:ash);
-    box(6.42*d,18.46,.132,.887,.37,1.014,stone);
-    path([[0,20.74,.441],[d*7.91,18.038,.441]],.233,.236,ash);
-    for(let i=0;i<8;i++){
-      const x=d*(7.17+i*1.003);
-      path([[x,15.692,.167],[x+.502*d,16.457,.167],[x+1.003*d,15.692,.167]],.097,.133,ash);
-    }
-    box(d*11.2,16.542,.157,8.32,.168,.322,trim);
-  }
-  box(0,20.729,.469,.67,.492,.936,ash);
-  box(0,20.276,.568,.475,.434,.472,stone);
-  box(0,19.824,.372,.717,.131,.574,ash);
-  }
-  // Landing and stair treads are in the Blender shell. Newell posts,
-  // return rails and inset drainage follow the outside edge of each tread.
-  const tread=j=>.30-(9-j)*.158;
-  const zAt=j=>8.12-.416*(j+.5);
-  for(let j=0;j<10;j++){
-    const z=zAt(j),h=tread(j);
-    box(0,h-.021,z+.203,27.18,.042,.046,'#968e7e');
-    box(0,h-.055,z+.212,27.19,.021,.018,'#686351');
-    for(let i=-7;i<8;i++){
-      const x=i*1.748+(j%2?-.534:.39);
-      box(x,h-.073,z+.211,.013,.132,.012,'#605c52');
-      box(x,h+.002,z,.011,.005,.378,'#6c6860');
-    }
-  }
-  for(const d of [-1,1])for(const x of [3.275*d,9.16*d]){
-    const last=Math.abs(x)>5?8:9;
-    const seat=t=>Math.max(tread(t),grade(x,zAt(t)));
-    const cap=t=>seat(0)+(seat(last)-seat(0))*t/last+.976;
-    rod([x,cap(0),zAt(0)],[x,cap(last),zAt(last)],.053,.057,silver,'steel');
-    for(const j of [0,4,last]){
-      const h=seat(j),z=zAt(j);
-      rod([x,h-.02,z],[x,cap(j),z],.063,.066,silver,'steel');
-      box(x,h+.023,z,.147,.049,.122,'#54514a','steel');
-      box(x,h+.006,z,.226,.012,.214,'#5d5c46','stone');
-    }
-    rod([x,cap(last),zAt(last)],[x,cap(last),zAt(last)-.33],.053,.057,silver,'steel');
-    rod([x,cap(last),zAt(last)-.33],[x,cap(last)-.205,zAt(last)-.33],.053,.057,silver,'steel');
-  }
-
+  const front=walk(m,worldAt(118.27,-263.4),yaw-Math.PI/2,base('VBL10080'));
+  westCourt(front);
+  westMasonry(front);
 }
 
 function koerner(m){
@@ -577,7 +434,7 @@ function ladner(m){
   }
 }
 export function libraryDetails(m){
-  barber(m);
+  barber(m);walks.irving(m);
   koerner(m);
   ladner(m);
 }
