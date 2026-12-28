@@ -1,4 +1,3 @@
-import {insetWing} from './irving19.js'
 import {applySurvey} from './surface23.js';
 import {ripples,installJets} from './piper-water.js';
 import * as T from 'three';
@@ -78,7 +77,6 @@ function finishSite(mat,name,kind){
 }
 // Keep other surveyed wings and all their original buffer offsets.
 const replacedShells=new Set([
-  'Biological Sciences - north',
   'Buchanan A','Buchanan B','Buchanan D',
   'Scarfe - 0','Scarfe - 1','Scarfe - 2','Scarfe - 3','Scarfe - 4','Scarfe - 5','Scarfe - east entry',
   'Henry Angus Building -115',
@@ -115,36 +113,6 @@ export function loadSiteModel(root,model,lit,chooseMaterial,scanSite=false){
     }
     let pos=new Float32Array(raw,offset,count*3);offset+=count*12;
     let ix=new Uint32Array(raw,offset,indices);offset+=indices*4;
-    if(name.startsWith('Irving K. Barber Learning Centre')){
-      // Cut back the packaged shell at the return walls. Leave the original
-      // vertex buffer intact for a fresh load and retain the vaulted entrance.
-      if(kind==='tread')continue
-      const keep=[]
-      for(let i=0;i<ix.length;i+=3){
-        let old=true,portal=kind==='fieldstone'||kind==='reveal'
-        for(let j=i;j<i+3;j++){
-          const k=3*ix[j],d=118.27-pos[k],x=Math.abs(pos[k+2]+263.4)
-          old=old&&d> -16.55&&x<16.65
-          portal=portal&&x<7.49&&pos[k+1]<96.665&&d> -4.4
-        }
-        if(!old||portal||Math.min(pos[3*ix[i]],pos[3*ix[i+1]],pos[3*ix[i+2]])>=125.5)
-          keep.push(ix[i],ix[i+1],ix[i+2])
-      }
-      if(!keep.length)continue
-      ix=new Uint32Array(keep)
-      // Transform the perimeter into the same survey frame as the new walls.
-      const angle=28*Math.PI/180,a=angle-root.rotation.y,C=Math.cos(a),S=Math.sin(a)
-      const u=root.position.x*Math.cos(angle)-root.position.z*Math.sin(angle),v=root.position.x*Math.sin(angle)+root.position.z*Math.cos(angle)
-      pos=pos.slice()
-      for(let k=0;k<pos.length;k+=3){
-        let x=pos[k],z=pos[k+2]
-        if(x>125.49&&x<126.28&&Math.abs(z+263.4)<16.52)x+=6.23
-        if(kind==='slate'&&x<133.49)x=133.49
-        if(x>172.86)x=172.86+.071*(x-172.86)
-        const [p,q]=insetWing(u+C*x-S*z,v+S*x+C*z)
-        pos[k]=C*(p-u)+S*(q-v);pos[k+2]=C*(q-v)-S*(p-u)
-      }
-    }
     const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setIndex(new T.BufferAttribute(ix,1));geo.computeVertexNormals();
     if(edgeKind(kind))measureEdges(geo);
     if(mat.map){

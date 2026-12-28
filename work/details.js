@@ -7,7 +7,7 @@ export function details(scene){
   const sky=new T.Mesh(new T.SphereGeometry(6800,36,20),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
     vertexShader:'varying vec3 dir;void main(){ dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader:'varying vec3 dir;void main(){vec3 n=normalize(dir);float t=pow(max(0.,n.y),.48);vec3 color=mix(vec3(.73,.83,.84),vec3(.26,.53,.70),t);float glow=pow(max(0.,dot(n,normalize(vec3(-.48,.71,.37)))),28.);gl_FragColor=vec4(color+vec3(.15,.12,.07)*glow,1.);}' }));sky.renderOrder=-4;scene.add(sky);
-  const targets=new Set(['Walter C. Koerner Library','Wesbrook Community Centre','UBC Farm - Farm Centre']);
+  const targets=new Set(['Irving K. Barber Learning Centre','Walter C. Koerner Library','Wesbrook Community Centre','UBC Farm - Farm Centre']);
   for(const b of world.buildings){
     const [name,h,,rs]=b,r=rs[0],[xmin,zmin,xmax,zmax]=bounds(r),base=ground((xmin+xmax)/2,(zmin+zmax)/2);
     if(!targets.has(name))continue;

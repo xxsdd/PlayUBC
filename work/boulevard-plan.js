@@ -63,15 +63,14 @@ export const donorColumns=[
  [-207,110.2],[-203.6,109.7],[-199.6,112],[-195,110.2],[-190.8,111.9]
 ];
 export const inlet=u=>90.02-.004*(u+320);
-// The two pieces end before the diagonal. Even the corner of a wet
-// tray is at least a metre behind the path, with a triangular dry garden.
-export const beds=[[-399,-393.1,2],[-378.8,-269,27]]
+export const beds=[[-399,-269,32]]
 export const crossing=v=>-386+1.16*(v-90)
 export function walkRise(u,v){
   if(u>=-481.9&&u< -479&&v>=140.8&&v<=153.25)return .39
   if(u< -481.9&&u>=-488.18&&v>=144.96&&v<=147.6)return .39+.7*(-u-481.9)/6.28
   if(u>=-269&&u<=-266.22&&Math.abs(v-90)<3.68)return .29+.04*(u+269)+.032*(v-90)
-  return v>=83&&v<=97&&Math.abs(u-crossing(v))<=2.09?.034:0
+  if(v<83||v>97||Math.abs(u-crossing(v))>1.68)return 0
+  return .075+.71*Math.min(1,(v-83)/2.95,(97-v)/2.95)
 }
 export const outbound=line([-177.4,123.6],[83.2,193.3]);
 export const buses=[[34,9,'BOUNDARY'],[79,14,'HASTINGS'],[141,4,'POWELL']];
@@ -147,8 +146,8 @@ export function streetObstacles(){
     box(h+1.2,88.56,2.2,.44),box(h+3.45,90,.34,1.54),
     ...buses.flatMap(([t])=>[
       rect(outbound.at,t-3.8,t+3.8,5.48,6.15)]),
-    ...[-1,1].map(s=>[xy(s<0?-399:-269,86.32),xy(crossing(86.32)+s*2.11,86.32),
-      xy(crossing(93.98)+s*2.11,93.98),xy(s<0?-399:-269,93.98)]),
+    ...[-1,1].map(s=>[xy(s<0?-399:-269,86.32),xy(crossing(86.32)+s*1.59,86.32),
+      xy(crossing(93.98)+s*1.59,93.98),xy(s<0?-399:-269,93.98)]),
     ...[18,31.45].map(v=>box(-401.95,v,.17,.19)),
     ...Array.from({length:5},(_,j)=>box(-315.76-j*3.745,-72.94,.41,.56)),
     box(-570.2,-84.9,.21,.21),
@@ -202,7 +201,7 @@ export const flights=[
   [[-410,-59.8],[-410,-35.3],1.9,2.98,1.5,2,.16],
   [[-410,-21.4],[-409.9,3.1],22.6,2.98,1.5,2,.16],
   [[-399,22],[-399,30],4,7.8,4.11,6,.12],
-
+  [[-203.4,139.7],[-217.5,149.9],9.7,7.58,2.24,6,.14],
   [[-491,-85.8],[-509,-85.8],5.2,4.4,.65,3,.13],
   [[-488,154],[-488,145],3.48,5.44,4,5,.14,.39],
   [[-479,151],[-479,139],6,8.4,1.18,3,.13],

@@ -525,22 +525,6 @@ export function reflectiveGlass(mat,mask='1.'){
         outgoingLight=mix(outgoingLight,scattered,film);
 #endif
       }
-#ifdef EAST_RESEARCH
-      // Keep the individual reflected silhouettes and night interiors.
-      // The glazed return uses blue-green solar control units; the dark
-      // ribbon windows and the lobby under the black hood are more shaded.
-      vec2 eastMallPos=vec2(dot(stageP.xz,vec2(.882948,-.469472)),dot(stageP.xz,vec2(.469472,.882948)));
-      vec3 transmit=vec3(.58,.61,.62);
-      if(eastMallPos.y<309. && eastMallPos.x< -246.){
-        bool lab=eastMallPos.y>294.44 && eastMallPos.x> -293.43;
-        transmit=lab?vec3(.155,.68,.522):vec3(.344,.353,.344);
-      }else if(eastMallPos.y>503.){
-        transmit=stageP.y<101.9 ? vec3(.26,.18,.182) : vec3(.475,.412,.405);
-      }else if(eastMallPos.x> -242.){
-        transmit=vec3(.35,.396,.445);
-      }
-      outgoingLight*=mix(transmit,vec3(.91,.925,.957),terminalNight);
-#endif
       #include <opaque_fragment>`);
   };
   return mat;
