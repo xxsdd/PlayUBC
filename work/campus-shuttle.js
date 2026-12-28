@@ -1,3 +1,4 @@
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {transitRiders,passengerCabin} from './transit-riders.js'
 
 // Clock uses Vancouver civil dates. A 25:10 trip belongs to yesterday's service.
@@ -28,7 +29,7 @@ export function serviceEngine(data){
  function terminal(bay,route,out,slot){
   const key=[bay,route,out,slot].join('/')
   if(cache[key])return cache[key]
-  let before=[],after=[],center=stops[bay],off=slot*15
+  let before=[],after=[],center=stops[bay],off=slot*(route==='99'?19.8:15)
   if(bay>=9){
    let t=chain[bay]-off
    center=trolley(t)
@@ -54,7 +55,12 @@ export function serviceEngine(data){
  }
  function pose(p,d){
   const a=p.at(d-2.3),b=p.at(d+2.3),yaw=Math.atan2(b[0]-a[0],b[1]-a[1])
-  return {p:p.at(d),yaw,forward:[Math.sin(yaw),Math.cos(yaw)],right:[-Math.cos(yaw),Math.sin(yaw)]}
+  // A chord through the rear axle supplies a deterministic trailer yaw
+  // even when the timetable jumps or runs in accelerated mode.
+  const tail=p.at(d-10.6),pivot=p.at(d-6.38)
+  const delta=Math.atan2(pivot[0]-tail[0],pivot[1]-tail[1])-yaw
+  const bend=d<10.6?0:limit(Math.atan2(Math.sin(delta),Math.cos(delta)),-.61,.61)
+  return {p:p.at(d),yaw,bend,forward:[Math.sin(yaw),Math.cos(yaw)],right:[-Math.cos(yaw),Math.sin(yaw)]}
  }
  const ease=(t,k=.13)=>t<k?t*t/(2*k*(1-k)):t>1-k?1-(1-t)**2/(2*k*(1-k)):(t-k/2)/(1-k)
  const posAt=(p,a,b,t)=>pose(p,a+(b-a)*ease(limit(t,0,1)))
@@ -327,19 +333,20 @@ export function campusBoard(nav,toggle,data,engine,preset,visit){
  function togglePanel(open){panel.hidden=!open;q('.nbtag i').textContent=open?'▴':'▾';q('.nbtag').setAttribute('aria-expanded',String(open));refresh(true)}
  q('.nbtag').onclick=()=>togglePanel(panel.hidden);q('.nbclose').onclick=()=>togglePanel(false)
  function highlight(){for(const b of wrap.querySelectorAll('[data-speed]'))b.classList.toggle('on',Number(b.dataset.speed)===clock.speed)}
- function setSpeed(v){clock.setSpeed(v);highlight();refresh(true)}
+ let hold=false
+ function setSpeed(v){hold=false;clock.setSpeed(v);highlight();refresh(true)}
  for(const b of wrap.querySelectorAll('[data-speed]'))b.onclick=()=>setSpeed(Number(b.dataset.speed))
  function set(i,t){
-  clock.set(i,t);highlight();refresh(true)
+  hold=false;clock.set(i,t);highlight();refresh(true)
  }
  date.onchange=()=>{if(dates.includes(date.value))set(dates.indexOf(date.value),clock.now);else date.value=dates[clock.index]}
  time.onchange=()=>{if(time.value)set(clock.index,time.valueAsNumber/1000)}
  route.onchange=dir.onchange=fill;stop.onchange=()=>refresh(true)
  for(const name of ['keydown','keyup','pointerdown','wheel'])wrap.addEventListener(name,e=>e.stopPropagation())
  highlight();fill()
- return {tick(ms){
+ return {holdView(on){hold=on},tick(ms){
   const {speed,night,index}=clock
-  clock.tick(ms,document.hidden)
+  clock.tick(ms,document.hidden||hold)
   if(speed!==clock.speed)highlight()
   refresh(index!==clock.index||night!==clock.night)
   return engine.active(clock.now)
@@ -416,15 +423,16 @@ export function transitMeshes(T,scene,ground,engine,data,sign,night,support){
   return mesh
  }
  function make(type){
-  const shuttle=type==='shuttle',trolley=type==='wire',rapid=type==='rapid'
-  const w=shuttle?1.1:1.245,L=shuttle?4.2:5.95,blue=rapid?0x168564:0x12518e
+  const articulated=type==='bline',shuttle=type==='shuttle',trolley=type==='wire',rapid=type==='rapid'
+  const w=shuttle?1.1:1.245,L=shuttle?4.2:5.95,blue=rapid?0x168564:articulated?0x174eb2:0x1059ae
   const xyz=[],colors=[],normal=[],index=[],finish=[]
   function part(geo,x,y,z,col,rx=0,ry=0,rz=0,skin=col===ink?1:col===silver?2:0,sx=1,sy=1,sz=1){
    if(rx)geo.rotateX(rx);if(ry)geo.rotateY(ry);if(rz)geo.rotateZ(rz)
    const off=xyz.length/3,c=new T.Color(col)
    const a=geo.attributes.position.array,n=geo.attributes.normal.array
    for(let j=0;j<a.length;j+=3){xyz.push(a[j]*sx+x,a[j+1]*sy+y,a[j+2]*sz+z);normal.push(n[j],n[j+1],n[j+2]);colors.push(c.r,c.g,c.b);finish.push(skin)}
-   for(const id of geo.index.array)index.push(id+off)
+   if(geo.index)for(const id of geo.index.array)index.push(id+off)
+   else for(let id=0;id<a.length/3;id++)index.push(id+off)
    if(geo!==cube)geo.dispose()
   }
   function batch(){
@@ -438,12 +446,52 @@ export function transitMeshes(T,scene,ground,engine,data,sign,night,support){
   function box(x,y,z,a,b,d,c,skin){part(cube,x,y,z,c,0,0,0,skin,a,b,d)}
   const led=(x,y,z,a,b,d,c)=>box(x,y,z,a,b,d,c,4)
   const bays=shuttle?7:10,delta=(2*L-.18)/bays,at=j=>L-.09-(j+.5)*delta
+  function alloyWheel(side,z){
+   part(new T.TorusGeometry(.537,.033,5,22,Math.PI),side*(w+.081),.513,z,ink,0,Math.PI/2)
+   for(const [r,c,x,d] of [[.509,0x151921,-.038,.31],[.322,silver,.129,.032],[.253,0x38424a,.146,.018],[.137,silver,.17,.046]])
+    part(new T.CylinderGeometry(r,r,d,28),side*(w+x),.513,z,c,0,0,Math.PI/2,c===silver?2:1)
+   for(let k=0;k<10;k++){
+    const a=k*Math.PI/5
+    part(new T.CylinderGeometry(.025,.025,.023,6),side*(w+.164),.513+.193*Math.cos(a),z+.193*Math.sin(a),silver,0,0,Math.PI/2)
+   }
+   part(new T.TorusGeometry(.296,.014,5,24),side*(w+.158),.513,z,silver,0,Math.PI/2)
+  }
+  // A sweep below the window line, split at each door opening.
+  function swoosh(side,z,width,rear=false){
+   const curve=t=>articulated?(rear?.8+.15*Math.sin((t+5)*.61):.51+.53*((L-t)/(2*L))):.47+.56/(1+Math.exp((t-2)*1.26))
+   for(let i=0;i<3;i++){
+    const l=z+width*(i/3-.5),r=l+width/3,y=curve(l),h=curve(r)
+    for(const [a,b,c,d,col] of [[y,h,y+.084,h+.084,gold],[y+.084,h+.084,1.187,1.187,blue]]){
+     const x=side*(w+.043),v=new T.BufferGeometry()
+     v.setAttribute('position',new T.Float32BufferAttribute([x,a,l,x,b,r,x,c,l,x,d,r],3))
+     v.setIndex(side<0?[0,1,2,2,1,3]:[0,2,1,2,3,1]);v.computeVertexNormals()
+     part(v,0,0,0,col)
+    }
+   }
+  }
+  function ac(z,length){
+   box(0,3.137,z,1.96,.16,length,0xaab5bc)
+   part(new RoundedBoxGeometry(1.84,.215,length-.22,2,.09),0,3.247,z,white)
+   for(const side of [-1,1])for(let j=0;j<7;j++)box(side*.918,3.252,z+(j-3)*.122,.033,.092,.067,0x50626b)
+   for(const s of [-1,1])part(new T.CylinderGeometry(.356,.377,.039,20),s*.45,3.35,z,ink)
+  }
   const entries=shuttle?[0]:[0,5]
   box(0,.454,0,w*2-.08,.25,2*L,ink)
   box(0,.584,0,w*2-.08,.022,2*L,0x6d726f,3)
   box(0,2.705,0,2*w,.38,2*L,ink)
   box(0,2.506,0,2*w-.09,.034,2*L-.16,0xb4b7ac,3)
-  box(0,2.99,0,w*2-.015,.24,L*2-.07,white);box(0,3.17,-1,w*1.57,.18,L*.84,0xa6b5bc)
+  part(new RoundedBoxGeometry(2*w,.237,2*L,2,.104),0,2.987,0,articulated?blue:white)
+  box(0,3.086,0,w*2-.126,.065,L*2-.158,articulated?blue:white)
+  ac(articulated?2.62:-.46,shuttle?2.7:4.12)
+  box(0,.485,L+.175,.39,.165,.018,white)
+  for(let j=-3;j<=3;j++)box(.043*j,.485,L+.19,.021,.072,.013,blue)
+  for(const x of [-1.04,-.21,0,.21,1.04])led(x,2.98,L-.004,.112,.052,.064,0xff9518)
+  for(const side of [-1,1]){
+   box(side*(w-.063),2.706,L+.025,.131,.437,.123,articulated?blue:silver)
+   box(side*.739,.452,L+.177,.31,.057,.039,silver)
+   led(side*.895,1.052,L+.088,.184,.059,.045,0xff9221)
+   part(new RoundedBoxGeometry(.482,.211,.088,2,.04),side*(w-.25),.795,L+.067,ink)
+  }
   box(0,.57,L+.049,2*w,.48,.105,blue);box(0,.36,L+.106,2*w,.15,.12,ink)
   box(0,.95,L+.04,2*w,.095,.061,gold)
   box(0,.934,L,2*w,.465,.066,silver)
@@ -464,9 +512,11 @@ export function transitMeshes(T,scene,ground,engine,data,sign,night,support){
    part(new T.BoxGeometry(.05,.63,.044),side*.422,.764,L+.279,ink,0,0,-side*.291)
    box(side*.518,1.053,L+.282,.136,.064,.062,gold)
   }
+  if(!articulated){
   box(0,.871,-L,2*w,1.13,.055,silver)
   box(0,.404,-L-.05,2*w,.19,.116,ink)
   for(let j=0;j<6;j++)box(0,.77+.091*j,-L-.05,w*1.39,.055,.055,ink)
+  }
   for(let side of [-1,1]){
    led(side*.52,2.472,0,.117,.031,2*L-.65,0xffefcf)
    box(side*.65,2.28,0,.035,.035,2*L-.58,gold,3)
@@ -475,6 +525,7 @@ export function transitMeshes(T,scene,ground,engine,data,sign,night,support){
    part(new T.BoxGeometry(.022,.69,.025),side*.4,1.48,L+.101,ink,0,0,side*.85)
    part(new T.BoxGeometry(.032,.74,.024),side*.152,1.78,L+.115,ink,0,0,side*.06)
    box(side*(w+.02),2.81,0,.057,.092,2*L,blue)
+   box(side*(w+.01),2.706,0,.038,.122,2*L,articulated?blue:0x374656)
    for(let j=0;j<bays;j++){
     const z=at(j),door=side===-1&&entries.includes(j)
     if(door){
@@ -483,10 +534,10 @@ export function transitMeshes(T,scene,ground,engine,data,sign,night,support){
      led(-w-.05,2.505,z,.052,.044,delta-.07,0xfff3d4)
     }
     else {
-     box(side*(w-.023),.786,z,.094,.96,delta-.005,j<3?blue:silver)
+     box(side*(w-.023),.786,z,.094,.96,delta-.005,articulated?white:silver)
      box(side*(w+.018),.756,z-delta/2,.027,.658,.017,0x46535c)
      if(j%2)box(side*(w+.03),.934,z-.402,.026,.052,.129,ink)
-     box(side*(w+.027),1.13,z,.047,.074,delta,gold)
+     swoosh(side,z,delta)
      box(side*(w+.018),1.245,z,.041,.113,delta,ink)
      box(side*(w+.025),.414,z,.034,.068,delta,ink)
      box(side*w,1.91,z-delta/2,.073,1.26,.088,ink)
@@ -502,33 +553,26 @@ export function transitMeshes(T,scene,ground,engine,data,sign,night,support){
     }
    }
    box(side*(w+.02),1.883,-L+.04,.10,1.25,.127,ink)
-   for(let j=0;j<6;j++)box(side*(w+.037),.63+j*.076,-L+.62,.044,.039,.779,ink)
+   if(!articulated)for(let j=0;j<6;j++)box(side*(w+.037),.63+j*.076,-L+.62,.044,.039,.779,ink)
    for(const z of [-L+.17,L-.17])led(side*(w+.057),2.812,z,.029,.048,.103,0xffa930)
-   for(let z of [-L+1.96,L-2.26]){
-    for(let [r,c,x,d] of [[.509,0x14191e,-.038,.31],[.319,silver,.129,.03],[.253,0x38424a,.146,.018],[.135,silver,.17,.046]])
-     part(new T.CylinderGeometry(r,r,d,24),side*(w+x),.513,z,c,0,0,Math.PI/2,c===silver?2:1)
-    for(let k=0;k<8;k++){
-     const a=k*Math.PI/4
-     part(new T.CylinderGeometry(.025,.025,.018,6),side*(w+.164),.513+.193*Math.cos(a),z+.193*Math.sin(a),silver,0,0,Math.PI/2)
-    }
-   }
+   for(const z of [-L+1.96,L-2.26])alloyWheel(side,z)
    box(side*(w-.25),.78,L+.096,.434,.158,.063,ink)
    for(const dx of [-.123,0,.123])led(side*(w-.25+dx),.78,L+.131,.095,.086,.041,dx>0?0xff9b21:0xfff7d2)
-   box(side*(w-.156),.92,-L-.06,.155,.482,.068,ink)
-   for(const dy of [-.14,0,.14])led(side*(w-.156),.92+dy,-L-.094,.115,.103,.028,dy>0?0xffa52e:0xec2115)
+   if(!articulated)box(side*(w-.156),.92,-L-.06,.155,.482,.068,ink)
+   if(!articulated)for(const dy of [-.14,0,.14])led(side*(w-.156),.92+dy,-L-.094,.115,.103,.028,dy>0?0xffa52e:0xec2115)
    box(side*(w+.115),2.446,L+.022,.359,.047,.069,ink)
-   box(side*(w+.27),2.238,L+.022,.182,.421,.121,ink)
+   part(new RoundedBoxGeometry(.21,.437,.146,2,.061),side*(w+.27),2.238,L+.022,ink)
    box(side*(w+.27),2.238,L-.045,.139,.367,.025,silver)
    if(trolley){
     box(side*.343,3.34,-.65,.19,.313,.31,ink)
     part(new T.BoxGeometry(.05,.063,6.05),side*.343,4.825,-3.36,0x986b22,.464)
    }
   }
-  led(0,2.933,-L,.65,.048,.068,0xea1d0e)
+  if(!articulated)led(0,2.933,-L,.65,.048,.068,0xea1d0e)
   const root=new T.Group(),shell=new T.Mesh(batch(),solid)
   shell.castShadow=shell.receiveShadow=true;root.add(shell)
   box(0,1.84,L+.045,2*w-.17,1.35,.056,white)
-  box(0,1.95,-L-.01,w*1.66,1.06,.068,white)
+  if(!articulated)box(0,1.95,-L-.01,w*1.66,1.06,.068,white)
   for(const side of [-1,1])for(let j=0;j<bays;j++){
    if(side===-1&&entries.includes(j))continue
    box(side*(w+.007),1.91,at(j),.029,1.24,delta-.078,white)
@@ -539,11 +583,73 @@ export function transitMeshes(T,scene,ground,engine,data,sign,night,support){
   box(0,1.025,0,.065,.1,.448,ink)
   box(0,.219,0,.065,.041,.448,ink)
   box(0,-.752,0,.065,.643,.448,ink)
+  for(const a of [-1,1])box(0,.776,a*.235,.069,.424,.085,ink)
   box(-.04,-.515,0,.017,.062,.525,gold)
   box(-.036,-.772,0,.015,.347,.481,blue)
+  box(.028,.112,0,.028,1.49,.038,gold,3)
+  box(-.041,-1.013,0,.022,.047,.496,silver)
   const doors=new T.InstancedMesh(batch(),doorFinish,entries.length*2)
   root.add(doors)
   for(const child of root.children)child.matrixAutoUpdate=false
+  if(articulated){
+   // 11.9 m + 0.86 m of bellows + 5.36 m rear saloon. Pivot midway through the folds.
+   const trailer=new T.Group(),tail=5.79,start=.43,m=-(tail+start)/2
+   trailer.name='B-Line trailer';trailer.position.z=-L-.43
+   root.add(trailer)
+   const bellows=new T.Group()
+   bellows.name='Bellows';bellows.position.z=trailer.position.z;root.add(bellows)
+   box(0,1.67,0,2.31,2.62,1.51,0x272934)
+   for(let j=-6;j<=6;j++)box(0,1.68,j*.078,2.51,2.745,.038,j%2?0x96999b:0x777a80)
+   bellows.add(new T.Mesh(batch(),solid))
+   box(0,.461,m,2*w-.09,.263,tail-start,ink)
+   box(0,.582,m,2*w-.18,.033,tail-start,0x77838b)
+   for(const s of [-1,1])box(s*(w-.025),1.72,-5.739,.104,2.26,.16,ink)
+   part(new RoundedBoxGeometry(2*w,.601,tail-start,2,.081),0,2.805,m,white)
+   box(0,2.58,m,2*w+.02,.176,tail-start,ink)
+   ac(m,2.93)
+   const rearEntry=-start-1.5*delta
+   for(const side of [-1,1]){
+    for(let j=0;j<5;j++){
+     const width=j<4?delta:tail-start-4*delta,z=-start-j*delta-width/2
+     if(side===-1&&j===1){
+      box(-w,.347,z,.15,.069,delta-.09,silver)
+      led(-w,2.494,z,.064,.038,delta-.06,0xffeccc)
+      continue
+     }
+     box(side*w,.775,z,.077,.951,width,white)
+     swoosh(side,z,width,true)
+     box(side*w,1.241,z,.106,.11,width,ink)
+     box(side*w,1.91,z+width/2,.107,1.31,.079,ink)
+     box(side*w,2.231,z,.074,.051,width,ink)
+     box(side*.831,.986,z,.572,.196,.497,0x294c72,3)
+     box(side*.831,1.359,z-.232,.572,.595,.095,0x285671,3)
+     if(j%2===0)box(side*.52,1.55,z-.22,.042,1.84,.042,gold,3)
+    }
+    led(side*.53,2.48,m,.115,.038,4.97,0xffefcf)
+    box(side*.59,2.28,m,.034,.036,4.84,gold,3)
+    alloyWheel(side,-4.16)
+    for(let i=0;i<7;i++)box(side*(w+.044),.53+i*.072,-5.22,.033,.037,.8,ink)
+    for(const dy of [-.14,0,.14])led(side*(w-.143),.89+dy,-tail-.084,.17,.117,.041,dy>0?0xffa52e:0xe42311)
+    for(const z of [-.66,-5.65])led(side*(w+.035),2.918,z,.033,.054,.113,0xffa930)
+   }
+   box(0,1.56,-tail,2*w,2.55,.118,white)
+   box(0,.364,-tail-.058,2*w,.18,.161,ink)
+   for(let i=0;i<6;i++)box(0,.726+i*.087,-tail-.068,1.656,.049,.023,ink)
+   box(0,1.908,-tail-.045,2.12,1.12,.066,ink)
+   led(0,2.952,-tail-.022,.625,.062,.049,0xef241a)
+   const shell=new T.Mesh(batch(),solid)
+   shell.castShadow=shell.receiveShadow=true
+   trailer.add(shell)
+   for(const side of [-1,1])for(let j=0;j<5;j++){
+    if(side<0&&j===1)continue
+    const width=j<4?delta:tail-start-4*delta
+    box(side*(w+.007),1.91,-start-j*delta-width/2,.029,1.24,width-.052,white)
+   }
+   box(0,1.908,-tail-.09,1.977,1.013,.049,white)
+   const pair=new T.InstancedMesh(doors.geometry,doorFinish,2)
+   pair.name='Rear entry';pair.position.z=rearEntry
+   trailer.add(new T.Mesh(batch(),glass),pair)
+  }
   const model={root,L,w,doorZ:entries.map(at),available:[],count:0}
   model.cabin=passengerCabin(model,solid,at)
   pools.push(model)
@@ -554,7 +660,7 @@ export function transitMeshes(T,scene,ground,engine,data,sign,night,support){
   return name.toUpperCase()
  }
  function getVehicle(f){
-  const r=f.trip.route,type=r==='68'?'shuttle':['4','14','9'].includes(r)?'wire':r==='R4'?'rapid':'city'
+  const r=f.trip.route,type=r==='99'?'bline':r==='68'?'shuttle':['4','14','9'].includes(r)?'wire':r==='R4'?'rapid':'city'
   // Trips can enter or leave anywhere in the sorted timetable. Keep a
   // high-water pool per body style so reordering never replaces a shell.
   const model=models[type]??=make(type)
@@ -564,22 +670,23 @@ export function transitMeshes(T,scene,ground,engine,data,sign,night,support){
    const mesh=root.clone(),doors=mesh.children.find(m=>m.isInstancedMesh)
    const cabin=model.cabin.clone()
    mesh.add(cabin)
-   available[j]=v={model,mesh,doors,cabin,contact:mesh.children.find(m=>m.userData.noAutoCast),labels:[]}
+   const trailer=mesh.getObjectByName('B-Line trailer'),fold=mesh.getObjectByName('Bellows'),pair=mesh.getObjectByName('Rear entry')
+   available[j]=v={model,mesh,doors,cabin,trailer,fold,pair,contact:mesh.children.find(m=>m.userData.noAutoCast),labels:[]}
   }
   if(!v.mesh.parent)scene.add(v.mesh)
   if(v.id!==f.trip.name){
    v.id=f.trip.name
-   const text=label(v.id)
+   const text=r==='99'?(f.trip.out?'99  B-LINE  COMMERCIAL':'99  UBC B-LINE'):label(v.id)
    function panel(slot,x,y,z,rotation,width,caption){
     const k=width+'#'+caption
     const screen=screens[k]??=sign(caption,{worldWidth:width,worldHeight:.315,width:768,height:96,font:'bold 53px monospace',fg:'#ffbc54',bg:'#14181b'})
     if(v.labels[slot]){v.labels[slot].material=screen.material;return}
     const m=v.labels[slot]=screen.clone()
-    m.position.set(x,y,z);m.rotation.y=rotation;m.updateMatrix();m.matrixAutoUpdate=false;v.mesh.add(m)
+    m.position.set(x,y,z);m.rotation.y=rotation;m.updateMatrix();m.matrixAutoUpdate=false;(slot===2&&v.trailer?v.trailer:v.mesh).add(m)
    }
    panel(0,0,2.716,L+.07,0,w*1.8,text)
    panel(1,-w-.07,2.665,L-2.79,-Math.PI/2,2.86,text)
-   panel(2,0,2.714,-L-.07,Math.PI,.8,r)
+   panel(2,0,2.714,v.trailer?-5.89:-L-.07,Math.PI,.8,r)
    v.mesh.name=text
   }
   return v
@@ -618,6 +725,14 @@ export function transitMeshes(T,scene,ground,engine,data,sign,night,support){
     const ya=ground(x-3*sx,z-3*sz),yb=ground(x+3*sx,z+3*sz)
     v.mesh.position.set(x,(ya+yb)/2+.085,z)
     v.mesh.rotation.set(-Math.atan2(yb-ya,6),f.yaw,0,'YXZ')
+    if(v.trailer){
+     const a=f.bend||0
+     v.trailer.rotation.y=a
+     v.fold.rotation.y=a*.5
+     const X=x-6.38*sx,Z=z-6.38*sz
+     const behind=ground(X-4.16*Math.sin(f.yaw+a),Z-4.16*Math.cos(f.yaw+a))
+     v.trailer.rotation.x=Math.atan2(behind-((ya+yb)/2-6.38*(yb-ya)/6),4.16)
+    }
     v.yaw=f.yaw
    }
    v.mesh.visible=f.opacity>.03
@@ -634,6 +749,11 @@ export function transitMeshes(T,scene,ground,engine,data,sign,night,support){
     for(const entry of v.model.doorZ)for(const s of [-1,1]){
      matrix.makeRotationY(-s*open).setPosition(dx,1.41,entry+s*dz)
      v.doors.setMatrixAt(i++,matrix)
+    }
+    if(v.pair){
+     for(const s of [-1,1])v.pair.setMatrixAt(s<0?0:1,matrix.makeRotationY(-s*open).setPosition(dx,1.41,s*dz))
+     v.pair.instanceMatrix.needsUpdate=true
+     v.pair.computeBoundingSphere()
     }
     v.doors.instanceMatrix.needsUpdate=true
     v.doors.computeBoundingSphere()

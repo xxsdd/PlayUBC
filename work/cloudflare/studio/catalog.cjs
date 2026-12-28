@@ -4,9 +4,9 @@ const root=path.join(__dirname,'../..');
 // Working copies in work/ and every editable source snapshot remain complete.
 function geometryKeys(){
  const pinned=new Map();
- for(const file of fs.readdirSync(path.join(__dirname,'geometry-v1')).sort()){
+ for(const folder of ['geometry-v1','geometry-v2'])for(const file of fs.readdirSync(path.join(__dirname,folder)).sort()){
   if(!/^[a-z-]+\.js$/.test(file))continue;
-  const rel='./cloudflare/studio/geometry-v1/'+file;
+  const rel='./cloudflare/studio/'+folder+'/'+file;
   const source=fs.readFileSync(path.join(root,rel),'utf8').replaceAll('\r\n','\n');
   const id=require('node:crypto').createHash('sha256').update(source).digest('hex');
   pinned.set('./'+file+'#'+id,rel);
@@ -35,7 +35,13 @@ function prepare(){
  fs.mkdirSync(out,{recursive:true});
  const pinned=geometryKeys();
  const list=[...deps,...pinned.keys()].sort();
- fs.writeFileSync(path.join(out,'base.json'),JSON.stringify({sources,deps:list}));
+ // Historical modules need their exact source even after a newer revision ships.
+ const archive={};
+ for(const [key,rel] of pinned){
+  const text=fs.readFileSync(path.join(root,rel),'utf8').replaceAll('\r\n','\n');
+  if(sources[path.basename(rel)]?.replaceAll('\r\n','\n')!==text)archive[key]=text;
+ }
+ fs.writeFileSync(path.join(out,'base.json'),JSON.stringify({sources,deps:list,archive}));
  for(const file of ['index.html','app.js','studio.css','compile.mjs','limits.mjs','pack.mjs'])fs.copyFileSync(path.join(__dirname,file),path.join(out,file));
  // Keep the synchronous catalog API. Browser WASM bundling uses an async plugin.
  require('node:child_process').execFileSync(process.execPath,[path.join(__dirname,'build-gzip.cjs')],{windowsHide:true});

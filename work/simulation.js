@@ -30,6 +30,21 @@ import mainMall from './mainmall-site.json';
 import library from './library-site.json';
 import gardenBank from './library-terrain.json';
 import arts from './buchanan-site.json';
+import {xy as walkXY,uv as walkUV} from './boulevard-plan.js';
+import {portals,planters,footprint,porch} from './court-layout.js';
+// Align both sides of the Memorial Road passage and the recessed B lobby.
+function courtBoundary(ring){
+ return ring.map(p=>{
+   const [x,z]=walkUV(p);
+   if(z>=-410&&z< -387.9&&Math.abs(x+350.75)<.3)return walkXY(-338.817,z);
+   if(z>=-312&&z<=-290){
+     if(Math.abs(x+364.3)<.7)return walkXY(-372,z);
+     if(Math.abs(x+355.6)<.7)return walkXY(-348,z);
+     if(Math.abs(x+331)<.25)return walkXY(-340,z);
+   }
+   return p;
+ });
+}
 import tower from './tower-site.json';
 import east from './east-site.json';
 import eastBank from './east-terrain.json';
@@ -120,7 +135,19 @@ for(const b of world.buildings){
   if(b[6]==='VBL10409')for(const ring of mainMall.bioCollision)indexBuilding([ring]);
   else indexBuilding(b[3]);
 }
-for(const ring of [...streetObstacles(),...parkingFootprints(),poleRing,...engineeringObstacles(),...arts.colliders.filter(r=>!inside(tower.center,r)),tower.solid,...arts.obstacles,...east.obstacles,...tower.obstacles])indexBuilding([ring]);
+// Remove the four piers belonging to the former narrow underpass.
+const retainedArts=arts.obstacles.filter(r=>{
+ const [x,z]=walkUV(r[0]);
+ return !(x>-365&&x< -355&&z> -312&&z< -290);
+});
+for(const ring of [...streetObstacles(),...parkingFootprints(),poleRing,...engineeringObstacles(),...arts.colliders.map(courtBoundary).filter(r=>!inside(tower.center,r)),tower.solid,...retainedArts.map(courtBoundary),...east.obstacles,...tower.obstacles])indexBuilding([ring]);
+// Glazed south return of C behind the southeast arcade.
+indexBuilding([footprint(-333.93,-315.43,6.03,7.82)]);
+for(const [x,z] of portals)indexBuilding([footprint(x,z,.43,.47)]);
+for(const [x,z] of planters)indexBuilding([footprint(x,z,6.5,4.15)]);
+const esb=world.buildings.find(b=>b[6]==='VBL10072');
+for(const {r,posts} of porch(esb[3][0]))for(const t of posts)
+ indexBuilding([footprint(...walkUV(r.at(t,3.91)),.48,.48)]);
 function inPolygon(p,rs){return inside(p,rs[0])&&!rs.slice(1).some(r=>inside(p,r));}
 export function onLand(p){
   return p.every(Number.isFinite)&&inside(p,world.boundary)&&ground(...p)>=.32&&!water.some(rs=>inPolygon(p,rs));

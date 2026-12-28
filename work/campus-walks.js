@@ -154,11 +154,102 @@ export function createDistrict({facade,uv,shrub,grasses,wmShell,site,level,pavin
    }
   }
  }
+ // The low ICICS wing meets the taller CS labs at the pedestrian cut.
+ function computing(g,b,es,y,H){
+  const p=b[3][0],rear=[...p.slice(0,9),xy(-381.16,580.2),...p.slice(36)]
+  const back=wmShell(g,[null,null,null,[rear]],y+H,'#c1c9cb','metal')
+  for(const i of [8,9])for(let k=0;k<4;k++)
+   frame(g,back[i],y).strip(.81,back[i].L-.73,15.5+k*3.55,17.5+k*3.55,Math.ceil(back[i].L/2.44),.12,'#738e9c')
+  const pale='#e4e1d7',jamb='#c9c3b6',trim='#f2f3ee'
+  function bays(r,l,end,n,projection=false){
+   const {b:B,q:Q,strip}=frame(g,r,y),w=(end-l)/n
+   B((l+end)/2,13.99,.32,end-l,1.57,1.25,pale,'concrete')
+   B((l+end)/2,.61,.28,end-l,.94,1.16,'#a7a296','concrete')
+   for(let j=0;j<=n;j++){
+    const t=l+w*j
+    B(t,6.83,.39,.43,13.66,1.04,jamb,'concrete')
+    if(j===n)continue
+    strip(t+.24,t+w-.24,-.45,.35,3,.16,'#506369',alu,0)
+    for(let k=0;k<3;k++){
+     const h=1.14+4.05*k
+     B(t+w/2,h+.61,.35,w-.38,1.32,.88,trim,'concrete')
+     for(let a=1;a<4;a++)Q(t+w*a/4-.014,t+w*a/4+.014,h,h+1.24,.802,'#bcc2bd')
+     strip(t+.22,t+w-.22,h+1.29,h+3.32,2,.21,(j+k)%4?'#6d9198':'#95afae',trim,.79)
+     Q(t+.22,t+w-.22,h+3.36,h+4,.15,'#394c50','darkglass')
+    }
+   }
+   if(!projection)return
+   const a=l+(l===0?2*w:0),b=end-(l===0?0:2*w),m=(a+b)/2
+   B(m,7.21,.93,b-a,4.47,.66,grey)
+   strip(a,b,5.28,9.19,Math.round((b-a)/1.77),1.29,'#568f9d',trim,.25)
+   for(const z of [5.18,9.27])B(m,z,.82,b-a+.22,.54,1.46,trim)
+   for(const x of [a,b])B(x,7.21,.91,.145,4.37,1.29,trim)
+   for(const z of [6.71,8.51])Q(a,b,z,z+.064,1.38,trim)
+  }
+  const r=line([-417.37,548.4],[-417.37,616.6]),m=r.L/2
+  bays(r,0,m-3.31,8,true)
+  bays(r,m+3.31,r.L,8,true)
+  for(const i of [13,27,32])bays(es[i],.18,es[i].L-.18,6)
+  for(const i of [9,17,23,31,34]){
+   const {b:B,q:Q}=frame(g,es[i],y),L=es[i].L
+   B(L/2,7.34,.37,L,14.72,1.12,pale,'concrete')
+   for(let j=0;j<5;j++)Q(0,L,1+j*3,1.038+j*3,.95,'#a99f90')
+   for(let j=1;j<3;j++)Q(j*L/3,j*L/3+.029,0,14.64,.95,'#bfbcb1')
+  }
+  const {strip,b:B,r:R,q:Q}=frame(g,r,y)
+  const {sign,P}=facade(g,r,y)
+  const foot=g.ground(...r.at(m,1.14))-y+.9
+  strip(m-3.08,m+3.08,foot,14.66,5,.38,'#46737f',alu,.64)
+  // Curved cap to the tall glazed stair, sloping down towards Agronomy.
+  const arc=u=>15.06+1.75*(1-((u+3.11)/6.22)**2)
+  for(let i=0;i<12;i++){
+   const a=-3.12+i*.52,b=a+.52
+   g.quad([P(m+a,14.56,.39),P(m+b,14.56,.39),P(m+b,arc(b),.39),P(m+a,arc(a),.39)],'#456d75','glass')
+   g.quad([P(m+a,arc(a),-4),P(m+b,arc(b),-4),P(m+b,arc(b),.48),P(m+a,arc(a),.48)],pale,'metal')
+   g.quad([P(m+b,14.54,-4),P(m+a,14.54,-4),P(m+a,arc(a),-4),P(m+b,arc(b),-4)],pale,'metal')
+   R([m+a,arc(a),.51],[m+b,arc(b),.51],.18,trim)
+   if(i%3===0)R([m+a,14.52,.42],[m+a,arc(a),.42],.066,trim)
+  }
+  for(const x of [-3.12,3.12]){
+   g.quad([P(m+x,14.54,.4),P(m+x,14.54,-4),P(m+x,arc(x),-4),P(m+x,arc(x),.4)],pale,'metal')
+  }
+  for(let j=0;j<4;j++){
+   const a=m-2.36+1.18*j
+   B(a+.59,foot+1.29,.51,1.18,2.58,.21,trim)
+   for(const h of [.17,1.29])Q(a+.09,a+1.09,foot+h,foot+h+1,.63,'#304653','darkglass')
+   B(a+(j%2?.17:1),foot+1.24,.73,.047,.58,.06,alu)
+  }
+  for(const h of [3.8,5.19,10.35,13.57])B(m,h,.57,6.37,.107,.26,alu)
+  B(m,5.21,1.14,6.72,.17,2.26,pale)
+  for(let i=0;i<4;i++)for(let j=0;j<2;j++){
+   const a=m-3.12+i*1.56
+   R([a,3.8+j*1.39,1.79],[a+1.56,5.19-j*1.39,1.79],.053,trim)
+  }
+  B(m,3.71,1.2,6.48,.34,1.47,pale)
+  sign('ICICS  /  CS    BUILDING',m,3.71,1.95,5.53,.33,pale,char)
+  for(let j=0;j<13;j++){
+   const point=a=>[m+1.14*Math.cos(a),7.06+1.17*Math.sin(a),1.26+.54*Math.cos(3*a)]
+   R(point(j*2.4),point(j*2.4+2.5),.128,['#b12f37','#267295','#23344b'][j%3])
+  }
+  for(const t of [m-2.24,m+2.24]){
+   R([t,foot+.93,1.5],[t,foot+.03,4],.067,alu)
+   for(const d of [1.5,3.92])B(t,foot+.44-(d-1.5)*.36,d,.064,1.04,.064,alu)
+  }
+  const fence=frame(g,es[27],y)
+  for(let j=0;j<7;j++){
+   const a=.6+j*1.7
+   fence.b(a,.25,1.49,.076,1.24,.09,trim)
+   for(let k=0;k<2;k++)fence.r([a,-.18+k*.95,1.49],[a+1.7,.77-k*.95,1.49],.045,trim)
+  }
+  for(const h of [-.18,.82])fence.b(6.55,h,1.49,11.96,.08,.1,trim)
+ }
  function labs(g,b,id){
   const y=g.base,H=b[1],ic=id===10078,tef=id===10346,rix=id===10129,bio=id===10045
   const color=tef?'#d5a07c':rix?'#bfb49e':bio?'#aaa597':'#dedfda'
-  const es=wmShell(g,b,y+H,color,'concrete','#848889')
+  const es=wmShell(g,b,y+(ic?14.7:H),color,'concrete','#848889')
+  if(ic)computing(g,b,es,y,H)
   for(const [i,e] of es.entries()){
+   if(ic&&i>=9&&i<=34)continue
    const {b:B,q,strip,door,r}=frame(g,e,y),L=e.L
    if(L<1.78)continue
    let N=ic?7:tef?6:rix?5:4,f=H/N,zinc=ic&&[0,40,41,42,43,44,45,7].includes(i)
@@ -190,11 +281,6 @@ export function createDistrict({facade,uv,shrub,grasses,wmShell,site,level,pavin
    for(let j=0;j<=count;j++){
     if(j%2!==0&&bio)continue
     B(w*j,H/2,.27,ic?.48:.22,H+.05,ic?.9:.59,ic?'#dcd8c9':stone,'concrete')
-   }
-   if(ic&&i===27){
-    const m=L*.68
-    for(let k=0;k<6;k++)strip(m-3.43,m+3.43,4+k*4,8+k*4,4,.97,'#709499',alu,.3)
-    door(m,6.6,'ICICS / CS   •   ATRIUM',1.19);slab(g,e,m,8,.48,3);hoops(g,e,1,5,3.1)
    }
    if(bio&&i===9){
     door(11,6.6,names[id],.91)
@@ -2348,7 +2434,38 @@ export function createDistrict({facade,uv,shrub,grasses,wmShell,site,level,pavin
    mass(g,x-.149,r+.143,z-.126,v+.126,t+.043,t+.132,'#777c78','metal')
    for(let a of [z+.139,v-.149])mass(g,x-.079,x+.154,a-.141,a+.141,87,t,edge)
   }
-  pavilion(-410.34,-379.51,-368.08,-329.85,96.56)
+  // Recess the court lounge behind the original porcelain upper storey.
+  pavilion(-410.34,-383.42,-368.08,-329.85,96.56)
+  mass(g,-383.42,-379.51,-368.08,-329.85,90.82,96.56,'#d3cfc3','brick')
+  mass(g,-383.42,-379.35,-368.08,-329.85,90.61,90.84,edge)
+  mass(g,-383.42,-379.5,-368.08,-329.85,85.4,87.16,'#afa99d')
+  for(const z of [-368.02,-329.93])mass(g,-383.5,-379.51,z-.09,z+.09,86,91,edge)
+  const cafe=face17(g,-379.66,-329.87,'E',87.16)
+  cafe.b(19.1,9.4,.17,38.4,.18,.45,edge)
+  for(let i=0;i<=24;i++){
+    const x=i*1.59
+    cafe.b(x,1.74,.09,i%6?.066:.24,3.5,.14,i%6?iron17:edge)
+    if(i===24)break
+    cafe.b(x+.795,3.01,.085,1.59,.065,.13,alu)
+    cafe.b(x+.795,3.29,.07,1.59,.47,.06,'#87a5a3','glass')
+    if(i%3===0){
+      cafe.b(x+.8,2.95,-1.95,.032,.89,.032,iron17)
+      cafe.b(x+.8,2.5,-1.95,.54,.15,.54,'#ffdf9e','light')
+    }
+    if(i%2===0){
+      cafe.b(x+1,.78,-1.63,1.42,.095,.77,cedar,'wood')
+      cafe.b(x+1,.385,-1.63,.12,.76,.12,iron17)
+      for(const side of [-1,1]){
+        cafe.b(x+1+side*.97,.26,-1.59,.42,.52,.46,'#6e5142','wood')
+        cafe.b(x+1+side*1.14,.71,-1.59,.09,.5,.47,cedar,'wood')
+      }
+    }
+  }
+  for(let i=0;i<34;i++)cafe.b(.62+i*1.11,1.71,-3.69,.91,3.41,.14,i%4?cedar:'#94633c','wood')
+  // The courtyard frontage is one continuous fixed curtain wall.
+  mass(g,-379.51,-378.24,-368.08,-329.85,90.65,96.56,'#dbdad3','brick')
+  cafe.b(19.1,9.4,1.45,38.4,.19,.41,edge)
+  for(let j=0;j<=4;j++)cafe.b(j*9.53,1.74,1.2,.26,3.5,.32,edge)
   pavilion(-410.31,-381.99,-311.715,-290.61,97.67)
   mass(g,-400.74,-385.32,-329.86,-311.64,84.35,93.94,'#51595a')
   mass(g,-385.36,-383.78,-316.22,-311.39,84.38,93.95,edge)
@@ -2385,9 +2502,9 @@ export function createDistrict({facade,uv,shrub,grasses,wmShell,site,level,pavin
   for(let i=0;i<=4;i++)glassWing.b(i*2.38,3.572,.23,.137,7.24,.174,'#d6d7d1')
   for(let [x,z,side,L] of [[-410.31,-290.6,'S',28.33],[-379.49,-329.89,'E',38.11],[-385.31,-316.16,'E',13.72],[-379.51,-368.11,'N',30.81]]){
    let t=side==='S'?97.33:side==='E'&&L<15?93.51:96.21,F=face17(g,x,z,side,t)
-   if(side==='S'||side==='E')for(let y of [-6.34,-3.01])ribbons17(g,F,.12,L-.14,Math.floor(L/3.08),y,2.71)
+   if(side==='S'||side==='E'&&L<15)for(let y of [-6.34,-3.01])ribbons17(g,F,.12,L-.14,Math.floor(L/3.08),y,2.71)
    if(side==='N')entry17(F,L*.338,-7.805,.142,2,1.022,alu)
-   if(side==='E'&&L>15)entry17(F,L*.58,-9.09,.138,3,.979,alu)
+
   }
   // Level terraces, parallel ramp and two low cheek walls.
   for(let z of [-312.519]){
@@ -2417,7 +2534,18 @@ export function createDistrict({facade,uv,shrub,grasses,wmShell,site,level,pavin
   // Three occupied levels and blue-grey spandrels, with an open bicycle
   // shelter and glazed link to C at the western end of the courtyard.
   const x=-350.73,L=79.42,y=91.09,white='#d9d8cb',band='#596e7e'
-  mass(g,x,-271.32,-408.91,-388.103,82.55,y,'#c3bfb1','brick')
+  const cut=x+L*3/20
+  mass(g,cut,-271.32,-408.91,-388.103,82.55,y,'#c3bfb1','brick')
+  mass(g,x,cut,-408.91,-388.103,y-.21,y,white)
+  for(const z of [-408.5,-398.5,-388.55]){
+    for(const u of [x+.27,x+L/10])mass(g,u-.2,u+.2,z-.21,z+.21,85,y,white)
+    mass(g,x+3.22,x+5.24,z-.18,z+.18,y-.26,y-.211,glow,'light')
+  }
+  const westDoor=face17(g,cut,-408.91,'W',87.51)
+  westDoor.strip(8,19.7,-.25,3.33,8,.09,'#59777c',alu,.74)
+  entry17(westDoor,15,0,.23,3,1.05,white)
+  westDoor.s('BUCHANAN D',15,2.99,.28,4,.42,navy,white)
+  paving(g,x+.18,cut,-408.88,-388.14,'#bdbbb4','pavers',.055)
   mass(g,x,-271.32,-408.91,-388.103,y,98.97,'#626969')
   mass(g,x-.175,-271.15,-409.06,-387.94,98.95,99.19,white)
   mass(g,x-.21,-271.12,-409.1,-387.88,99.19,99.28,'#696d68','metal')
@@ -2432,8 +2560,10 @@ export function createDistrict({facade,uv,shrub,grasses,wmShell,site,level,pavin
      for(let j=1;j<5;j++)q(a+w*j/5-.012,a+w*j/5+.012,h+.06,h+1.469,.221,'#455767')
      ribbons17(g,F,a+.092,a+w-.092,1,h+1.567,2.249,.161,i%3?'#93b2b5':'#657f85','#c9d4cc')
     }else b(m,3.899,.108,w,7.77,.23,'#c4bfb0','brick')
-    b(a,.764,.266,.204,14.11,.323,white,'concrete')
-    if((f&&i===2)||(rear&&i===9)||(f&&i===14)){
+    const open=side==='W'||f&&i<3||rear&&i>=17
+    b(a,open?3.91:.764,.266,.204,open?7.82:14.11,.323,white,'concrete')
+    if(open)continue
+    if((f&&i===4)||(rear&&i===9)||(f&&i===14)){
      F.strip(a+.14,a+w-.13,ground,-.127,4,.116,'#38504f','#9da5a3',.762)
      entry17(F,m,ground,.197,2,1.03,white)
      b(m,ground+2.738,.683,2.6,.104,1.22,alu)
@@ -2469,7 +2599,7 @@ export function createDistrict({facade,uv,shrub,grasses,wmShell,site,level,pavin
    f.b(x,-1.71,6.94,.47,3.54,.47,'#488d9d')
    for(let i=0;i<10;i++)f.q(x-.238,x+.238,-3.552+i*.329,-3.219+i*.329,7.182,['#85a949','#759642','#aec53f','#3c965d','#eac26e','#eb8e57','#93c8d1','#74b9cf','#2495ba','#316890'][i],'matte')
   }
-  hoops(g,edge17(-347.72,-387.17,'W'),0,5,0)
+
   paving(g,-346.11,-334.28,-388.17,-380.38,'#b2aea4','pavers',.144)
  }
 
@@ -3226,22 +3356,97 @@ export function createDistrict({facade,uv,shrub,grasses,wmShell,site,level,pavin
  }
 
  function car(g,u,v,k,van=false,side=false,med=false){
-  const e=line([u,v],[u+(side?0:1),v+(side?1:0)]),f=frame(g,e,level(g,u,v)+.104),{b:B,q}=f
-  let tone=van?chalk:['#909a9f','#435568','#d7d4cc','#813636','#404548','#a4aba8','#e5e3dd'][k%7]
-  let h=van?2.31:1.5,w=van?2.06:1.79,l=van?5.41:4.36
-  B(0,.62,0,w,.69,l,tone);B(0,(h+.93)/2,-.16,w-.18,h-.87,l-1.57,van?tone:'#384653')
-  B(0,h,-.16,w-.19,.093,l-1.54,tone)
-  for(let a of [-1,1]){
-   for(let d of [-1,1]){
-    B(a*(w/2-.06),.302,l*.32*d,.245,.56,.61,'#212832')
-    B(a*(w/2+.06),.31,l*.32*d,.06,.317,.34,grey)
-    B(a*.598,.721,l*.505*d,.37,.149,.104,d<0?'#a63d33':'#eee5c4')
+  const e=line([u,v],[u+(side?0:1),v+(side?1:0)]),{b:B,r:bar,P}=frame(g,e,level(g,u,v)+.121)
+  const paint=van?chalk:['#8796a3','#304f6c','#d9d3c2','#973432','#364449','#b5bfbd','#eae7dc'][k%7]
+  const ink='#1c232b',tint='#395062',wagon=k%3===0
+  const h=van?2.32:wagon?1.57:1.41,w=van?1.02:.92,L=van?2.66:2.21
+  const panel=(points,c,m='metal')=>g.quad(points.map(q=>P(...q)),c,m)
+  // Loft the paint and glass separately. Each station stores length, half-width and shoulder height.
+  const stations=[[-L,w-.118,.76],[-L+.23,w-.02,.91],[-1.38,w,.952],[.68,w,.893],[L-.41,w-.029,.816],[L,w-.131,.69]]
+  const ring=([z,x,y])=>[[-x+.04,.24,z],[-x,.54,z],[-x+.02,y-.084,z],[-x+.13,y,z],[x-.13,y,z],[x-.02,y-.084,z],[x,.54,z],[x-.04,.24,z]]
+  stations.slice(1).forEach((st,i)=>{
+   const a=ring(stations[i]),b=ring(st)
+   for(let j=0;j<7;j++)panel([a[j],b[j],b[j+1],a[j+1]],paint)
+  })
+  const back=van?-2.55:wagon?-1.61:-.95,front=van?1.49:.475,foot=van?2.28:1.34,rear=van?-2.58:-1.91
+  const X=w-.212
+  if(!van){
+   for(const sign of [-1,1]){
+    bar([sign*.67,.927,1.222],[sign*.274,.95,1.171],.023,ink)
+    bar([sign*.601,.858,1.314],[sign*.466,.946,1.194],.018,ink)
+    bar([sign*.76,.91,1.23],[sign*.64,.824,L-.39],.018,alu)
+    if(wagon)bar([sign*.651,h+.06,front-.095],[sign*.651,h+.06,back+.064],.057,ink)
+    for(const z of [-L*.63,L*.63])for(let i=0;i<9;i++){
+     const r=t=>[sign*(w+.018),.323+.349*Math.sin(t),z+.349*Math.cos(t)]
+     bar(r(Math.PI*i/9),r(Math.PI*(i+1)/9),.032,ink)
+    }
    }
-   B(a*(w/2-.097),1.18,.02,.049,.57,.084,tone)
-   if(van)B(a*.95,1.47,1.07,.05,.71,1.13,'#334e5b')
-   if(med){B(a*1.031,.82,0,.05,.19,l,'#12649b');B(a*.64,h+.11,1.35,.42,.18,.29,a>0?'#416aa5':'#be392d')}
+   B(0,.301,L+.07,1.32,.064,.073,ink)
+   B(0,.867,-L+.13,1.56,.057,.16,paint)
   }
-  if(van)B(0,1.47,1.79,1.81,.88,.11,'#445d66')
+  B(0,h,(front+back)/2,X*2+.038,.068,front-back+.043,paint)
+  for(const a of [-1,1]){
+   const z=a*L
+   B(0,.467,z,w*1.68,.48,.059,paint)
+   if(a<0)B(0,.71,z,w*1.67,.157,.073,paint)
+   B(0,.283,z,w*1.76,.127,.094,ink)
+   B(0,.524,z+a*.045,.79,.253,.063,ink)
+   if(a>0)for(let n=0;n<4;n++)B(0,.44+n*.055,z+.081,.747,.016,.021,grey)
+   B(0,.416,z+a*.109,.348,.135,.018,chalk)
+   B(0,.593,z+a*.094,.081,.044,.017,alu)
+   for(const d of [-1,1]){
+    B(d*.739,.483,z+a*.072,.052,.054,.027,'#e09531')
+   }
+   const l=a>0?front:back,t=a>0?foot:rear
+   // The centre of each screen bows outwards from the two A-pillars.
+   const screen=(k,j)=>{
+    const u=k/4-1,v=j/3,curve=1-u*u
+    return [u*(X*(1-v)+(w-.061)*v),h*(1-v)+.854*v+.023*curve,
+     l*(1-v)+t*v+a*.127*curve*(.48+v*.52)]
+   }
+   for(let k=0;k<8;k++){
+    for(let n=0;n<3;n++)panel([screen(k,n),screen(k+1,n),screen(k+1,n+1),screen(k,n+1)],n?'#364853':'#577282','darkglass')
+    for(const n of [0,3])bar(screen(k,n),screen(k+1,n),.035,ink)
+   }
+   for(const sign of [-1,1]){
+    B(sign*.565,.628,z+a*.082,.391,.137,.029,ink)
+    B(sign*.565,.671,z+a*.109,.379,.027,.024,a>0?'#ecf5ff':'#ff3439')
+    for(let j=-1;j<=1;j++)B(sign*(.569+j*.106),.606,z+a*.108,.088,.059,.032,a>0?'#c5d0d8':'#a6191e')
+    B(sign*.596,.379,z+a*.063,.31,.081,.057,ink)
+    B(sign*.596,.39,z+a*.098,.208,.018,.027,alu)
+    if(a===1)bar([sign*.71,.686,z+.08],[sign*.866,.715,z-.309],.033,alu)
+   }
+   B(0,.457,z+a*.105,.341,.019,.028,navy)
+   for(let i=-2;i<=2;i++)B(i*.047,.401,z+a*.125,.021,.048,.009,navy)
+   const A=[a*(w-.061),.878,rear],C=[a*(w-.061),.86,foot],D=[a*X,h,front],E=[a*X,h,back]
+   const q=[A,E,D,C]
+   panel(a>0?q:q.reverse(),van?paint:tint,van?'metal':'darkglass')
+   for(const [i,j] of [[A,E],[C,D],[D,E],[A,C]])bar(i,j,.062,paint)
+   bar([a*(w-.054),.88,-.24],[a*X,h,-.24],.095,ink)
+   bar([a*(w-.062),.871,-.238],[a*(w+.006),.359,-.251],.017,ink)
+   bar([a*(w-.061),.89,.79],[a*(w-.008),.315,.839],.013,ink)
+   bar([a*(w-.055),.877,rear+.14],[a*(w-.061),.865,foot-.01],.027,alu)
+   B(a*w,.954,front,.245,.11,.16,paint)
+   B(a*w,.959,front-.086,.197,.084,.026,alu)
+   B(a*(w-.02),.279,0,.081,.122,2.12,ink)
+   for(const d of [-.86,-.057])B(a*(w-.004),.729,d,.057,.042,.201,alu)
+   if(van)B(a*(w-.075),1.45,1.11,.06,1.08,1.18,tint,'darkglass')
+   if(med){B(a*(w+.01),.82,0,.048,.19,L*2,'#12649b');B(a*.64,h+.11,1.35,.42,.18,.29,a>0?'#416aa5':'#be392d')}
+   for(const d of [-L*.63,L*.63]){
+    const pt=(angle,r,x)=>[a*(w+x),.324+r*Math.cos(angle),d+r*Math.sin(angle)]
+    for(let j=0;j<16;j++){
+     const u=j*Math.PI/8,v=u+Math.PI/8
+     const rim=(r,R,t,T,c)=>{
+      const q=[pt(u,r,t),pt(u,R,T),pt(v,R,T),pt(v,r,t)]
+      panel(a>0?q:q.reverse(),c,'matte')
+     }
+     rim(.32,.329,-.213,.021,ink)
+     rim(.329,.201,.021,.037,'#14181c')
+     rim(.201,.024,.037,.042,j%2?'#637079':'#c3cbce')
+    }
+    B(a*(w+.043),.324,d,.026,.087,.087,ink)
+   }
+  }
  }
  function lot(g,hosp){
   const u=hosp?-.1:-541.8,v=hosp?343.6:652.32,N=hosp?27:25,M=hosp?2:3
@@ -3491,6 +3696,10 @@ export function createDistrict({facade,uv,shrub,grasses,wmShell,site,level,pavin
   const a=[],id=Number(b[6].slice(3))
   function box(x,z,w,d){a.push([xy(x-w/2,z-d/2),xy(x+w/2,z-d/2),xy(x+w/2,z+d/2),xy(x-w/2,z+d/2)])}
   medBlocks15(id,a,box);westBlocks15(id,a,box);extra16(id,a,box)
+  if(id===10323&&b[3][0].length===12){
+   for(const z of [-408.5,-398.5,-388.55])for(const u of [-350.46,-342.788])box(u,z,.41,.42)
+   for(const u of [-345.38,-335.17])box(u,-381.18,.47,.47)
+  }
   if(id===10103){
    box(34.55,426.05,33.5,42.3)
    box(63.375,432.625,24.15,53.55)

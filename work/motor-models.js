@@ -206,6 +206,15 @@ function berlinetta(high){
     bar(black,.02,[s*.23,.338,2.219],[s*.23,.347,2.219]);
   }
   for(let i=-2;i<=2;i++)box(carbon,[1.38,.008,.012],[0,.328+i*.025,2.222]);
+  for(const side of [-1,1]){
+    // Paired wiper blades and the side intake's narrow aluminium vanes.
+    bar(black,.013,[side*.55,.835,.913],[side*.16,.879,.846]);
+    bar(carbon,.017,[side*.57,.877,.848],[side*.026,.906,.786]);
+    for(let j=0;j<4;j++)bar(0x566171,.012,[side*.962,.476+j*.051,-.833],[side*.953,.503+j*.051,-.485],metal);
+    box(0xfdb033,[.02,.032,.103],[side*.945,.511,1.728],undefined,'lamp');
+    for(let j=0;j<3;j++)bar(chrome,.009,[side*(.29+j*.13),.269,2.238],[side*(.29+j*.13),.388,2.238],metal);
+  }
+  box(0xff3120,[.42,.029,.041],[0,1.146,-2.15],undefined,'brake');
   return finish();
 }
 

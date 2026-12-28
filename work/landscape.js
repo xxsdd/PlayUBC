@@ -1,3 +1,4 @@
+import {southIds,southWalls,courtDoors,courtShrubs,cafeGlass,scarfeVines} from './court-review.js';
 import {mallFronts} from './mall-fronts.js';
 import {streetFurniture,installBoulevard} from './boulevard-landmarks.js';
 import {rows,xy} from './boulevard-plan.js';
@@ -92,7 +93,7 @@ function architecture(scene){
     const [name,h,usage,rs]=b,ring=rs[0];
     const record=survey(b),look=record?.facade;
     const shell=surveyedShell(b);
-    const {base,walls}=foundation(b),y=base+(shell?.eaves??h),style=family(name,usage,index,b[6],look);
+    const {base,walls}=foundation(b),y=base+(b[6]==='VBL10044'?13.45:shell?.eaves??h),style=family(name,usage,index,b[6],look);
     if(!shell&&!openCanopy(b)&&!exchangeBuilding(b))for(const perimeter of walls)for(const side of perimeter)for(let j=1;j<side.length;j++){
       const [ax,ay,az]=side[j-1],[bx,by,bz]=side[j];
       const lowerA=[ax,ay-.24,az],lowerB=[bx,by-.24,bz],upperA=[ax,base,az],upperB=[bx,base,bz];
@@ -105,6 +106,11 @@ function architecture(scene){
     const color=bayColor(b,rand());
     const roofColor=new T.Color(['#91958e','#9b9d94','#8e918a','#a09f91'][Math.floor(rand()*4)]);
     if(photoBuilding(b)||exchangeBuilding(b))continue;
+    if(southIds.has(b[6])){
+      const frame=exchangeBuilder(scene,b);
+      southWalls(frame,b,y);frame.install();
+      if(b[6]==='VBL10181'||b[6]==='VBL10377')continue;
+    }
     if(record?.roof)roofColor.lerp(new T.Color(record.roof),record.weak?.29:.84);
     if(shell){
       const g=exchangeBuilder(scene,b);
@@ -127,7 +133,7 @@ function architecture(scene){
       const aTop=[(a[0]+d[0])/2,y+rise,(a[2]+d[2])/2],bTop=[(b1[0]+c[0])/2,y+rise,(b1[2]+c[2])/2];
       for(const pts of [[a,b1,bTop],[a,bTop,aTop],[d,aTop,bTop],[d,bTop,c],[a,aTop,d],[b1,c,bTop]])tri(roofs,pts,flatUV,roofColor);
     }else for(const face of faces){let [a,c,d]=face.map(i=>[verts[i].x,y,verts[i].y]);tri(roofs,[a,d,c],flatUV,roofColor);}
-    if(shell)continue;
+    if(shell||southIds.has(b[6]))continue;
     const layout=bayLayout(look,style),opening=layout?[layout[1],256-layout[2]-layout[4],layout[3],layout[4]]:[0,0,0,0];
     const value=parseInt(look?.wall?.slice(1)??'0',16);
     const paint=[value>>16,(value>>8)&255,value&255,look?.wall?(look.secondary?114:226):0];
@@ -169,6 +175,8 @@ export function makeWorld(scene,camera,prepareGround){
     const g=exchangeBuilder(scene,[id,1,'Monument',[[[x-2,z-2],[x+2,z-2],[x+2,z+2],[x-2,z+2]]],'survey','UBC',id]);
     draw(g);g.install();
   }
+  cafeGlass(scene);scarfeVines(scene);courtShrubs(scene,ground);
+  addDetail('Buchanan / courtyard portals',xy(-347,-338),courtDoors);
   const streetLight=installBoulevard(scene,ground);
   addDetail('University Boulevard',xy(-320,90),g=>streetFurniture(g,addDetail));
   addDetail('Main Mall frontages',xy(-448,93),g=>mallFronts(g,world.buildings));

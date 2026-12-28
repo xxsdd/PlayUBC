@@ -4,10 +4,8 @@ import {line,uv,flights} from './boulevard-plan.js';
 import {facade} from './boulevard-buildings.js';
 import {foundation} from './building-foundations.js';
 const schedule=[
-  ['VBL10072',[2],'EARTH SCIENCES BUILDING','timber'],
-  ['VBL10060',[0],'H. R. MacMILLAN BUILDING','brick'],
-  ['VBL10377',[0],'LANDSCAPE ARCHITECTURE','studio'],
-  ['VBL10181',[0],'THE BARN','wood'],
+
+
   ['VBL10420',[3,0],'UBC','pump']
 ];
 const dark='#2a3740',ivory='#dedbcf',maple='#bc8653',silver='#a9b2b6',red='#ab392b',blue='#163254';

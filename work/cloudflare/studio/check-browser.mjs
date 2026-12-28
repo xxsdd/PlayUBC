@@ -11,13 +11,15 @@ import assert from 'node:assert/strict';
 import {prepare} from './catalog.cjs';
 import worker,{Releases} from './worker.mjs';
 import {previewBytes,partBytes} from './limits.mjs';
+import {restore} from './compile.mjs';
 
 prepare();
 const extraKiB=Number(process.argv[3]??28);
 const assets=['index.html','app.js','browser.min.js','compile.mjs','studio.css','base.json',
   'esbuild.wasm','gzip-worker.js','limits.mjs','pack.mjs'];
 const assetURL=file=>new URL('./dist/'+file,import.meta.url);
-const {sources}=JSON.parse(readFileSync(assetURL('base.json')));
+const base=JSON.parse(readFileSync(assetURL('base.json')));
+const {sources}=base;
 const root='https://test.invalid',owner=randomBytes(32).toString('hex');
 const db=new DatabaseSync(':memory:');
 const env={OWNER_HASH:createHash('sha256').update(owner).digest('hex'),WRITE_LIMIT:{limit:async()=>({success:true})}};
@@ -62,7 +64,7 @@ try{
   assert.ok(link,await p.locator('#status').textContent());
   const id=new URL(link).searchParams.get('v');
   const [row]=store.rows('SELECT src,desktop,mobile FROM builds WHERE id=?',id);
-  assert.deepEqual(JSON.parse(gunzipSync(row.src)),{...sources,'contributor.js':extra});
+  assert.deepEqual(await restore(JSON.parse(gunzipSync(row.src)),base),{...sources,'contributor.js':extra});
   assert.equal(sources['game.js'],readFileSync(new URL('../../game.js',import.meta.url),'utf8'));
   for(const part of Object.values(row))assert.ok(part.byteLength<=partBytes);
   assert.ok(workerLoads<=1);
@@ -74,6 +76,14 @@ try{
     new Function(gunzipSync(bytes).toString());
   }
   assert.equal(store.head().version,0);
+  // Reopen a saved revision in the browser without touching the live service.
+  const published=await worker.fetch(new Request(root+'/api/publish',{method:'POST',
+    headers:{Origin:root,Authorization:'Bearer '+key,'Content-Length':'64'},body:JSON.stringify({id,version:0})}),env);
+  assert.equal(published.status,200);
+  await p.evaluate(()=>window.onbeforeunload=null);
+  await p.goto(root+'/index.html#'+key);
+  await p.locator('#files').selectOption('campus-walks.js');
+  assert.equal(await p.locator('#editor').inputValue(),sources['campus-walks.js'].replaceAll('\r\n','\n'));
   assert.ok(size>0&&size<=previewBytes);
   console.log('Guest browser preview OK',size,'bytes with',extraKiB,'KiB extra,',previewBytes-size,'remaining',
     Object.values(row).map(part=>part.byteLength),workerLoads,'worker loads,',Date.now()-start,'ms');

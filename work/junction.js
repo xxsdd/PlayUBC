@@ -141,6 +141,8 @@ function terrainSurface(lamps){
   lamps.forEach(([x,z])=>pool(x,z,11,9,'rgba(176,132,79,.82)'));
   const col=new T.TextureLoader().load(roadImage);col.colorSpace=T.SRGBColorSpace;col.anisotropy=8;
   const mat=new T.MeshStandardMaterial({map:col,roughness:.76,metalness:.10,emissive:0xffffff,emissiveMap:canvasTexture(c),polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
+  // Keep the pavement texture and night mask in the temporary shader during a camera jump.
+  mat.userData.bayLight=junctionNight;
   mat.onBeforeCompile=shader=>{
     shader.uniforms.jNight=junctionNight;shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform float jNight;')
       .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance*=jNight*(.19+diffuseColor.rgb*1.8);');
@@ -217,6 +219,28 @@ function carModel(i,glowTex){
       if(abs(part-1.)<.48)totalEmissiveRadiance+=vec3(.040,.046,.054)*max(0.,upness)*night;`);
   };
   const mesh=new T.Mesh(geometry,mat);mesh.scale.set(1.31,suv?1.35:1.21,1.78);root.add(mesh);
+  const trim=new T.Group();
+  for(const side of [-1,1]){
+    const h=suv?1.12:.992;
+    block(trim,side*.832,h*.79,-.21,.036,.039,.19,metal);
+    block(trim,side*.837,h*.79,-.91,.036,.039,.19,metal);
+    block(trim,side*.925,h,.73,.251,.114,.166,black);
+    block(trim,side*.925,h,.637,.208,.083,.024,metal);
+    block(trim,side*.562,h*.731,suv?2.242:2.071,.25,.035,.048,white);
+    for(const z of [1.175,-1.175]){
+      const v=z+(suv?.178:0),r=suv?.379:.34;
+      const hub=(x,y,d)=>V(side*x,r+y,v+d)
+      pipe(trim,hub(.623,0,0),hub(.856,0,0),r,r,black);
+      pipe(trim,hub(.856,0,0),hub(.869,0,0),.219,.219,metal);
+      pipe(trim,hub(.869,0,0),hub(.878,0,0),.18,.18,black);
+      for(let k=0;k<6;k++)pipe(trim,hub(.882,0,0),hub(.882,.184*Math.sin(k*Math.PI/3),.184*Math.cos(k*Math.PI/3)),.027,.016,metal);
+    }
+  }
+  const nose=suv?2.405:2.23;
+  block(trim,0,.488,nose,.725,.242,.037,black);
+  for(let j=0;j<4;j++)block(trim,0,.396+.062*j,nose+.022,.68,.016,.021,metal);
+  block(trim,0,.462,nose+.048,.337,.125,.029,white);
+  combine(trim);root.add(trim);
   const shadow=new T.Mesh(new T.PlaneGeometry(2.75,5.75),new T.MeshBasicMaterial({map:glowTex,color:'#13151a',transparent:true,depthWrite:false,opacity:.85}));
   shadow.rotation.x=-Math.PI/2;shadow.position.y=.08;root.add(shadow);
   for(const sign of [-1,1]){
