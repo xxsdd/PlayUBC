@@ -549,6 +549,7 @@ export function campusTrees(scene,plants){
   const shifted=new Map([
     // The ICICS steps now occupy the old conifer location.
     ['-98.6,714.1',xy(-421.72,590.4)],
+    ['-220.8,236.3',[-223.522,239.422]],
     ['-695.2,-95.6',[-700.46,-93.74]],
     ['-736,-79.3',[-737.29,-78.54]],
     ['-729.8,-82.1',[-732.31,-81.11]],
@@ -563,6 +564,10 @@ export function campusTrees(scene,plants){
     ['-725.4,-62',[-722.77,-62.69]],
     ['-572.8,-87.8',[-570.82,-84.09]],
     ['-531.3,-75.3',[-524.13,-69.56]],
+    // Place the small tree in the bed beside the glazed stair, and keep
+    // the public health bike rack approach clear of the planter edge.
+    ['46,646.8',[43.42, 643.408]],
+    ['-62.7,377.8',[-61.411, 380.295]],
     ['-566.5,9.3',[-569.18,10.39]]]);
   for(const [i,record] of world.trees.entries()){
     const [x,z]=memorialBeds.get(i)??shifted.get(record[0]+','+record[1])??record;
