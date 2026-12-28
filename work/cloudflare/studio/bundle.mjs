@@ -24,6 +24,12 @@ export function combine(previous,git,current){
   const merged={...current};
   const same=(a,b)=>a?.replaceAll('\r\n','\n')===b?.replaceAll('\r\n','\n');
   for(const file of new Set([...Object.keys(previous),...Object.keys(git)])){
+    // A formerly unreachable module can be reconnected by changing only its
+    // importer. It exists in git but was never part of the live snapshot.
+    if(!Object.hasOwn(current,file)&&Object.hasOwn(git,file)){
+      merged[file]=git[file];
+      continue;
+    }
     if(same(previous[file],git[file]))continue;
     if(!same(previous[file],current[file])&&!same(git[file],current[file]))
       throw Error('Studio and Git both changed '+file+'. Reconcile before publishing.');
