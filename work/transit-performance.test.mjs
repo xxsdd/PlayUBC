@@ -116,3 +116,51 @@ if(process.env.TRANSIT_BENCH){
     console.log('accelerated',run(43200,60,18000))
   }finally{T.Object3D.prototype.clone=original}
 }
+
+test('99 B-Line adds a third folding door, a separate rear axle module and six metres of length',()=>{
+  const {engine,scene,eye,update}=setup()
+  engine.load(0)
+  const get=(route,t)=>{
+    const trip=engine.runs.find(a=>a.route===route&&a.out&&a.times[0]>41000)
+    update([engine.frame(trip,trip.times[0]+t)],eye)
+    const bus=scene.children.find(m=>m.name.startsWith(route+' '))
+    const doors=bus.children.find(o=>o.isInstancedMesh)
+    const pair=bus.getObjectByName('Rear entry')
+    const shell=bus.children.find(o=>o.castShadow)
+    shell.geometry.computeBoundingBox()
+    const box=shell.geometry.boundingBox
+    let length=box.max.z-box.min.z
+    if(pair){
+      const rear=pair.parent.children.find(m=>m.castShadow)
+      rear.geometry.computeBoundingBox()
+      length=box.max.z-(pair.parent.position.z+rear.geometry.boundingBox.min.z)
+    }
+    return {pair,doors,length}
+  }
+  const city=get('49',-20)
+  assert.equal(city.doors.count,4)
+  assert.equal(city.pair,undefined)
+  const line=get('99',-20)
+  assert.equal(line.doors.count+line.pair.count,6)
+  assert.ok(line.length-city.length>5.9&&line.length-city.length<6.4)
+  for(const leaf of [line.doors,line.pair])assert.ok(Math.abs(leaf.instanceMatrix.array[0])<.11)
+  const closed=get('99',2)
+  for(const leaf of [closed.doors,closed.pair])assert.equal(leaf.instanceMatrix.array[0],1)
+})
+
+test('99 B-Line trailer tracks the route on turns and straightens out on departure',()=>{
+  const {engine,scene,eye,update}=setup()
+  engine.load(0)
+  const trip=engine.runs.find(t=>t.route==='99'&&t.out&&t.times[0]>41000)
+  const pose=t=>{
+    update([engine.frame(trip,trip.times[0]+t)],eye)
+    const rear=scene.getObjectByName('B-Line trailer')
+    const joint=scene.getObjectByName('Bellows')
+    assert.equal(rear.rotation.y/2,joint.rotation.y)
+    assert.equal(rear.position.z,joint.position.z)
+    return Math.abs(rear.rotation.y)
+  }
+  assert.ok(pose(-10)<.01)
+  assert.ok(pose(8)>.2)
+  assert.ok(pose(18)<.01)
+})
