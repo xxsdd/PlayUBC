@@ -10,8 +10,8 @@ const rect=(a,b,z,Z)=>[[a,z],[b,z],[b,Z],[a,Z]].map(p=>xy(...p));
 const posts=[[-424.73,436.83],[-424.73,444.03]];
 const racks=[[-424.72,433.21],[-424.72,432.52],[-424.72,431.83],[-424.72,431.14]];
 // Low slatted seat walls at the boundary of MacLeod's forecourt.
-const seats=[[-416.35,531.68,3.1],[-413.01,531.68,3.1],[-416.9,521.5,3.65]];
-const pin=[-424.49,434.79],mPin=[-415,530.5];
+const seats=[[-416.35,531.68,3.1],[-413.01,531.68,3.1],[-416.9,507.5,3.65]];
+const pin=[-424.49,434.79],mPin=[-417.3,518.8];
 const block=([x,z],a,b)=>rect(x-a/2,x+a/2,z-b/2,z+b/2);
 export function kaiserObstacles(b){
   // The link over Applied Sciences Lane, the glass roof projecting onto
@@ -107,26 +107,34 @@ function fred(g){
     if(t<48||t>62)R(t-.79,t+.71,.98,2.9,-3.475,glass,i%5?'glass':'warmglass');
   }
   F(Z/2,9.53,-2.8,Z,.292,5.42,cream,'concrete');
-  // Mullions and double-height glazing. Verticals are split so doors and
-  // lower panes can climb the gentle slope independently of the roof.
+  // Main Mall runs north to south here. The high glazing starts at the north door jamb.
+  west.S(62.06,4.09,.32,9.64,.66,'FRED KAISER BUILDING',white,slate);
   const N=48,span=Z/N;
   for(let i=0;i<N;i++){
     const a=span*i,b=span*(i+1),t=(a+b)/2,lo=west.sill(a,b);
     const access=i>=33&&i<=36;
     R(a,b,lo-.55,lo,0,shadow,'stone');
-    if(access)west.double(a,b,2.596,.018,al);
-    else R(a,b,lo,3.426,.005,glass,'poolglass');
-    if(access)R(a,b,2.596,3.426,.005,glass,'poolglass');
-    R(a,b,3.426,9.493,0,glass,'skyglass');
-    for(const y of [lo,3.426,7.865,9.47])
-      F(t,y,.032,span,.054,.117,silver);
-    F(a,(9.47+lo)/2,.027,.051,9.51-lo,.102,al);
-    if(i%4===0)F(a+.036,6.4,-.285,.033,5.99,.57,'#cee4de','poolglass');
+    if(i>=33){
+      if(access)west.double(a,b,2.596,.018,al);
+      else R(a,b,lo,3.426,.005,glass,'poolglass');
+      if(access)R(a,b,2.596,3.426,.005,glass,'poolglass');
+      R(a,b,3.426,9.493,0,glass,'skyglass');
+      for(const y of [lo,3.426,7.865,9.47])F(t,y,.032,span,.054,.117,silver);
+      F(a,(9.47+lo)/2,.027,.051,9.51-lo,.102,al);
+    }else{
+      const head=1.82;
+      R(a,b,lo,head,0,glass,'darkglass');
+      F(a,(lo+head)/2,.048,.075,head-lo,.12,al);
+      F(t,lo,.04,span,.095,.12,slate);
+      F(t,(head+9.5)/2,.268,span,9.5-head,.61,'#c9c6bb','concrete');
+      for(const y of [head,4.42,9.32])F(t,y,.59,span,.086,.185,'#a7a499','concrete');
+      if(i%4===0)F(a,5.67,.58,.036,7.49,.018,'#a4a299');
+    }
     // Outer envelope. Alternating thin strips approximate the graduated
     // white ceramic pattern over the two office levels.
     for(const [y,l] of [[9.58,14.36],[14.36,19.64]]){
       const n=i%3===2;
-      R(a,b,y,l,0,'#96abae',(i*7+Math.round(y))%6?'glass':'warmglass');
+      R(a,b,y,l,0,'#bcc7ce','metal');
       if(n){
         F(t,y+2.35,.076,1.16,1.59,.108,slate);
         R(t-.527,t+.527,y+1.62,y+3.083,.138,'#697c83','darkglass');
@@ -134,7 +142,7 @@ function fred(g){
       }
       for(let j=0;j<9;j++){
         const p=a+span*(j+.5)/9;
-        const w=.065+.053*(.5+.5*Math.sin(35.1*p+3.63*y))+.034*Math.sin(p*1.82);
+        const w=.025+.035*(.5+.5*Math.sin(35.1*p+3.63*y))+.034*Math.sin(p*1.82);
         const k=j%4?'#e2e0d8':'#adbdbf';
         R(p-w/2,p+w/2,y+.02,l-.012,.027,k,'matte');
       }
@@ -224,73 +232,64 @@ function mac(g){
   slab(-408.79,-360.28,514.23,531.57,16.31,17.9,silver,'concrete');
   slab(-406.33,-394.2,531.55,536.69,16.29,17.9,silver,'concrete');
   slab(-360.32,-356.41,516.59,529.06,16.31,17.9,white,'concrete');
-  // A single open gallery across the north lawn. Matching upper and
-  // lower frames share a handed bevel at both sides of each grouped bay.
+  // Pre-renovation Main Mall frontage. Paired, stacked vent lights in each bay.
   const level=[3.45,7.76,12.02,16.45];
-  for(let j=0;j<3;j++){
-    const y=level[j],h=level[j+1];
-    if(j===0){
-      R(23.2,43.96,y,h,.23,'#aead9e','concrete');
-      R(23.32,25.78,y+.035,h-.235,.244,glass,'darkglass');
-      F(34.94,(h+y)/2,.332,17.81,h-y-.566,.422,'#b0b3b2','concrete');
-      F(23.17,(h+y)*.5,.311,.287,h-y,.526,white);
-      F(25.976,(h+y)*.5,.56,.31,h-y,.742,white);
-      F(35.11,h-.32,.773,23.85,.141,1.01,'#969c97');
-      R(43.96,46.74,y,h,0,glass,'warmglass');
-      R(46.74,48.2,y,h,.24,cream,'concrete');
-      F(35.77,7.54,.83,25.424,.448,1.72,white,'concrete');
-      F(35.77,3.564,.805,25.424,.187,1.65,slate);
-    }
-    // North to south, clustered openings with occasional solid pier bays.
-    const groups=j===0?[[0,6.45,3],[8.21,15.04,3],[16.6,23.2,3]]:
-      [[0,6.45,3],[8.21,15.04,3],[16.60,23.2,3],[24.91,31.56,3],[33.25,41.51,4],[43.35,51.64,4]];
-    let last=0;
-    for(const [a,b,k] of groups){
-      if(a>last){
-        const m=(last+a)/2;
-        Q([last,y,.57],[last,h,.57],[m,h,.015],[m,y,.015],'#e1e0d9','stone');
-        Q([m,y,.015],[m,h,.015],[a,h,.57],[a,y,.57],'#b9baba','stone');
+  R(0,n,-1.3,16.5,-.23,'#bebfbb','concrete');
+  for(let j=0;j<10;j++){
+    const a=j*5.5;
+    F(a,8.15,.18,.32,16.7,.68,'#c2c1b8','concrete');
+    for(let k=-1;k<3;k++){
+      const y=k<0?.38:level[k],h=k<0?2.95:y+2.42;
+      if(k>=0){
+        F(a+2.75,(h+level[k+1])/2,.041,5.5,level[k+1]-h,.41,'#d3d5d0','brick');
+        F(a+2.75,level[k+1]-.366,.098,5.5,.735,.385,'#b8bab8','concrete');
+        if(j===7||j===8&&k===0){F(a+2.75,y+1.21,.09,5.5,2.43,.38,white,'brick');continue}
       }
-      for(let i=0;i<k;i++)folded(west,a+(b-a)*i/k,a+(b-a)*(i+1)/k,y,h,(i*2+j*5+Math.floor(b))%5!==0,j>0);
-      last=b;
-    }
-    if(j>0){
-      R(51.64,56.47,y,h,.411,white,'stone');
-      R(51.64,55.28,y,h,-.25,'#9f9f96','stone');
-    }
-    F(28.23,h,.564,56.461,.035,.051,'#929497');
-  }
-  // Stair tower on the south return, with its open gap between the walls.
-  for(const [a,b] of [[55.14,55.96],[60.06,n]])F((a+b)/2,8.13,-.14,b-a,17.2,1.194,white,'concrete');
-  F(57.94,15.46,-.135,4.21,1.798,1.165,white,'stone');
-  for(const [a,b] of [[0,48.12],[48.23,54.94],[55.94,60.08]]){
-    const num=a===0?29:4;
-    for(let i=0;i<num;i++){
-      const l=a+(b-a)*i/num,r=a+(b-a)*(i+1)/num,u=(r+l)/2,L=west.sill(l,r,-.45);
-      R(l,r,L-1.65,L,-.46,shadow,'concrete');
-      const opening=a===48.23;
-      if(opening&&i>0&&i<3)west.double(l,r,2.67,-.45,slate);
-      else R(l,r,L,3.49,-.45,glass,(i%3||opening)?'warmglass':'darkglass');
-      F(l,(L+3.49)/2,-.403,.063,3.52-L,.108,slate);
-      if(opening){
-        R(l,r,2.67,3.48,-.421,'#333b3d','metal');
-        R(l,r,L,3.15,-.989,'#637577','warmglass');
-        F(u,3.39,.51,r-l-.193,.067,.163,warm,'light');
-      }
-      if(a!==0){
-        for(const [lo,hi] of [[3.45,7.76],[7.76,12.02],[12.02,14.64]]){
-          if(opening&&lo>4)continue;
-          R(l,r,lo,hi,-.45,'#768c90','warmglass');
-          F(l,(lo+hi)*.5,-.415,.056,hi-lo,.124,slate);
-          F(u,lo+.33,-.111,r-l,.66,1.155,white,'concrete');
-          F(u,lo+.047,.482,r-l,.051,.088,shadow,'steel');
-          F(u,hi-.108,-.312,r-l-.325,.067,.071,warm,'light');
-          F(u,hi-.544,-.356,r-l,.032,.041,slate);
+      R(a,a+5.5,y,h,.003,'#465a65',(j*7+k)%11?'darkglass':'warmglass');
+      F(a+2.75,y,.091,5.5,.094,.28,al);
+      for(let q=0;q<2;q++){
+        const l=a+.94+q*2.75;
+        for(const t of [l,l+.775,a+2.75])F(t,(y+h)/2,.073,.067,h-y,.13,al);
+        for(let t=1;t<5;t++)F(l+.39,y+(h-y)*t/5,.083,.78,.043,.097,al);
+        if((j*3+q+k)%5===0){
+          const v=y+(h-y)*.4;
+          Q([l,v-.45,.32],[l+.78,v-.45,.32],[l+.78,v,.12],[l,v,.12],glass,'glass');
+          F(l+.39,v-.45,.32,.82,.048,.064,white);
+          for(const t of [l,l+.78])west.L([t,v-.45,.32],[t,v,.12],.044,.044,al);
         }
       }
     }
   }
-  S(51.56,2.95,-.357,4.51,.435,'MacLeod Building',white,'#253337');
+  for(const t of [55,60.4])F(t,8.1,.16,.37,16.9,.83,white,'concrete');
+  for(let k=0;k<=3;k++){
+    const h=level[k];
+    R(55.15,60.3,k?level[k-1]:.1,h,.034,glass,'glass');
+    for(const a of [56.8,58.6])F(a,h-2,.08,.068,4.02,.11,al);
+    F(57.72,h-.42,.39,5.25,.78,1.12,'#b5b6ad','concrete');
+    F(57.72,h,.61,5.32,.082,1.58,white);
+    F(57.72,h-2.23,.12,5.32,.07,.16,al);
+  }
+  const landing=51.8,base=west.H(landing,1)+1.35;
+  F(landing,base+1.42,.31,5.56,2.9,.35,slate);
+  for(let j=0;j<4;j++){
+    const t=landing+(j-1.5)*1.31;
+    F(t,base+1.27,.51,1.3,2.57,.08,al);
+    F(t,base+1.33,.57,1.13,2.24,.036,glass,'darkglass');
+    F(t,base+1.04,.62,1.17,.062,.068,al);
+  }
+  F(landing,base+2.94,1.21,6.34,.33,2.88,white,'concrete');
+  S(landing,base+2.95,2.66,3.94,.31,'MacLeod Building',bronze,white);
+  for(const t of [49.42,59.78]){
+    const point=(d,r)=>[t,west.H(t,d)+r,d];
+    for(const d of [1,3.55,5.86,7.5,9.16]){
+      const dh=d<=5.86?1.35:(9.48-d)*.37;
+      west.L(point(d,dh),point(d,dh+.94),.065,.065,al);
+    }
+    for(const h of [.52,.94]){
+      west.L(point(1,h+1.35),point(5.86,h+1.35),.055,.055,al);
+      west.L(point(5.86,h+1.35),point(9.16,h+.12),.055,.055,al);
+    }
+  }
   F(n/2,16.63,-.05,n,.364,1.079,white,'concrete');
   F(n/2,16.88,-.06,n,.065,1.109,al);
   // Three other faces repeat the bay spacing and recessed solar shades.

@@ -69,6 +69,7 @@ function lecture(g,y,x,X){
   s.shelf(0,L,t,-22.5,0,'#807e79');
   s.shelf(0,L,b,-22.5,0,'#ab774c','wood');
   for(const f of [s,wall(g,xy(X,100.8),xy(x,100.8)),wall(g,xy(x,100.8),xy(x,123.3)),wall(g,xy(X,123.3),xy(X,100.8))]){
+    if(f===s)continue;
     const bays=f.L<23?[[6.5,15]]:L>45?[[14,6],[23,6],[32,6],[41,9.7]]:[[3,6],[12,3],[18,3],[24,3]];
     f.panel(0,f.L,b,t,0,'#5f626a','brick');
     for(const [a,span] of bays){
@@ -106,7 +107,7 @@ export function orchard(g,b){
     ribbon(f,0,L,y-3,deck,.038,1.64,i,silver);
     for(let j=1;j<5;j++)f.panel(0,L,deck-j*1.56,deck-j*1.56+.072,.09,silver);
     const x=north?39.16:L*.58;
-    if(court||i===7||i===8||i===12)lobbyDoors(g,f,x,f.grade(x)+.03,north?.74:.133);
+    if(court||i===7)lobbyDoors(g,f,x,f.grade(x)+.03,north?.74:.133);
     if(court){
       f.shelf(0,L,deck-.26,0,1.66,'#af7346','wood');
       f.panel(0,L,deck-.27,deck,1.66,silver);
@@ -117,6 +118,7 @@ export function orchard(g,b){
     }
   }
   if(!north){
+    agronomy(g,y);
     lecture(g,y,-.67,51.5);
     lecture(g,y,67.29,109.27);
   }else{
@@ -144,4 +146,52 @@ export function orchard(g,b){
     }
   }
   tower(g,north,y);
+}
+
+// The Agronomy elevation straddles the two lecture wings and the residential stair.
+function agronomy(g,y){
+  const f=wall(g,xy(0,123.3),xy(109,123.3)),{panel:Q,box:B,grade,at}=f;
+  const h=y+17.86,b=y+7.37,base=grade(55.6,1.16)+.75;
+  const pane=(a,z,b,t,d,n,col)=>{
+    Q(a,z,b,t,d,col,'glass');
+    for(let j=0;j<=n;j++)B(a+j*(z-a)/n,(b+t)/2,d+.05,.074,t-b,.117,white);
+    for(let s=b;s<t;s+=1.33)Q(a,z,s,s+.056,d+.075,white);
+  };
+  for(const [l,r] of [[-.67,44],[67.29,109.27]]){
+    Q(l,r,b,h,.022,'#828891','brick');
+    for(let a=l+1.1;a<r;a+=1.1)Q(a,a+.026,b,h,.042,'#5b636c');
+    for(const z of [b,b+4.91,h])B((l+r)/2,z,.066,r-l,.083,.18,dark);
+    Q(l,r,y-2,b-.04,-.26,'#394347','darkglass');
+    for(let j=l;j<r;j+=.232)Q(j,j+.054,y-2,b-.04,-.14,'#818c90');
+    const bays=l<1?[[13.5,6.25],[23.3,6.25],[33,7.65]]:[[5.1,7.6],[16,3.66],[23.1,3.66],[30.2,3.66]];
+    for(const [a,w] of bays){
+      const x=l+a;
+      Q(x-.12,x+w+.12,b+.04,h-.04,.058,dark);
+      pane(x,x+w,b+.16,h-.23,.098,Math.round(w/1.79),'#73939c');
+      for(const v of [b+2.54,b+6.71])for(let j=0;j<6;j++){
+        const s=v+.262*j;
+        f.shelf(x,x+w,s,.14,.61,silver);
+        Q(x,x+w,s,s+.075,.61,white);
+      }
+    }
+  }
+  pane(44,51.6,y-1,h-.45,.18,5,'#5a887e');
+  for(let j=0;j<23;j++)B(47.8,b+.2+j*.43,.43,7.56,.071,.59,silver);
+  B(63.48,(h+y)/2,-.76,7.89,h-y,1.75,'#e8e8df','brick');
+  pane(61.28,64.31,y,h-1.12,.16,2,'#7d9d9d');
+  const crown=y+57.2;
+  B(55.57,(crown+y)/2,-.56,7.94,crown-y,1.86,grey);
+  pane(51.62,59.5,base+4.66,crown,.44,4,'#6091a8');
+  for(let j=0;j<17;j++)B(55.56,base+4.74+j*2.66,.54,7.99,.097,.16,silver);
+  B(55.56,base+3.82,.39,8.13,2.02,1.32,'#d6dadb');
+  for(let j=0;j<5;j++)B(51.56+2*j,base+3.82,1.063,.035,1.98,.037,grey);
+  g.sign('6363    Agronomy Rd',at(55.56,base+3.08,1.087),2.21,.33,f.yaw,white,grey);
+  pane(51.64,59.48,y,base+2.82,.395,6,'#345560');
+  for(const x of [54.47,56.65])lobbyDoors(g,f,x,base,.54,white);
+  for(const x of [51.92,59.2]){
+    const a=at(x,base+.9,1.4),b=at(x,base+.15,3.46);
+    g.beam(a,b,.062,.062,silver,'steel');
+    for(const d of [1.4,3.46])B(x,base+.45-(d-1.4)*.364,d,.067,.95,.067,silver);
+  }
+  g.sign('Orchard Commons',at(60.45,base+1.12,.25),1.68,.56,f.yaw,white,'#123665');
 }

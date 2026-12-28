@@ -1,4 +1,5 @@
-import {reservedStreet} from './boulevard-plan.js';
+import {planters} from './court-layout.js';
+import {xy,reservedStreet} from './boulevard-plan.js';
 import {forestTrees} from './rose-woodland.js';
 import {gardenSite,at,verge} from './rose-levels.js';
 import {lightingBudget} from './lighting-budget.js';
@@ -544,7 +545,11 @@ export function campusTrees(scene,plants){
   const cells=new Map(),rand=rng(1845),sets=new Map(),matrix=new T.Matrix4();
   const batchId=(kind,lod,variant)=>kind*6+(lod==='far'?4:lod?0:2)+variant;
   // Keep the original tree and species indices. Only relocate trunks at the new entries.
-  const shifted=new Map([['-695.2,-95.6',[-700.46,-93.74]],
+  const memorialBeds=new Map([5125,2194,2252].map((id,j)=>[id,xy(...planters[j])]));
+  const shifted=new Map([
+    // The ICICS steps now occupy the old conifer location.
+    ['-98.6,714.1',xy(-421.72,590.4)],
+    ['-695.2,-95.6',[-700.46,-93.74]],
     ['-736,-79.3',[-737.29,-78.54]],
     ['-729.8,-82.1',[-732.31,-81.11]],
     ['-622.9,-80.7',[-617.77,-82.93]],
@@ -560,7 +565,7 @@ export function campusTrees(scene,plants){
     ['-531.3,-75.3',[-524.13,-69.56]],
     ['-566.5,9.3',[-569.18,10.39]]]);
   for(const [i,record] of world.trees.entries()){
-    const [x,z]=shifted.get(record[0]+','+record[1])??record;
+    const [x,z]=memorialBeds.get(i)??shifted.get(record[0]+','+record[1])??record;
     const [,,measured,evergreen]=record,[category,spread]=profiles[i];
     const cell=Math.floor(x/100)*1024+Math.floor(z/100);
     if(!cells.has(cell))cells.set(cell,[]);
@@ -586,6 +591,10 @@ export function campusTrees(scene,plants){
       if((conifer(tree.kind)&&form<=2)||(tree.kind===1&&form>=3))tree.kind=formKind[form]||tree.kind;
       if(height)tree.h=height;
       tree.major=major;tree.minor=minor||major;tree.dbh=diameter*.01;
+    }
+    if(memorialBeds.has(i)){
+      // Keep the public walk clear under the lifted crowns.
+      Object.assign(tree,{kind:3,h:12.8+i%3,major:9.1,minor:8.4,dbh:.48,liveBase:4.2});
     }
     // Retain the surveyed point, but limit the default crown height at
     // the low planting bed facing the V-shaped supports of The Nest.

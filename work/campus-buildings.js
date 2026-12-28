@@ -273,7 +273,7 @@ export function detailedFrontages(scene){
     const mesh=new T.InstancedMesh(unit,mat,6200);mesh.count=0;mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.castShadow=true;scene.add(mesh);batch.push(mesh);
   }
   for(const [i,b] of world.buildings.entries()){
-    if(surveyedShell(b))continue;
+    if(surveyedShell(b)||['VBL10072','VBL10001','VBL10181','VBL10060','VBL10044','VBL10377'].includes(b[6]))continue;
     if(exchangeBuilding(b)||buchananBuilding(b)||libraryBuilding(b)||mainMallBuilding(b)||openCanopy(b)||b[1]<2.7||b[0]==='Ladner Clock Tower'||photoBuilding(b))continue;
     const [name,h,usage,rings]=b,r=rings[0],bb=bounds(r),cx=(bb[0]+bb[2])/2,cz=(bb[1]+bb[3])/2;
     const record=survey(b),look=record?.facade;

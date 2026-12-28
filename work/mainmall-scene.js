@@ -77,7 +77,7 @@ function finishSite(mat,name,kind){
 }
 // Keep other surveyed wings and all their original buffer offsets.
 const replacedShells=new Set([
-  'Buchanan A','Buchanan D',
+  'Buchanan A','Buchanan B','Buchanan D',
   'Scarfe - 0','Scarfe - 1','Scarfe - 2','Scarfe - 3','Scarfe - 4','Scarfe - 5','Scarfe - east entry',
   'Henry Angus Building -115',
   'Chemistry Building - B, C, D, E -160',
@@ -113,24 +113,6 @@ export function loadSiteModel(root,model,lit,chooseMaterial,scanSite=false){
     }
     let pos=new Float32Array(raw,offset,count*3);offset+=count*12;
     let ix=new Uint32Array(raw,offset,indices);offset+=indices*4;
-    if(name==='Buchanan B'){
-      // Project only the old overlap onto the junction. Keep the shared
-      // binary unchanged for subsequent loads and skip fully hidden faces.
-      const angle=28*Math.PI/180,delta=angle-root.rotation.y;
-      const c=Math.cos(delta),s=Math.sin(delta);
-      const edge=-382.01-root.position.x*Math.cos(angle)+root.position.z*Math.sin(angle);
-      pos=pos.slice();
-      const hidden=new Uint8Array(count);
-      for(let i=0;i<count;i++){
-        const k=3*i,dx=edge-c*pos[k]+s*pos[k+2];
-        if(dx>0){pos[k]+=c*dx;pos[k+2]-=s*dx;hidden[i]=1;}
-      }
-      const keep=[];
-      for(let i=0;i<indices;i+=3)if(!(hidden[ix[i]]&&hidden[ix[i+1]]&&hidden[ix[i+2]]))
-        keep.push(ix[i],ix[i+1],ix[i+2]);
-      if(!keep.length)continue;
-      ix=new Uint32Array(keep);
-    }
     const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setIndex(new T.BufferAttribute(ix,1));geo.computeVertexNormals();
     if(edgeKind(kind))measureEdges(geo);
     if(mat.map){
