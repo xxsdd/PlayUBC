@@ -139,23 +139,6 @@ export function turfMaterial(mat,intersection=false){
           soil=mix(soil,lowLeaves,courtyard*smoothstep(.04,.75,clumps));
           diffuseColor.rgb=mix(diffuseColor.rgb,soil,.82*soilPatch);
         }
-        // Restore one material and one normal field to each side of the channel.
-        if(along20||turf20){
-          pathSlope=vec2(0.);scanSlope=vec2(0.);turfWeight=0.;
-          if(garden20||turf20){
-            diffuseColor.rgb=vec3(.108,.175,.049)*meadow*mix(1.,grain*leafContrast,closeRange*.57);
-            turfWeight=.77;
-          }else{
-            vec2 p20=south.y>90.?south/vec2(.42,.21):south/vec2(1.9,1.75);
-            p20.x+=mod(floor(p20.y),2.)*.5;
-            vec2 fw20=fwidth(p20);
-            vec2 g20=1.-smoothstep(vec2(.005),vec2(.013)+fw20,abs(fract(p20+.5)-.5));
-            float tile20=fract(sin(dot(floor(p20),vec2(4.927,5.337)))*183.765);
-            float detail20=(1.-smoothstep(.1,.47,max(fw20.x,fw20.y)))*closeRange;
-            diffuseColor.rgb=(south.y>90.?vec3(.318,.292,.269):vec3(.428,.409,.365))
-                *(1.+.26*sand*closeRange+detail20*(.095*(tile20-.5)-.17*max(g20.x,g20.y)));
-          }
-        }
         // Brown, sparse grass at the sod margin. The hard side keeps its
         // original material, even under overhanging oak crowns.
         float sodEdge=max(cover.r*(1.-cover.r)*northZone,

@@ -31,10 +31,7 @@ const porchLights={
   VBL10101:[[-561,-283,91,6.8],[-557,-283,91,6.8],[-552.4,-283,91,6.8],[-542.2,-286.2,89.85,5.4]],
   VBL10042:Array.from({length:7},(_,i)=>[-527.3+i*6.6,-283.78,90.8,6.6]),
   VBL10230:[[-802.75,-303.39,79.8,2.8],[-780.75,-322.2,80.1,2.9],[-838.77,-272.65,78.7,2.5]],
-  'Library masonry':[[-321.75,-136.45,91.51,5.8],[-321.75,-143.7,91.51,5.6],[-310.2,-117.2,91.7,5.4],[-302.5,-117.2,91.7,5.4],[-316.5,-117.2,91.7,5.25],
-   [-337.16,-175.36,92.05,4.29],[-337.16,-170.08,92.05,4.29],
-   [-335.18,-179.17,87.63,3.25],[-335.18,-162.27,87.63,3.25],
-   [-332.64,-176.005,92.704,2.55],[-332.64,-169.429,92.704,2.55],
+  'Library masonry':[[-332.64,-176.005,92.704,2.55],[-332.64,-169.429,92.704,2.55],
     [-484.38,-174.61,94.03,3.74],[-484.38,-170.36,94.03,3.74]],
 };
 const night={value:0};
@@ -50,7 +47,7 @@ const entrances=new Set([
 const streetSite=site=>entrances.has(site)||Object.hasOwn(avenueSites,site)||site==='University Boulevard'||site==='Main Mall frontages';
 const warmSites=new Set(['VBL10009','VBL10067','VBL10085','VBL10087','VBL10073','VBL10099','VBL10282','VBL10235','VBL10104','VBL10119','VBL10227','VBL10256','VBL10065','VBL10407','VBL10163','VBL10047','VBL10248']);
 const customClear=new Set(['Library masonry','VBL10256','VBL10071','VBL10282','VBL10235']);
-const customWalls=new Set(['VBL10066','VBL10062','South Promenade','Engineering','VBL10315','VBL10338','VBL10051','VBL10065','VBL10071','VBL10354','VBL10407','VBL10086','VBL10067','VBL10284',...Object.keys(porchLights)]);
+const customWalls=new Set(['South Promenade','Engineering','VBL10315','VBL10338','VBL10051','VBL10065','VBL10071','VBL10354','VBL10407','VBL10086','VBL10067','VBL10284',...Object.keys(porchLights)]);
 
 // This renderer batches walls by building, not by finish. Keep that batching
 // and attach only the scans needed for the finish IDs present in each batch.
@@ -76,7 +73,7 @@ function wallScans(skins,site){
     else add('precast',-.5,1.5,3.14,.79,.49,.42);
   }
   // Six bricks across, sixteen courses vertically, approximately 96 mm pitch.
-  if(skins.has(2)&&site!=='VBL10066')add('brick',1.5,2.5,1.54,.55,.64,.69);
+  if(skins.has(2))add('brick',1.5,2.5,1.54,.55,.64,.69);
   if(street&&skins.has(5)){
     const dark=['VBL10386','VBL10283','VBL10139'].includes(site);
     add(dark?'walnut':'oak',4.5,5.5,2.28,.84,.52,.51);
@@ -150,7 +147,7 @@ function finish(key,labels,site,skins,fixtures){
   const m=new T.MeshStandardMaterial({
     vertexColors:true,roughness:pane?.23:clear?.19:lamps?.37:.83,side:logo?T.FrontSide:T.DoubleSide,
     transparent:clear,depthWrite:!clear,opacity:clear?.29:1,
-    ...(logo?{map:labels,...(site==='VBL10065'?{alphaTest:.27}:{})}:{}),
+    ...(logo?{map:labels}:{}),
   });
   if(clear)m.forceSinglePass=true;
   // Only the layout matters for shader reuse. Fixture positions and room
@@ -201,10 +198,10 @@ function finish(key,labels,site,skins,fixtures){
       float inc=max(.38,abs(dot(ray,N)));
       float cell=fract(dot(floor(stageP*vec3(.32,.27,.29)),vec3(.687,.417,.137)));
       vec2 vis=clamp(faceST-vec2(dot(ray,U),ray.y)*.28/inc,.01,.99);
-      float variant=${site==='Library masonry'?'2.':'floor(8.*fract(stageP.y*.001+cell))'};
-      vec3 back=texture2D(insideAtlas,vec2((variant+.03+.94*vis.x)*.125,(${site==='Library masonry'?'7.03':'10.03'}+.94*vis.y)/12.)).rgb;
+      float variant=floor(8.*fract(stageP.y*.001+cell));
+      vec3 back=texture2D(insideAtlas,vec2((variant+.03+.94*vis.x)*.125,(10.03+.94*vis.y)/12.)).rgb;
       vec2 near=clamp(faceST-vec2(dot(ray,U),ray.y)*.08/inc,.01,.99);
-      vec4 front=texture2D(insideAtlas,vec2((variant+.03+.94*near.x)*.125,(${site==='Library masonry'?'1.03':'4.03'}+.94*near.y)/12.));
+      vec4 front=texture2D(insideAtlas,vec2((variant+.03+.94*near.x)*.125,(4.03+.94*near.y)/12.));
       vec3 room=mix(back,front.rgb,front.a);
       float blind=step(.87,faceST.y)*.16;
       vec2 rim=min(faceST,1.-faceST);
@@ -265,41 +262,6 @@ function finish(key,labels,site,skins,fixtures){
       diffuseColor.rgb*=mix(1.,max(.35,shade),range);
     `;
 
-    // Alternating projecting headers on the white QMI corner. Their short
-    // edge shadows fade before the repeat falls below a pixel on screen.
-    if(site==='VBL10066'&&key==='wall')code+=`
-      if(abs(skin-6.)<.1 || abs(skin-2.)<.1){
-        vec2 course=p/vec2(.255,.098);
-        course.x+=mod(floor(course.y),2.)*.5;
-        vec2 uvBrick=fract(course);
-        float grit=textureLod(detailBits,(floor(course)+.5)/256.,0.).r;
-        float fine=1.-smoothstep(.26,.875,fwidth(course.y));
-        float slot=step(.979,grit);
-        float ties=mod(floor(course.y),10.)==1.&&mod(floor(course.x)+floor(course.y*.10)*3.,9.)==2.?1.:0.;
-        float edge=max(groove(course.y,.047),groove(course.x,.017));
-        float face=1.+.109*(grit-.5)-.167*edge;
-        if(skin>5.5){
-          float header=mod(floor(course.x)+floor(course.y*.5),2.);
-          face+=header*(.083+.14*step(.76,uvBrick.y)-.36*step(uvBrick.y,.22)-.238*step(.855,uvBrick.x));
-        }
-        diffuseColor.rgb*=mix(1.,max(.16,face-.49*slot),fine)+.032*grain;
-        diffuseColor.rgb*=1.-.79*ties*(1.-smoothstep(.81,1.52,fwidth(course.y)));
-        totalEmissiveRadiance+=diffuseColor.rgb*.067*(1.-terminalNight);
-        roughnessFactor=.89;
-      }
-    `;
-    // Fine blue-grey running bond on the tall end wall of CHBE.
-    if(site==='VBL10062'&&key==='wall')code+=`
-      if(abs(skin-2.)<.1){
-        vec2 course=p/vec2(.297,.102);
-        course.x+=.5*mod(floor(course.y),2.);
-        float joint=max(groove(course.y,.045),groove(course.x,.016));
-        float tone=textureLod(detailBits,(floor(course)+.5)/256.,0.).r-.5;
-        float fine=1.-smoothstep(.35,.83,fwidth(course.y));
-        diffuseColor.rgb*=vec3(.967,.99,1.045)*(1.+(.32*tone+.265*joint)*fine);
-        roughnessFactor=.82;
-      }
-    `;
     // Belkin's narrow, pale brick courses fade out at a distance.
     if(site==='VBL10315'&&key==='wall')code+=`
       if(abs(skin-6.)<.1){
@@ -502,34 +464,23 @@ function finish(key,labels,site,skins,fixtures){
     if(site==='Library masonry'&&key==='wall')code+=`
       // Work in local survey metres, keeping small recessed joints at the
       // same phase across the stone stacks, parapet and iron lamp housings.
-      if(local.x> -349. && local.x< -313.4 && abs(local.y+172.72)<16.8){
+      if(local.x> -343. && local.x< -318.){
         vec3 gate=vec3(local.x+331.803,stageP.y-88.795,local.y+172.717);
         float wing=smoothstep(6.86,7.85,abs(gate.z));
-        if(skin<.5&&N.y<.7){
-          vec2 cell=vec2((N.z>N.x?gate.x:gate.z)/.94,gate.y/.285);
+        if(skin<1.5){
+          vec2 cell=vec2(gate.z/.94,gate.y/.285);
           cell.x+=.5*mod(floor(cell.y),2.);
           float crack=max(groove(cell.x,.009),groove(cell.y,.012));
-          float grit=texture2D(detailBits,p*.592).b-.5;
-          float streak=texture2D(detailBits,p*vec2(.091,.006)).g-.5;
+          float grit=texture2D(detailBits,gate.zy*.592).b-.5;
+          float streak=texture2D(detailBits,gate.zy*vec2(.091,.006)).g-.5;
           float course=textureLod(detailBits,(floor(cell)+.5)/256.,0.).r;
           float soot=1.-smoothstep(.2,1.9,gate.y+.39*streak);
           float iron=exp(-.91*abs(abs(gate.z)-3.29))*(1.-smoothstep(3.,4.2,gate.y));
-          diffuseColor.rgb*=.823+.269*course+.411*grit+.127*streak-.273*crack-.21*soot-.21*iron;
-        }
-        // West-facing stone is in shade under the main campus sun. Add
-        // reflected daylight from the broad forecourt, less inside reveals.
-        if(skin<1.5 && N.y<.65){
-          float plazaLight=.33+.67*smoothstep(-2.46,.96,gate.y);
-          float backWall=step(2.41,gate.x)*(.4+.6*smoothstep(12.6,19.,gate.y));
-          float bounce=max(.28,mix(1.,.62,backWall))*(N.z>N.x?.46:1.);
-          float wingEdge=1.-smoothstep(2.62,3.51,abs(abs(gate.z)-10.44));
-          float shadeBay=(1.-smoothstep(-1.43,-.67,gate.x))+.35*(1.-wingEdge);
-          if(abs(gate.x+.86)<.29&&abs(gate.z)>4.6&&gate.y<11.22)bounce*=.57+.38*shadeBay;
-          totalEmissiveRadiance+=(1.-terminalNight)*bounce*plazaLight*vec3(.176,.172,.165)*diffuseColor.rgb;
+          diffuseColor.rgb*=.868+.181*course+.391*grit+.122*streak-.228*crack-.21*soot-.21*iron;
         }
         float aperture=1.-smoothstep(.5,2.,abs(gate.z));
         float port=aperture*(1.-smoothstep(1.88,3.3,gate.y))*smoothstep(-.2,1.4,gate.x);
-        float flood=smoothstep(-4.,1.,gate.y)*(1.-smoothstep(1.2,14.9,gate.y))*(.51+.49*wing)+.44*smoothstep(8.,17.,gate.y);
+        float flood=smoothstep(-4.,1.,gate.y)*(1.-smoothstep(1.2,14.9,gate.y))*(.51+.49*wing);
         totalEmissiveRadiance+=terminalNight*diffuseColor.rgb*(vec3(.22,.26,.32)*flood+vec3(.83,.42,.163)*port);
       }else if(local.x< -478.&&stageP.y<95.){
         float pool=exp(-.174*abs(stageP.y-93.8))*(1.-smoothstep(2.7,26.6,abs(local.y+172.48)));
@@ -537,27 +488,14 @@ function finish(key,labels,site,skins,fixtures){
       }
     `;
     if(site==='Library masonry'&&pane)code+=`
-      // A little extra light from the public entry and the reading rooms.
+      // Interior light seen only through the public entry glass.
       vec2 xz=vec2(dot(stageP.xz,vec2(.882948,-.469472)),dot(stageP.xz,vec2(.469472,.882948)));
       float entry=1.-smoothstep(2.9,4.13,abs(xz.y+172.48));
-      if(xz.x > -278.){
-        // East Mall reflections run continuously across adjacent panes.
-        float sky=smoothstep(.0,.53,-ray.y);
-        float ripples=texture2D(detailBits,vec2(xz.y*.010,stageP.y*.021)).r;
-        float band=smoothstep(.0,.16,abs(fract((stageP.y-87.25)/4.21)-.5));
-        diffuseColor.rgb*=2.16;
-        totalEmissiveRadiance=mix(vec3(.025,.072,.105),vec3(.15,.235,.315),sky*.81+.19*ripples)*(1.-terminalNight)
-          +terminalNight*(vec3(.02,.046,.08)+room*vec3(.54,.37,.18)*band*(.18+.32*entry+.95*lit));
-      }else if(xz.x> -340.&&xz.x< -320.&&abs(xz.y+172.716)<16.3&&stageP.y>98.54){
-        float lightLevel=abs(xz.y+172.716)<2.1?1.:.57;
-        vec3 interior=lightLevel*vec3(1.26,.746,.262)*(.76+.31*room.r);
-        totalEmissiveRadiance=mix(totalEmissiveRadiance,interior,terminalNight);
-      }else totalEmissiveRadiance+=terminalNight*entry*room*vec3(.88,.491,.173);
+      totalEmissiveRadiance+=terminalNight*entry*room*vec3(.88,.491,.173);
     `;
     if(site==='Library masonry'&&clear)code+=`
       diffuseColor.a=clamp(diffuseColor.a*1.31,.20,.84);
       totalEmissiveRadiance+=vec3(.009,.023,.053)*(1.-terminalNight);
-      if(stageP.y>89.32&&stageP.y<90.4){diffuseColor.a=mix(.195,.15,terminalNight);totalEmissiveRadiance*=.045;}
     `;
     if(site==='South Promenade'&&key==='wall')code+=pavementShader(shader);
     if(key==='wall'&&(skins.has(8)||site==='South Promenade')){
@@ -590,11 +528,6 @@ function finish(key,labels,site,skins,fixtures){
     }
     shader.fragmentShader=shader.fragmentShader.replace('#include <lights_physical_fragment>',code+'\n#include <lights_physical_fragment>');
   };
-  if(pane&&['VBL10082','VBL10066','VBL10107','VBL10330'].includes(site)){
-    m.defines.EAST_RESEARCH=1;
-    const distinct=m.customProgramCacheKey()+'-east-research';
-    m.customProgramCacheKey=()=>distinct;
-  }
   if(pane||clear||pond)reflectiveGlass(m,pond?'1.16':clear?'.93':entrances.has(site)?'.76':'1.09');
   return cladMaterial(m,pane?'window':key==='wall'?'mixed':null);
 }

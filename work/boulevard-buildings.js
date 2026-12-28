@@ -1,8 +1,3 @@
-import {foodEntryGrade} from './survey-fnh.js'
-import {eastGrade} from './east-mall23.js'
-import {engineeringDistrict} from './engineering21.js'
-import {scienceDistrict} from './science20.js'
-import {district18} from './district18.js'
 import {createDistrict} from './campus-walks.js';
 import {westGrove} from './west-trees.js';
 import {ShapeUtils,Vector2} from 'three';
@@ -138,7 +133,7 @@ export function avenueBuilding(g,b){
   if(['VBL10359','VBL10252','VBL10216'].includes(id)||(id==='VBL10328'&&p.length===54))return campusWing(g,b)
   if(id==='VBL10328')return chemistry(g,b)
   if(id==='VBL10327')return physics(g,b)
-
+  if(id==='VBL10266')return wesbrook(g,b)
   const [floors,wall,trim,pane]=palette[id],home=id==='VBL10232'||id==='VBL10356',health=id==='VBL10442',shrum=id==='VBL10444';
   const roof=p.map(q=>new Vector2(...q));
   for(const tri of ShapeUtils.triangulateShape(roof,[]))g.tri(tri.map(i=>[p[i][0],top,p[i][1]]),'#8d9291','concrete');
@@ -243,7 +238,7 @@ const westBuilders={
   VBL10095:education,VBL10134:studio,VBL10130:studio,VBL10209:studio,
   VBL10081:jackBell,VBL10468:college
 }
-export const avenueSites=Object.fromEntries([...Object.keys(palette),...Object.keys(westBuilders),'VBL10327','VBL10328','VBL10359','VBL10252','VBL10216','VBL10278'].map(id=>[id,id==='VBL10278'?[avenueBuilding,lamObstacles,false]:[avenueBuilding,()=>[],true]]));
+export const avenueSites=Object.fromEntries([...Object.keys(palette),...Object.keys(westBuilders),'VBL10327','VBL10266','VBL10328','VBL10359','VBL10252','VBL10216','VBL10278'].map(id=>[id,id==='VBL10278'?[avenueBuilding,lamObstacles,false]:[avenueBuilding,()=>[],true]]));
 
 // The measured street edges include the setbacks between the Strangway wings.
 function streetWall(g,r,id,edge,y,base,top,retail){
@@ -375,6 +370,55 @@ function physics(g,b){
   B(46,2.18,.54,8.3,.21,2.33,chalk)
   sign('CHEMISTRY  •  PHYSICS',46,2.2,1.72,5.19,.39,'#253b50')
 }
+function wesbrook(g,b){
+  const p=b[3][0],top=g.base+18.45
+  for(const t of ShapeUtils.triangulateShape(p.map(v=>new Vector2(...v)),[]))
+    g.tri(t.map(i=>[p[i][0],top,p[i][1]]),'#93958b','concrete')
+  for(let i=0;i<p.length;i++){
+    const r=line(uv(p[i]),uv(p[(i+1)%p.length])),w=r.L
+    if(p.length===25&&i===3){
+      const y=g.ground(...r.at(9.7,1)),h=top-y
+      const {panel:Q,block:B,bar,sign}=facade(g,r,y)
+      B(w/2,h/2-.6,0,w,h+1.35,.4,'#c5c8c3','concrete')
+      for(let j=0;j<4;j++){
+        const f=5.01+j*(h-5.01)/4
+        B(w*.604,f-.25,.62,w*.8,.94,1.57,'#d4d6d1','concrete')
+        Q(3.6,w,f+.21,f+(h-5.01)/4-.68,.32,'#6b8595','glass')
+        for(let k=0;k<13;k++)B(3.69+k*(w-3.69)/12,f+1.49,.41,.095,2.87,.16,steel)
+        B(w*.603,f+1.22,.43,w*.793,.087,.16,steel)
+      }
+      B(1.89,h/2,.84,3.76,h+1.68,1.97,pale,'concrete')
+      Q(.47,3.35,.48,h-.3,1.84,'#56747e','glass')
+      for(let i=1;i<5;i++)B(1.9,h*i/5,1.91,2.91,.16,.17,pale)
+      Q(4.1,w,-.1,4.35,.29,'#415559','darkglass')
+      for(let i=0;i<10;i++)B(4.3+i*1.38,2.14,.39,.154,4.47,.21,steel)
+      B(9.7,4.44,1.35,9.8,.33,3.05,'#acaca4')
+      sign('WESBROOK BUILDING',9.7,4.42,2.904,5.92,.51,'#21354c')
+      for(const x of [5.93,13.47]){
+        bar([x,1.83,2.21],[x,.99,4.87],.068,steel)
+        for(const t of [2.21,4.87])B(x,t<3?1.21:.48,t,.069,1.18,.069,steel)
+      }
+      continue
+    }
+    const {panel:Q,block:B}=facade(g,r,top)
+    Q(0,w,-24,0,0,'#e4e2d6','concrete')
+    B(w/2,-.16,.2,w,.33,.73,'#e8e6df')
+    const n=Math.max(1,Math.round(w/4.57)),dx=w/n
+    if(w<2.7)continue
+    for(let j=0;j<n;j++){
+      const a=j*dx
+      B(a,-7.03,.21,.39,13.73,.42,'#eeece4','concrete')
+      for(let t=0;t<4;t++){
+        const f=-4.22*(t+1)
+        if(t<3)B(a+dx/2,f+.55,.118,dx,1.3,.16,'#a5987c')
+        Q(a+.17,a+dx-.16,f+1.23,f+3.99,.12,'#566b74','glass')
+        for(let v=1;v<3;v++)B(a+dx*v/3,f+2.58,.207,.11,2.86,.17,'#e8e6df')
+        B(a+dx/2,f+3.16,.22,dx,.08,.125,'#e8e6df')
+      }
+    }
+  }
+}
+
 function globe(g,[x,y,z],r){
   const p=(i,j)=>[x+r*Math.cos(i*Math.PI/6)*Math.sin(j*Math.PI/6),y+r*Math.cos(j*Math.PI/6),z+r*Math.sin(i*Math.PI/6)*Math.sin(j*Math.PI/6)]
   for(let i=0;i<12;i++)for(let j=0;j<6;j++){
@@ -1918,98 +1962,6 @@ function lowerYard(g,b){
   for(let j=0;j<5;j++)shrub(g,-742.45,277.81+j*.79,.63,.61,j)
 }
 
-export const walks=campusDistrict({wmSeat,facade,uv,shrub,grasses,wmShell,site,level,paving,orchard,xy,line,
+export const walks=createDistrict({facade,uv,shrub,grasses,wmShell,site,level,paving,orchard,xy,line,
  wmEdges,wmRail,mass,edgesOf,ShapeUtils,Vector2,wmMarker,commonsEast,wmRibbon,glow,steel,intHouse,swingSpace});
 Object.assign(avenueSites,walks.sites);
-
-// Extend the shared district without duplicating its packaged geometry.
-function campusDistrict(options){
- const base=createDistrict(options),sites={...base.sites}
- const {wmSeat,facade,uv,shrub,grasses,wmShell,site,level,paving,orchard,xy,line,
-  ShapeUtils,Vector2,wmMarker}=options
- const navy='#123355',chalk='#eaece6',stone='#c4c1b3',alu='#bbc6c9',grey='#77838b',char='#303e47',teal='#608592',cedar='#b97545'
- const glass=['#7093a3','#557884','#99b6bd','#416473','#76929a','#71939e','#537889']
- function frame(g,e,y){
-  const {panel:q,block:b,bar:r,sign:s,P}=facade(g,e,y)
-  function strip(l,h,z,t,num,d=.08,col=teal,m=alu,div=.66,lit=false){
-   let w=(h-l)/num
-   for(let i=0;i<num;i++){
-    let x=l+i*w
-    q(x,x+w,z,t,d,col||glass[(i*3+num)%7],lit?'warmglass':(i+num)%6?'glass':'darkglass')
-    if(i)q(x-.032,x+.032,z,t,d+.024,m)
-   }
-   for(const x of [l,h])b(x,(z+t)/2,d+.05,.075,t-z,.125,m)
-   for(const a of [z,t])b((l+h)/2,a,d+.058,h-l+.1,.084,.16,m)
-   if(div)q(l,h,z+div*(t-z),z+div*(t-z)+.061,d+.03,m)
-  }
-  function door(x,w,title,d=.52,trim=char,timber=false){
-   const shift=g.ground(...e.at(x,d))-y+.11
-   b(x,shift+1.48,d-.18,w,3.1,.45,char)
-   strip(x-w/2+.12,x+w/2-.12,shift+.03,shift+2.88,Math.max(4,2*Math.round(w/2)),d+.06,timber?'#835539':'#315564',alu,.82)
-   if(timber)for(const a of [-.5,.5]){b(x+a,shift+1.19,d+.14,.96,2.33,.12,'#74503c','wood');q(x+a-.31,x+a+.31,shift+.93,shift+2.14,d+.22,'#354755','darkglass')}
-   for(let i of [-1,1])b(x+i*.135,shift+1.14,d+.245,.05,.6,.09,'#ebd397')
-   b(x,shift+3.09,d+1,w+.8,.18,2.54,cedar,'wood')
-   b(x,shift+3.3,d+1.02,w+.86,.3,2.58,trim)
-   for(let i of [-1,1])b(x+i*(w/2-.25),shift+2.985,d+1.65,.55,.045,.09,'#ffe7bf','light')
-   s(title,x,shift+3.31,d+2.325,w*.91,.29,trim)
-  }
-  return {q,b,r,s,P,strip,door}
- }
- function hoops(g,e,x,n,d){
-  for(let j=0;j<n;j++){
-   let t=x+j*1.14,{r}=frame(g,e,g.ground(...e.at(t,d))+.06)
-   let last=[t,0,d-.42]
-   for(let i=0;i<=6;i++){
-    let a=i*Math.PI/6,u=[t,.55+.42*Math.sin(a),d-.42*Math.cos(a)]
-    r(last,u,.052,grey);last=u
-   }
-   r(last,[t,0,d+.42],.052,grey)
-  }
- }
- function garden(g,e,x,n,d){
-  for(let j=0;j<n;j++){
-   let [u,v]=uv(e.at(x+j*.83,d))
-   shrub(g,u,v,.58+.09*Math.sin(j),.57+.19*Math.cos(1.8*j),j+2)
-   if(j%3===0)grasses(g,u+.33,v-.2,j+1)
-  }
- }
- function car(g,u,v){
-  const {block}=site(g),h=level(g,u,v)
-  block(u,h+1.23,v,1.98,1.81,5.28,chalk)
-  block(u,h+1.55,v+1.94,2.01,.68,1.46,char,'darkglass')
-  for(const dz of [-1.63,1.63])block(u,h+.34,v+dz,2.06,.65,.63,char)
- }
- function obstacles(b){
-  const id=Number(b[6].slice(3))
-  const a=base.obstacles(b)
-  function box(x,z,w,d){a.push([xy(x-w/2,z-d/2),xy(x+w/2,z-d/2),xy(x+w/2,z+d/2),xy(x-w/2,z+d/2)])}
-  d18.blocks(id,box)
-  sc.blocks(id,box,b)
-  eng.blocks(id,box,b,a)
-
-  return a
- }
- for(const id of Object.keys(sites))sites[id]=[sites[id][0],obstacles,sites[id][2]]
- const eng=engineeringDistrict({frame,line,site,level,xy,shrub,paving,orchard,hoops,wmShell,car,wmMarker,wmSeat,grasses})
- for(const [id,fn] of Object.entries(eng.models))sites['VBL'+id]=[fn,obstacles,id!=='10064'&&id!=='10045'&&id!=='10330'&&id!=='10066']
- const sc=scienceDistrict({frame,line,site,level,xy,uv,shrub,paving,orchard,hoops,wmShell,car,ShapeUtils,Vector2})
- sites.VBL10221=[sc.smith,obstacles,false]
- sites.VBL10266=[sc.wesbrook,obstacles,true]
- const d18=district18({site,level,xy,line,wmShell,wmMarker,garden,hoops,shrub,grasses,frame,paving,orchard,car})
- function deckAt(a,b,y){
-  const [x,z]=uv([a,b])
-  y=d18.grade(x,z,y)
-  y=sc.grade(x,z,y)
-  y=eastGrade(x,z,y)
-  y=foodEntryGrade(x,z,y)
-  return base.deckAt(a,b,y)
- }
- function canStep(from,p,sample){
-  const [x,z]=uv(p)
-  if(x>=-241&&x<=-216&&z>279&&z<309&&Math.abs(sample(...from)-sample(...p))>.46)return false
-  if(x>-348.2&&x< -329.9&&z>-189.2&&z< -156.2&&Math.abs(sample(...from)-sample(...p))>.44)return false
-
-  return base.canStep(from,p,sample)
- }
- return {...base,sites,obstacles,deckAt,canStep,biology:sc.biology,fnh:sc.fnh,irving:d18.irving}
-}

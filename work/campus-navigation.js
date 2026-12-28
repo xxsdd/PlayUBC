@@ -7,21 +7,6 @@ import {surveyedFootprint} from './survey-footprint.js';
 const cellSize=120,cells=new Map(),streetPlaces=new Map(),streetLabels=[];
 const lower=s=>String(s).normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const aliases=new Map(Object.entries({
-  'Irving Old Library':'IKBLC Irving K Barber Learning Centre Main Library historic stairs 老馆 老图书馆 正门 台阶',
-  'Earthquake Engineering Research Facility':'BC EERF 2235 East Mall 2225 East Mall 抗震工程研究设施 地震工程研究设施 抗震实验室',
-  'Civil and Mechanical Engineering Laboratories':'Civil Mechanical Engineering Lab Laboratory Labaratory 2275 East Mall 土木机械实验室',
-  'Civil and Mechanical Engineering Building':'CEME Civil Mechanical Engineering 土木机械工程楼',
-  'Dan On Food and Beverage Innovation Centre':'2220 East Mall FBIC Food Beverage',
-  'Health Sciences Parkade':'2250 Health Sciences Mall 停车场 停车楼',
-  'Wayne and William White Engineering Design Centre':'EDC WWEDC 2345 East Mall 工程设计中心',
-  'Chemical and Biological Engineering Building':'CHBE 2360 East Mall 化学与生物工程楼',
-  'The Brimacombe Building':'Brimacombe QMI SBQMI Stewart Blusson Quantum Matter Institute 2355 East Mall 量子物质研究所',
-  'School of Population & Public Health':'SPPH School of Population and Public Health School of Population and Health 2206 East Mall 人口与公共卫生学院',
-  'Food, Nutrition and Health Building':'FNH Food Nutrition and Health Food Nutrion and Health 2205 East Mall 食品营养与健康楼',
-  'Pulp and Paper Centre':'PPC 2385 East Mall Bioproducts Institute 纸浆与造纸中心',
-  'Irving South Terrace':'Irving K Barber Learning Centre IKBLC 南门 南門',
-  'Irving Southwest Entrance':'Irving K Barber Learning Centre IKBLC 西南门 西南門',
-  'Irving East Entrance':'Irving K Barber Learning Centre IKBLC East Mall 东门',
   'Detwiller Pavilion':'UBC Hospital 2255 Wesbrook Mall Detwiler Psychiatry 精神科',
   'Koerner Pavilion':'UBC Hospital 2211 Wesbrook Mall 医院','Purdy Pavilion':'UBC Hospital 2221 Wesbrook Mall',
   'Centre for Brain Health':'Neuroscience Brain Science 2215 Wesbrook Mall 脑科学',
@@ -257,11 +242,6 @@ export function relocate(player,p,lookAt){
 // Face the correct side of West Mall even when two arrivals share a street.
 export function frontageLabel(p,heading){
  const [x,z]=uv(p),direction=heading-yaw;
- if(x> -271&&x< -236&&z> -238&&z< -119&&Math.sin(direction)<-.2)return "Irving K. Barber Learning Centre"
- if(x>-756&&x< -678&&z> -269.9&&z< -239)return Math.cos(direction)<-.1?"Asian Centre":"Fraser River Parkade"
- if(x>-667&&x<-602&&z>388&&z<476){
-    if(x< -650&&Math.sin(direction)<-.1)return "University Services Building"
- }
  if(z> -263.5&&z<-239&&x< -582&&x>-622.2)return "Education Annex · Memorial Road"
  if(z> -264.8&&z< -251.9&&Math.abs(x+555.3)<11.36&&(Math.abs(x+555.3)<4.5||x<-559.5))return "Music Building · Tuning Fork"
  if(z> -264&&z<-223&&x<-519&&x>-577.1)return "Old Auditorium"

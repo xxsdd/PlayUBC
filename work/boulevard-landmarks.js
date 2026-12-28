@@ -51,11 +51,7 @@ export function streetFurniture(g,addDetail=(_,point,draw)=>draw(g)){
       const K=(u,H,v,a,b,c,col,mat='concrete')=>g.box(pt(m+u,z+v,y+H),[a,b,c],col,mat,yaw+.004)
       K(0,-.56,0,w+.012,1.06,7.02,'#4a4635')
       K(-w/2+.046,-.37,0,.092,.74,6.51,'#797667')
-      if(j===0||j===n-1){
-        const end=j===0?-w/2+.1:w/2-.1
-        K(end,-.36,0,.2,.89,6.89,stone)
-        K(end,.091,0,.236,.055,6.91,'#c7c1b3','stone')
-      }
+      if(j===n-1)K(w/2-.08,-.16,0,.16,.58,6.89,stone)
       for(const s of [-1,1]){
         const v=s*3.33,center=crossing(z+v)
         const cap=(a,b)=>{
@@ -72,7 +68,7 @@ export function streetFurniture(g,addDetail=(_,point,draw)=>draw(g)){
         for(let q=0;q<60;q++){
           const u=x+.018+rand()*(w-.036),depth=gap?1.81:.93+.41*Math.sin(u*.68+s)
           const v=inlet(u)+s*(depth+rand()*(3.03-depth))
-          if(Math.abs(u-crossing(v))<2.37)continue
+          if(Math.abs(u-crossing(v))<1.84)continue
           const height=(.62+rand()*.96)*(.89+.29*Math.sin(u*.54+s))
           for(let k=0;k<6;k++){
             const a=rand()*6.28,H=height*(.37+rand()*.66),A=Math.cos(a),D=Math.sin(a)
@@ -99,36 +95,19 @@ export function streetFurniture(g,addDetail=(_,point,draw)=>draw(g)){
       })
     }
   }
-  // Continuous sidewalks parallel to the terraces, one flush, dry crosswalk.
-  // Use the local survey grade at each vertex, including the outer edges.
-  const atGrade=(x,z,t=.034)=>pt(x,z,h(x,z)+t)
-  for(let k=0;k<28;k++){
-    const a=83+k*.5,b=a+.5
-    const q=(v,s,t=.034)=>atGrade(crossing(v)+s*2.09,v,t)
-    g.quad([q(a,-1),q(b,-1),q(b,1),q(a,1)],k>=7&&k<10?'#99968c':'#c3bfb3','concrete')
-    if(k%4===1)g.beam(q(a,-1,.039),q(a,1,.039),.013,.009,'#88857c','matte')
-    for(let s of [-1,1]){
-      if(a<86.5||a>=93.5)continue
-      const x=s<0?beds[0][1]:beds[1][0]
-      const edge=v=>atGrade(crossing(v)+s*2.12,v,.05)
-      g.quad([atGrade(x,a,.051),edge(a),edge(b),atGrade(x,b,.051)],'#514532','matte')
-      g.beam(edge(a),edge(b),.084,.059,'#bdb7aa','concrete')
-      // Low shrubs soften the two cut ends but never grow out of the path.
-      const z=a+.24,span=Math.abs(x-crossing(z))-2.26
-      for(let j=.36;j<span;j+=.82){
-        const u=crossing(z)+s*(2.26+j)
-        hedge(g,u,z,.34+.15*rand(),.27+.49*rand(),13+k+Math.floor(j*5))
-      }
-    }
+  // The ends flare beyond the walk collider. Sample the ramp on its axis
+  // so the last two metres don't drop to ground level at the outer corners.
+  const q=(j,s,t=0)=>{
+    const v=83+j*.5,axis=crossing(v),u=axis+s*(1.63+Math.max(0,5-j,j-23)*.18)
+    return pt(u,v,h(u,v)+walkRise(axis,v)+t)
   }
-  for(let s of [-1,1])for(let x=-399;x< -269;x+=1.4){
-    const X=Math.min(x+1.4,-269)
-    for(let i=0;i<3;i++){
-      const z=(s<0?85.6:93.07)+i*.39,Z=z+.39
-      const cap=(u,v)=>Math.abs(u-crossing(v))>2.25
-      if(cap(x,z)&&cap(x,Z)&&cap(X,z)&&cap(X,Z))
-        g.quad([atGrade(x,z,.033),atGrade(x,Z,.033),atGrade(X,Z,.033),atGrade(X,z,.033)],'#738948','turf')
+  for(let i=0;i<28;i++){
+    g.quad([q(i,-1),q(i+1,-1),q(i+1,1),q(i,1)],i%6<3?'#bcb9ae':'#c1bdb1','concrete')
+    for(const s of [-1,1]){
+      g.quad([q(i,s),q(i+1,s),q(i+1,s,-.23),q(i,s,-.23)],'#938e83','stone')
+      g.beam(q(i,s),q(i+1,s),.058,.044,'#aaa79b','steel')
     }
+    if(i%3===0)g.beam(q(i,-1),q(i,1),.016,.013,'#726f66','matte')
   }
   const rock=(i,top)=>{
     const a=i*Math.PI/4,z=top?.61:1
@@ -151,7 +130,7 @@ export function streetFurniture(g,addDetail=(_,point,draw)=>draw(g)){
       g.quad([deck(l,edge,-.07),deck(r,edge,-.07),deck(r,edge,-.46),deck(l,edge,-.46)],'#75614e','wood')
     }
   }
-  const [X,Z]=post,[l,r,n]=beds.find(([a,b])=>X>=a&&X<b),w=(r-l)/n
+  const [X,Z]=post,[l,r,n]=beds[0],w=(r-l)/n
   const Y=poolY(g.ground,l+Math.floor((X-l)/w)*w,w)+.092
   g.box(pt(X,Z,Y-.31),[1.56,.67,2.13],'#5e563b','matte',yaw)
   const p=(x,y,z)=>pt(X+x*.94-z*.341,Z+x*.341+z*.94,Y+y)
@@ -218,7 +197,7 @@ function poolY(ground,x,w){
   let level=-Infinity
   for(let j=n-1;j>=step;j--){
     const u=a+j*w
-    level=Math.max(level+.032,y(u)+.091,y(u+w)+.091,ground(...xy(u,inlet(u)-2.25))+.075)
+    level=Math.max(level+.039,y(u)+.18,y(u+w)+.18,ground(...xy(u,inlet(u)-2.25))+.113)
   }
   return level
 }
