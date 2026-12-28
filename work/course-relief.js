@@ -195,6 +195,7 @@ export function movePaving(eye,map,frame,land,road){
       if(v>=-310&&v<=-207&&u>=-42&&u<=15)return 1;
       const lane=Math.abs(u+.14-.0018*(v+70));
       if(lane>6.42&&lane<13.11&&v>=-174&&v<=-18.82)return 2;
+      if(u>100.7&&u<115.9&&Math.abs(v+263.4)<15.3)return 0;
       if(u>98&&u<118&&Math.abs(v+263.4)<14.71)return 3;
       if(u>37.45&&u<57.25&&v> -259.49&&v< -256.01)return 0;
       return 4;

@@ -1,3 +1,6 @@
+import {foodEntryGrade} from './survey-fnh.js'
+import {eastGrade} from './east-fronts.js'
+import {engineeringDistrict} from './east-engineering.js'
 import {createDistrict} from './campus-walks.js';
 import {westGrove} from './west-trees.js';
 import {ShapeUtils,Vector2} from 'three';
@@ -1962,6 +1965,87 @@ function lowerYard(g,b){
   for(let j=0;j<5;j++)shrub(g,-742.45,277.81+j*.79,.63,.61,j)
 }
 
-export const walks=createDistrict({facade,uv,shrub,grasses,wmShell,site,level,paving,orchard,xy,line,
+export const walks=campusDistrict({wmSeat,facade,uv,shrub,grasses,wmShell,site,level,paving,orchard,xy,line,
  wmEdges,wmRail,mass,edgesOf,ShapeUtils,Vector2,wmMarker,commonsEast,wmRibbon,glow,steel,intHouse,swingSpace});
 Object.assign(avenueSites,walks.sites);
+
+// Extend the shared district without duplicating its packaged geometry.
+function campusDistrict(options){
+ const base=createDistrict(options),sites={...base.sites}
+ const {wmSeat,facade,uv,shrub,grasses,wmShell,site,level,paving,orchard,xy,line,
+  ShapeUtils,Vector2,wmMarker}=options
+ const navy='#123355',chalk='#eaece6',stone='#c4c1b3',alu='#bbc6c9',grey='#77838b',char='#303e47',teal='#608592',cedar='#b97545'
+ const glass=['#7093a3','#557884','#99b6bd','#416473','#76929a','#71939e','#537889']
+ function frame(g,e,y){
+  const {panel:q,block:b,bar:r,sign:s,P}=facade(g,e,y)
+  function strip(l,h,z,t,num,d=.08,col=teal,m=alu,div=.66,lit=false){
+   let w=(h-l)/num
+   for(let i=0;i<num;i++){
+    let x=l+i*w
+    q(x,x+w,z,t,d,col||glass[(i*3+num)%7],lit?'warmglass':(i+num)%6?'glass':'darkglass')
+    if(i)q(x-.032,x+.032,z,t,d+.024,m)
+   }
+   for(const x of [l,h])b(x,(z+t)/2,d+.05,.075,t-z,.125,m)
+   for(const a of [z,t])b((l+h)/2,a,d+.058,h-l+.1,.084,.16,m)
+   if(div)q(l,h,z+div*(t-z),z+div*(t-z)+.061,d+.03,m)
+  }
+  function door(x,w,title,d=.52,trim=char,timber=false){
+   const shift=g.ground(...e.at(x,d))-y+.11
+   b(x,shift+1.48,d-.18,w,3.1,.45,char)
+   strip(x-w/2+.12,x+w/2-.12,shift+.03,shift+2.88,Math.max(4,2*Math.round(w/2)),d+.06,timber?'#835539':'#315564',alu,.82)
+   if(timber)for(const a of [-.5,.5]){b(x+a,shift+1.19,d+.14,.96,2.33,.12,'#74503c','wood');q(x+a-.31,x+a+.31,shift+.93,shift+2.14,d+.22,'#354755','darkglass')}
+   for(let i of [-1,1])b(x+i*.135,shift+1.14,d+.245,.05,.6,.09,'#ebd397')
+   b(x,shift+3.09,d+1,w+.8,.18,2.54,cedar,'wood')
+   b(x,shift+3.3,d+1.02,w+.86,.3,2.58,trim)
+   for(let i of [-1,1])b(x+i*(w/2-.25),shift+2.985,d+1.65,.55,.045,.09,'#ffe7bf','light')
+   s(title,x,shift+3.31,d+2.325,w*.91,.29,trim)
+  }
+  return {q,b,r,s,P,strip,door}
+ }
+ function hoops(g,e,x,n,d){
+  for(let j=0;j<n;j++){
+   let t=x+j*1.14,{r}=frame(g,e,g.ground(...e.at(t,d))+.06)
+   let last=[t,0,d-.42]
+   for(let i=0;i<=6;i++){
+    let a=i*Math.PI/6,u=[t,.55+.42*Math.sin(a),d-.42*Math.cos(a)]
+    r(last,u,.052,grey);last=u
+   }
+   r(last,[t,0,d+.42],.052,grey)
+  }
+ }
+ function fnh(g){
+   for(let i of [-264.3,-258.4])hoops(g,line([i,263.86],[i+1,263.86]),0,5,0)
+   for(let i=0;i<14;i++)shrub(g,-271.93+Math.cos(i*.66)*.547,272.6+i*1.436,1.04,1.01+.175*Math.sin(i),318+i)
+   for(let [i,z] of [258.5,277.2,286.3].entries())orchard(g,-267.9,z,141+i)
+ }
+ function car(g,u,v){
+  const {block}=site(g),h=level(g,u,v)
+  block(u,h+1.23,v,1.98,1.81,5.28,chalk)
+  block(u,h+1.55,v+1.94,2.01,.68,1.46,char,'darkglass')
+  for(const dz of [-1.63,1.63])block(u,h+.34,v+dz,2.06,.65,.63,char)
+ }
+ function obstacles(b){
+  const id=Number(b[6].slice(3))
+  const a=base.obstacles(b)
+  function box(x,z,w,d){a.push([xy(x-w/2,z-d/2),xy(x+w/2,z-d/2),xy(x+w/2,z+d/2),xy(x-w/2,z+d/2)])}
+  eng.blocks(id,box,b,a)
+
+  return a
+ }
+ for(const id of Object.keys(sites))sites[id]=[sites[id][0],obstacles,sites[id][2]]
+ const eng=engineeringDistrict({frame,line,site,level,xy,shrub,paving,orchard,hoops,wmShell,car,wmMarker,wmSeat,grasses})
+ for(const [id,fn] of Object.entries(eng.models))sites['VBL'+id]=[fn,obstacles,id!=='10064'&&id!=='10045'&&id!=='10330'&&id!=='10066']
+ function deckAt(a,b,y){
+  const [x,z]=uv([a,b])
+  y=eastGrade(x,z,y)
+  y=foodEntryGrade(x,z,y)
+  return base.deckAt(a,b,y)
+ }
+ function canStep(from,p,sample){
+  const [x,z]=uv(p)
+  if(x>=-241&&x<=-216&&z>279&&z<309&&Math.abs(sample(...from)-sample(...p))>.46)return false
+
+  return base.canStep(from,p,sample)
+ }
+ return {...base,sites,obstacles,deckAt,canStep,fnh}
+}

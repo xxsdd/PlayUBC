@@ -18,6 +18,11 @@ const [ox,oz]=library.origin,[c,s]=library.axis;
 function reserved(x,z){
   if(reservedStreet(x,z)||gardenSite(x,z)||inLaneCourt(x,z)||inHomePath(x,z))return true;
   const U=x*.882948-z*.469472,V=x*.469472+z*.882948;
+  // Only keep generic planting outside the newly paved entry paths.
+  if(U>=-243&&U<=-215&&V>=279&&V<309.5){
+    if(U> -236.02||Math.abs(V-282.86)<2.67||Math.abs(V-294.22)<2.913||Math.abs(V-304.79)<2.02)return true;
+  }
+  if(U> -267&&U< -253&&V>341.97&&V<347.04||U> -265&&U< -253&&V>591.85&&V<604.07)return true;
   if((U+448.8)**2+(V+265.38)**2<10.83**2)return true;
   if(U> -658&&U< -400&&V> -446&&V<143&&clearEntries.some(([l,r,a,b])=>U>l&&U<r&&V>a&&V<b))return true;
   if(U> -788&&U< -771&&V> -306&&V< -296)return true;

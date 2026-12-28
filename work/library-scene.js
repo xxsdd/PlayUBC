@@ -26,7 +26,7 @@ function siteMaterials(dark){
   const limestone=(kind,base)=>{
     const step=kind==='tread';
     const mat=new T.MeshStandardMaterial({...base,...(step?{}:{map:stone,bumpMap:rough,bumpScale:.089}),roughness:.92});
-    mat.customProgramCacheKey=()=>kind+'-granite-renewal-v3';
+    mat.customProgramCacheKey=()=>kind+'-granite-renewal-v4';
     mat.onBeforeCompile=shader=>{
       shader.uniforms.wearBits={value:surfaceNoise()};
       shader.uniforms.libraryNight=dark;
@@ -36,6 +36,20 @@ function siteMaterials(dark){
         #include <roughnessmap_fragment>
         {
           vec3 q=ikbStone-vec3(116.39,88.795,-263.4);
+          // Grey granite returns. Vary the individual block lengths and
+          // fade the mortar lines beyond street-level viewing distances.
+          if(abs(q.z)>15.44&&abs(q.z)<16.72&&q.x> -1.42&&q.x<16.79){
+            vec2 courses=vec2(q.x/.837,q.y/.336);
+            float row=floor(courses.y);
+            courses.x+=.487*mod(row,2.)+.141*sin(row*4.713);
+            vec2 a=min(fract(courses),1.-fract(courses));
+            vec2 pixel=max(fwidth(courses),vec2(.0001));
+            vec2 edge=1.-smoothstep(vec2(.003,.009),vec2(.012,.024)+.52*pixel,a);
+            float mortar=max(edge.x,edge.y)*(1.-smoothstep(.1,.5,pixel.y));
+            float fog=texture2D(wearBits,q.xy*vec2(.12,.052)).g-.5;
+            float block=textureLod(wearBits,(floor(courses)+.5)/256.,0.).b-.5;
+            diffuseColor.rgb*=vec3(.909,.934,.987)*(.957+.32*block+.24*fog-.346*mortar);
+          }
           if(abs(q.z)<16.55&&q.x<7.&&q.x> -7.){
             // Weathering in facade metres follows the coping, joints and sills.
             ${step?`
@@ -53,7 +67,7 @@ function siteMaterials(dark){
             float width=abs(q.z);
             float wallX=width>7.4?-.865:width>1.52?.075:1.56;
             float contact=1.-smoothstep(.025,.60,abs(q.x-wallX));
-            float footZ=min(abs(width-3.275),abs(width-9.16));
+            float footZ=abs(width-1.59);
             float upper=width>6.?8.:9.;
             float post=(q.x+6.03)/.416;
             float footX=min(abs(post),min(abs(post-4.),abs(post-upper)))*.416;
@@ -127,6 +141,20 @@ function siteMaterials(dark){
           // Indirect warm light escaping around the two reading bays,
           // plus the low, cooler architectural wash above the narthex.
           vec3 q=ikbStone-vec3(116.39,88.795,-263.4);
+          // Grey granite returns. Vary the individual block lengths and
+          // fade the mortar lines beyond street-level viewing distances.
+          if(abs(q.z)>15.44&&abs(q.z)<16.72&&q.x> -1.42&&q.x<16.79){
+            vec2 courses=vec2(q.x/.837,q.y/.336);
+            float row=floor(courses.y);
+            courses.x+=.487*mod(row,2.)+.141*sin(row*4.713);
+            vec2 a=min(fract(courses),1.-fract(courses));
+            vec2 pixel=max(fwidth(courses),vec2(.0001));
+            vec2 edge=1.-smoothstep(vec2(.003,.009),vec2(.012,.024)+.52*pixel,a);
+            float mortar=max(edge.x,edge.y)*(1.-smoothstep(.1,.5,pixel.y));
+            float fog=texture2D(wearBits,q.xy*vec2(.12,.052)).g-.5;
+            float block=textureLod(wearBits,(floor(courses)+.5)/256.,0.).b-.5;
+            diffuseColor.rgb*=vec3(.909,.934,.987)*(.957+.32*block+.24*fog-.346*mortar);
+          }
           if(abs(q.z)<16.55&&q.x<7.&&q.x> -7.){
             float bay=1.-smoothstep(3.,5.1,abs(abs(q.z)-11.65));
             float windows=exp(-1.08*abs(q.y-2.1))+.7*exp(-.84*abs(q.y-7.57));
