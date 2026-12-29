@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {frameLights} from './entry-glazing.js';
+import {recApproach} from './rec-approach.js';
 
 // Inside depth from the crossing plane to the existing facade, frame finish,
 // secondary finish, and existing lintel signs that the new reveal conceals.
@@ -181,6 +182,12 @@ export function flightVestibule({id,spawn}){
   box(0,3.19,(depth-.21)/2,3.04,.186,depth+.21,frame);
   box(0,3.19,-.222,2.98,.035,.033,trim);
   box(0,.012,depth/2,2.63,.024,depth,0x374141);
+  if(id==='rec-north'){
+    // Continue the recessed walk-off mat past the sill onto the maple floor.
+    box(0,.007,-.75,2.54,.014,1.5,0x423f39);
+    for(let i=1;i<22;i++)box(0,.015,-i*.067,2.52,.003,.016,0x625f58);
+    box(0,.008,-1.5,2.54,.016,.025,0xa69c86);
+  }
   box(0,.012,0,2.63,.017,.066,0x989790);
   for(let i=0;i<12;i++)box((i-5.5)*.219,3.092,depth/2,.192,.019,depth,finish);
   lighting.part(0,3.088,-.1,2.32,.013,.053,0xffedce);
@@ -193,7 +200,7 @@ export function flightVestibule({id,spawn}){
   return group;
 }
 
-export function addEntryPortals(scene,doors,footHeight){
+export function addEntryPortals(scene,doors,footHeight,night){
   const cube=new T.BoxGeometry();
   const mats={
     solid:new T.MeshLambertMaterial({vertexColors:true}),
@@ -210,6 +217,10 @@ export function addEntryPortals(scene,doors,footHeight){
       if(near&&!site.model){
         const door=site.model=portico(cube,site.id,mats);
         door.position.set(x,footHeight(x,z),z);
+        if(site.id==='rec-north'){
+          const c=Math.cos(yaw),s=Math.sin(yaw);
+          door.add(recApproach((u,v)=>footHeight(x+u*c+v*s,z-u*s+v*c)-door.position.y,night));
+        }
         door.rotation.y=yaw;door.updateMatrix();door.matrixAutoUpdate=false;
         scene.add(door);
       }

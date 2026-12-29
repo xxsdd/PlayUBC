@@ -694,7 +694,7 @@ const launchTour=queryTour.get('drone')==='1'&&!player.ride&&player.mode==='walk
 if(launchTour)walkChase=drone.toggle(walkChase);
 const interiors=sceneDoors(player,()=>{stopInput();land();walkChase=false;where=null;selectedArrival=null},message,drone);
 if(launchTour&&queryTour.has('door'))Object.assign(drone.body,{p:player.p.slice(),yaw:player.yaw,pitch:player.pitch});
-const updatePortals=addEntryPortals(scene,interiors.doors,ground);
+const updatePortals=addEntryPortals(scene,interiors.doors,ground,nightUniform);
 const doorway=doorView(renderer,scene,ground,phone);
 function switchFlight(){
   stopInput();land();overviewPosition=null;
@@ -904,14 +904,14 @@ function frame(now){
   if(!mapMode&&!loadingQuality&&!firstCampusFrame){
     updatePortals(camera.position);
     interiors.prepare(!room.choosing&&player.mode==='walk'&&!arena.active&&!studyView&&!player.ride,phone);
-    doorway.paint(interiors,drone,player,camera,now,renderCampus,quality.explicitHigh||quality.active==='ultra');
+    doorway.paint(interiors,drone,player,camera,now,renderCampus,quality.explicitHigh||quality.active==='ultra',nightUniform.value);
   }
   if(mapMode)paper.draw(atlas.position,metresPerPixel,atlasZoom,player);
   else if(interiors.room&&!loadingQuality){
-    interiors.room.render(renderer,camera.aspect,player.yaw,player.pitch,drone.active?drone.height-1.63:0,camera.fov);
+    interiors.room.render(renderer,camera.aspect,player.yaw,player.pitch,drone.active?drone.height-1.63:0,camera.fov,nightUniform.value);
     display.present?.(sky.material.uniforms,0,camera.position,0,0);
   }else {
-    const compiling=renderCampus(camera,nightUniform.value,now/1000,sky.material.uniforms,loadingQuality&&qualityFrame===2,player.speed);
+    const compiling=renderCampus(camera,nightUniform.value,now/1000,sky.material.uniforms,loadingQuality&&qualityFrame===2,player.speed,false,doorway.graded);
     if(compiling?.then){
       // Keep the same room alive even if the first GPU compile takes several seconds.
       const heartbeat=setInterval(()=>room.poll(performance.now()),450);

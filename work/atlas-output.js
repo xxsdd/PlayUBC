@@ -15,7 +15,9 @@ fn coastalAir(frame: texture_2d<f32>, atUV: vec2<f32>, sun: vec4<f32>, settings:
   let size=vec2<i32>(textureDimensions(frame));
   let here=clamp(vec2<i32>(atUV*vec2<f32>(size)),vec2<i32>(0),size-1);
   let px=textureLoad(frame,here,0);
-  if(settings.w<0.5){return vec4<f32>(px.rgb,1.0);}
+  // Depth encoding starts at .25. A lower tag carries the same finished
+  // sRGB as a full-screen indoor frame, even on a partial doorway.
+  if(settings.w<0.5 || px.a<0.20){return vec4<f32>(px.rgb,1.0);}
   let night=settings.x;
   let clouds=settings.y;
   let radius=exp2(clamp((px.a-0.25)/0.75,0.0,1.0)*10.0)-1.0;

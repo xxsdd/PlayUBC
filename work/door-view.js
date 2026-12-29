@@ -44,31 +44,33 @@ export function doorView(renderer,outside,ground,phone){
   const coeff=new T.Vector4(),corner=new T.Vector4(),point=new T.Vector3();
   const bounds=new T.Matrix4(),frustum=new T.Frustum();
   const surface=new T.Mesh(new T.BufferGeometry(),new T.ShaderMaterial({
-    side:T.DoubleSide,uniforms:{picture:{value:null},entering:{value:0}},
+    side:T.DoubleSide,uniforms:{picture:{value:null},entering:{value:0},exposure:{value:1}},
     vertexShader:'attribute float pane;varying float glass;varying vec4 projected;void main(){glass=pane;projected=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=projected;}',
     fragmentShader:`uniform sampler2D picture;
-      uniform float entering;
+      uniform float entering,exposure;
       varying vec4 projected;
       varying float glass;
       void main(){
         gl_FragColor=texture2D(picture,.5+.5*projected.xy/projected.w);
         // Compress bright surfaces before the street's highlight pass.
         vec3 c=gl_FragColor.rgb;
-        gl_FragColor.rgb=mix(c,c*(1.+.15*c)/(.94+.73*c),entering);
+        gl_FragColor.rgb=exposure*(entering==1.?c*(1.+.15*c)/(.94+.73*c):c);
         gl_FragColor.rgb=mix(gl_FragColor.rgb,gl_FragColor.rgb*vec3(.85,.925,.937)+vec3(.013,.024,.029),glass);
-        gl_FragColor.a=1.;
+        // Values above one in the floating-point street target mark
+        // finished room pixels (below zero is reserved for water).
+        gl_FragColor.a=entering==2.?2.:1.;
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
   }));
   surface.name='Doorway view';surface.renderOrder=1;
-  let target,oldKey='',last=0,layout='',shell=[],active=null;
+  let target,oldKey='',last=0,layout='',shell=[],active=null,distant=false;
   function hide(){
     surface.removeFromParent();
     active?.setCampus?.(null);active=null;shell=[];layout='';
     target?.dispose();target=null;surface.material.uniforms.picture.value=null;oldKey='';
   }
-  function paint(doors,drone,player,camera,now,renderCampus,high=false){
+  function paint(doors,drone,player,camera,now,renderCampus,high=false,night=0){
     const room=doors.room,peek=doors.preview,d=room?doors.activeDoor:peek?.d;
     if(!d){if(target||surface.parent)hide();return}
     const [x,z,h]=d.room.spawn,yaw=d.yaw;
@@ -105,6 +107,12 @@ export function doorView(renderer,outside,ground,phone){
     surface.position.z+=clearance*Math.cos(angle);
     surface.rotation.y=angle;
     const range=Math.hypot(side,depth);
+    // Adapt continuously over the approach. Distant rooms see less light
+    // under a deep canopy. Avoid a bright rectangular opening at night.
+    const shaded=['rec-north','fsc-atrium','pharm-atrium','moa-hall','chan-shun'].includes(d.room.id);
+    const recess=shaded?.48:.28;
+    const fade=T.MathUtils.smoothstep(-depth,.12,shaded?7:10);
+    surface.material.uniforms.exposure.value=room?1:1-fade*(recess+night*.15);
     const facing=Math.cos(heading-angle)*(-depth)-Math.sin(heading-angle)*side;
     const windows=room?.glazed&&!phone;
     surface.visible=depth<=.001&&facing> -3&&(room||range<34);
@@ -120,13 +128,17 @@ export function doorView(renderer,outside,ground,phone){
       target=new T.WebGLRenderTarget(1,1,{type:hdr?T.HalfFloatType:T.UnsignedByteType});
       surface.material.uniforms.picture.value=target.texture;
     }
-    const width=phone?512:Math.min(1536,Math.max(1024,renderer.domElement?.width||1280));
+    // Hysteresis prevents reallocating both lighting targets as the
+    // user hovers near the resolution boundary. Keep the sill full size.
+    distant=!room&&range>(distant?12:15);
+    const width=phone?512:Math.min(distant?768:1536,Math.max(640,renderer.domElement?.width||1280));
     target.setSize(width,Math.round(width/Math.max(phone?.59:.82,camera.aspect)));
     if(windows)room.setCampus(target.texture);
     // Only draw a second view for a visible opening. Hold a distant
     // thumbnail between frames but track every frame for the crossing.
-    const key=[layout,dx,dz,height,pitch,heading,camera.aspect,fov,width].join('|');
-    if(oldKey&&(oldKey===key&&now-last<(room?250:65)||range>6&&now-last<(phone?65:18)))return;
+    const key=[layout,dx,dz,height,pitch,heading,camera.aspect,fov,width,high,night].join('|');
+    const water=d.room.id==='ubc-aquatic'&&!room;
+    if(oldKey&&(oldKey===key&&now-last<(room?250:water?30:65)||range>6&&now-last<(phone?65:16)))return;
     oldKey=key;last=now;
     eye.position.set(dx,height+(room?base:0),dz);
     eye.rotation.set(pitch,heading+turn-angle-Math.PI,0,'YXZ');
@@ -147,7 +159,6 @@ export function doorView(renderer,outside,ground,phone){
       m[2]=coeff.x;m[6]=coeff.y;m[10]=coeff.z+1;m[14]=coeff.w;
       eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
     }
-    if(!room)peek.model.illuminate?.(renderer);
     const through=high&&!room&&!phone&&peek.model.glazed&&range<16;
     const previous=renderer.getRenderTarget(),shadow=renderer.shadowMap;
     const auto=shadow.autoUpdate,update=shadow.needsUpdate;
@@ -169,7 +180,7 @@ export function doorView(renderer,outside,ground,phone){
           camera.copy(original,false);
         }
       }else{
-        if(through){
+        const backdrop=through?()=>{
           // Reuse the same colour buffer for a view through both banks
           // of glass. Never submit the live window into its own texture.
           surface.visible=false;
@@ -181,13 +192,17 @@ export function doorView(renderer,outside,ground,phone){
             for(const [o,mask] of shell)o.layers.mask=mask;
             surface.visible=true;shadow.autoUpdate=auto;shadow.needsUpdate=update;
           }
-        }
-        if(peek.model.preview)peek.model.preview(renderer,eye,through);
-        else renderer.render(dest,eye);
+        }:null;
+        if(peek.model.preview){
+          const graded=peek.model.preview(renderer,eye,backdrop,night);
+          surface.material.uniforms.entering.value=graded?2:1;
+        }else renderer.render(dest,eye);
       }
     }finally{
       renderer.setRenderTarget(previous);shadow.autoUpdate=auto;shadow.needsUpdate=update;
     }
   }
-  return {paint,hide};
+  return {paint,hide,get graded(){
+    return surface.parent===outside&&surface.visible&&surface.material.uniforms.entering.value===2;
+  }};
 }

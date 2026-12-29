@@ -331,7 +331,7 @@ export function recreation(g,b){
   const pad=(l,r,z,Z,col)=>triangulate(g,[xy(l,z),xy(l,Z),xy(r,Z),xy(r,z)],col,'concrete',.118);
   pad(26.9,31.74,-47.12,2.4,'#aaa79e');
   pad(17.67,26.9,-3.42,2.4,'#aaa79e');
-  pad(23.66,26.9,-38.7,-3.42,'#a8a69f');
+  pad(23.66,26.9,-34.61,-3.42,'#a8a69f');
   pad(31.74,68.6,-4.59,1.05,'#a6a49f');
   pad(31.74,68.6,-47.14,-43.03,'#a6a49f');
   function strip(x,z,w,d,col,kind){

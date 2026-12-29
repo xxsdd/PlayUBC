@@ -10,6 +10,7 @@ import {addRoomSurfaces} from './room-surfaces.js';
 import {roomLife} from './room-life.js';
 import {flightVestibule} from './entry-portals.js';
 import {roomFlight} from './room-flight.js';
+import {roomWater} from './room-water.js';
 
 const scaledCanvases=new WeakSet();
 async function shrink(texture){
@@ -134,6 +135,7 @@ export async function createRoom(info,signal){
   const pace=roomPacing();
   const detailed=roomTier(mobile,lightingBudget,true)===2;
   const {model,bake,glazed,probes}=await loadModel(info,signal,mobile,detailed);
+  const water=roomWater(info,model,mobile);
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.06,320);
   scene.background=new T.Color(0xdbeafa);scene.add(model);
   const at=info.spawn.slice(0,2);
@@ -146,7 +148,8 @@ export async function createRoom(info,signal){
   // The room format permits static geometry only. Camera movement does not
   // change this shadow, so render it once per graphics context.
   key.shadow.autoUpdate=false;key.shadow.needsUpdate=true;
-  scene.add(new T.HemisphereLight(0xfffaff,0xd6bca7,1.21),key,key.target);
+  const fill=new T.HemisphereLight(0xfffaff,0xd6bca7,1.21);
+  scene.add(fill,key,key.target);
   const geometries=new Set(),materials=new Set(),textures=new Set(),depths=new Map();
   // A distant daylight dome makes high glazing and roof lights readable.
   // Keep it outside the model so it cannot catch shadows or block flight.
@@ -217,6 +220,7 @@ export async function createRoom(info,signal){
     key.shadow.needsUpdate=true;
   }
   function illuminate(renderer){
+    water?.step(performance.now()*.001);
     if(disposed||renderer.getContext().isContextLost())return;
     if(!canvas){
       canvas=renderer.domElement;
@@ -245,33 +249,47 @@ export async function createRoom(info,signal){
       }
     }
   }
-  function preview(renderer,eye,through){
+  function prepareLighting(renderer,night,approach){
     illuminate(renderer);
-    if(life){life.group.visible=true;life.step(performance.now()*.001)}
-    if(!through){renderer.render(scene,eye);return}
-    // The street eye already drew the campus beyond the far windows.
-    // Preserve its colour, clearing depth only. A room never samples a
-    // render target while that same target is being written.
-    const fallback=scene.background,auto=renderer.autoClear;
-    try{
-      for(const m of surroundings)m.visible=false;
-      scene.background=null;renderer.autoClear=false;renderer.clearDepth();
-      renderer.render(scene,eye);
-    }finally{
-      for(const m of surroundings)m.visible=true;
-      renderer.autoClear=auto;scene.background=fallback;
-    }
-  }
-  function render(renderer,aspect,yaw,pitch,bob=0,fov){
-    if(disposed||renderer.getContext().isContextLost())return;
-    illuminate(renderer);
-    camera.aspect=aspect;camera.fov=fov??2*Math.atan(1.04/Math.max(1.14,aspect))*180/Math.PI;camera.updateProjectionMatrix();
-    camera.position.set(at[0],1.63+bob,at[1]);camera.rotation.set(pitch,yaw-Math.PI,0,'YXZ');
-    const tier=pace(performance.now(),roomTier(mobile,lightingBudget,renderer.extensions.has('EXT_color_buffer_float')));
+    // Installed lighting stays on after sunset. Only the window light and
+    // skylight component follow the campus sun, on both sides of the door.
+    key.intensity=1.48-.94*night;
+    fill.intensity=1.21-.19*night;
+    const request=roomTier(mobile,lightingBudget,renderer.extensions.has('EXT_color_buffer_float'));
+    const tier=approach?request:pace(performance.now(),request);
     if(finish&&finish.tier!==tier){finish.dispose();finish=null}
     if(life)life.group.visible=false;
     if(tier&&!finish)finish=roomFinish(info,bake,tier,renderer,scene,probes);
     if(life&&tier===2){life.group.visible=true;life.step(performance.now()*.001)}
+    return tier;
+  }
+  function preview(renderer,eye,backdrop,night=0){
+    enableFlight();
+    const output=renderer.getRenderTarget();
+    const tier=prepareLighting(renderer,night,true);
+    const fallback=scene.background,auto=renderer.autoClear;
+    try{
+      if(backdrop){
+        for(const m of surroundings)m.visible=false;
+        scene.background=null;
+      }
+      if(tier){
+        finish.render(scene,eye,output,backdrop,1-night);
+        return true;
+      }
+      if(backdrop){backdrop();renderer.autoClear=false;renderer.clearDepth()}
+      renderer.render(scene,eye);
+      return false;
+    }finally{
+      if(backdrop)for(const m of surroundings)m.visible=true;
+      renderer.autoClear=auto;scene.background=fallback;
+    }
+  }
+  function render(renderer,aspect,yaw,pitch,bob=0,fov,night=0){
+    if(disposed||renderer.getContext().isContextLost())return;
+    const tier=prepareLighting(renderer,night,false);
+    camera.aspect=aspect;camera.fov=fov??2*Math.atan(1.04/Math.max(1.14,aspect))*180/Math.PI;camera.updateProjectionMatrix();
+    camera.position.set(at[0],1.63+bob,at[1]);camera.rotation.set(pitch,yaw-Math.PI,0,'YXZ');
     // The campus is already projected from this eye. Keep the backdrop
     // out of reflection capture, daylight baking and the next street pass.
     const fallback=scene.background;
@@ -280,7 +298,7 @@ export async function createRoom(info,signal){
       scene.background=campus;
     }
     try{
-      if(tier)finish.render(scene,camera);
+      if(tier)finish.render(scene,camera,null,null,1-night);
       else{renderer.setRenderTarget(null);renderer.render(scene,camera)}
     }finally{
       if(campus){

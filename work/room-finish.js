@@ -59,8 +59,8 @@ uniform sampler2D lighting,depthMap,visibility,reflection;
 uniform vec4 area;
 uniform vec3 eye;
 uniform mat3 basis;
-uniform vec2 pixel,invScale,clip,principal;
-uniform float gloss;
+uniform vec2 pixel,invScale,clip,principal,tilt;
+uniform float gloss,daylightLevel;
 #ifdef HAS_VOLUME
   uniform sampler2D atlas;
   uniform vec4 volume;
@@ -106,8 +106,11 @@ uniform float gloss;
 #endif
 vec3 positionAt(vec2 uv){
   float raw=texture2D(depthMap,uv).r;
-  float z=clip.x/(clip.y-raw);
-  return vec3((uv*2.-1.+principal)*invScale,-1.)*z;
+  // At a doorway the near plane follows the sill, not the lens. Its
+  // depth coefficients vary across the viewport when looking diagonally.
+  vec2 ray=(uv*2.-1.+principal)*invScale;
+  float z=clip.x/max(.000001,clip.y+dot(tilt,ray)-raw);
+  return vec3(ray,-1.)*min(320.,z);
 }
 // Near-field ambient occlusion. Opposite taps and a fixed spiral avoid
 // animated screen noise on desks, shelf backs and railings.
@@ -177,7 +180,7 @@ void main(){
       float sunlight=indoors*throughGlass(world,wn)*(1.-discontinuity);
       direct=max(direct,sunlight*vec3(2.24,1.87,1.35));
     #endif
-    c*=shade*(1.+floorMask*mask.b*.47+direct);
+    c*=shade*(1.+floorMask*mask.b*.47+daylightLevel*direct);
     ao=mix(ao,sqrt(ao),floorMask);
   #endif
   c*=ao;
@@ -238,6 +241,7 @@ export function roomFinish(info,bake,tier,renderer,room,probes){
   const values={lighting:view.texture,depthMap:view.depthTexture,visibility:bake,reflection:mirror?.texture,
     eye:new T.Vector3(),basis:new T.Matrix3(),invScale:new T.Vector2(),pixel:new T.Vector2(),principal:new T.Vector2(),
     area:new T.Vector4(x-1,z-1,1/(right-x+2),1/(back-z+2)),clip:new T.Vector2(),
+    tilt:new T.Vector2(),daylightLevel:1,
     gloss:info.id==='ikb-chapman'?.38:info.id==='thunderbird-arena'?.235:.13};
   const defines={};
   if(tier===2&&probes){
@@ -261,12 +265,16 @@ export function roomFinish(info,bake,tier,renderer,room,probes){
   const geometry=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
   const quad=new T.Mesh(geometry,material);
   quad.frustumCulled=false;
-  return {tier,render(scene,camera){
-    renderer.getDrawingBufferSize(size);
+  return {tier,render(scene,camera,output=null,backdrop=null,daylightLevel=1){
+    if(output)size.set(output.width,output.height);
+    else renderer.getDrawingBufferSize(size);
     const scale=Math.min(1,Math.sqrt((tier===2?3686400:2073600)/Math.max(1,size.x*size.y)));
     const w=Math.max(1,Math.round(size.x*scale)),h=Math.max(1,Math.round(size.y*scale));
     view.setSize(w,h);
-    if(mirror){
+    // A mirror camera uses its own near plane. Fade the reflection in
+    // beyond the sill instead of seeing the back of a wall in the floor.
+    if(mirror&&output)material.uniforms.gloss.value=0;
+    if(mirror&&!output){
       material.uniforms.gloss.value=0;
       if(camera.getWorldDirection(direction).y<Math.sin(camera.fov*Math.PI/360)){
         const mw=Math.ceil(w*.42),mh=Math.ceil(h*.42);
@@ -282,17 +290,28 @@ export function roomFinish(info,bake,tier,renderer,room,probes){
           material.uniforms.gloss.value=values.gloss;
         }
       }
+      if(info.spawn){
+        const [x,z]=info.spawn;
+        material.uniforms.gloss.value*=T.MathUtils.smoothstep(Math.hypot(camera.position.x-x,camera.position.z-z),0,1.8);
+      }
     }
     renderer.setRenderTarget(view);
-    renderer.render(scene,camera);
-    const {near,far}=camera;
-    values.clip.set(near*far/(far-near),far/(far-near));
+    if(backdrop)backdrop();
+    const auto=renderer.autoClear;
+    try{
+      if(backdrop){renderer.autoClear=false;renderer.clearDepth()}
+      renderer.render(scene,camera);
+    }finally{renderer.autoClear=auto}
+    const p=camera.projectionMatrix.elements;
+    values.clip.set(-.5*p[14],.5*(1-p[10]));
+    values.tilt.set(.5*p[2],.5*p[6]);
+    material.uniforms.daylightLevel.value=daylightLevel;
     values.basis.setFromMatrix4(camera.matrixWorld);
     values.eye.copy(camera.position);
     values.invScale.set(1/camera.projectionMatrix.elements[0],1/camera.projectionMatrix.elements[5]);
     values.principal.set(camera.projectionMatrix.elements[8],camera.projectionMatrix.elements[9]);
     values.pixel.set(1/w,1/h);
-    renderer.setRenderTarget(null);
+    renderer.setRenderTarget(output);
     renderer.render(quad,camera);
   },dispose(){
     daylight?.dispose();

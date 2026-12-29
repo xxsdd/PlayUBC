@@ -48,7 +48,8 @@ test('walk preview follows the actual chase lens, restores the shell and skips o
   let frames=0;
   const doors={preview:{d,model:{scene:new T.Scene(),glazed:true,preview(r,eye,through){
     frames++;
-    assert.ok(through);
+    assert.equal(typeof through,'function');
+    through();
     assert.equal(host.layers.mask,5);
     assert.ok(eye.position.distanceTo(new T.Vector3(2.48,2,-3))<1e-6);
   }}}};
@@ -61,6 +62,27 @@ test('walk preview follows the actual chase lens, restores the shell and skips o
   paint(110);
   assert.equal(frames,1);assert.equal(renderer.getRenderTarget(),null);
   view.hide();
+});
+
+test('a graded view reaches full brightness at the sill without repeated resizing',()=>{
+  const {d,campus,camera,view}=setup();
+  let clock=0,night=0;
+  const model={scene:new T.Scene(),preview(r,eye,through,n){assert.equal(n,night);return true}};
+  const draw=distance=>{
+    camera.position.set(9,4,2.52-distance);
+    view.paint({preview:{d,model}},{active:false},{},camera,clock+=100,()=>{},true,night);
+    assert.equal(view.graded,true);
+    return campus.getObjectByName('Doorway view').material.uniforms;
+  };
+  const far=draw(17),day=far.exposure.value;
+  assert.equal(far.picture.value.image.width,768);
+  night=1;
+  assert.ok(draw(13).exposure.value<day);
+  assert.equal(far.picture.value.image.width,768);
+  assert.equal(draw(10).picture.value.image.width,1280);
+  assert.equal(draw(14).picture.value.image.width,1280);
+  assert.equal(draw(.04).exposure.value,1);
+  view.hide();assert.equal(view.graded,false);
 });
 
 test('looking away from the door retains campus glazing, restores state on an interrupted pass and releases the texture',()=>{

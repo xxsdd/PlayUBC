@@ -67,3 +67,37 @@ test('high-quality floor reflection follows the camera, reuses idle views and sk
   assert.equal(frames,4);assert.equal(draws,4);
   pass.dispose();
 });
+
+test('doorway pass reconstructs depth across the tilted near plane and preserves the exterior',()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(61,16/9,.1,320);
+  const output=new T.WebGLRenderTarget(896,504),events=[];
+  camera.setViewOffset(1600,900,50,25,1440,810);
+  const m=camera.projectionMatrix.elements;
+  m[2]=.073;m[6]=-.036;m[10]=-1.013;m[14]=-1.5;
+  let target;
+  const renderer={autoClear:true,setRenderTarget(t){target=t},clearDepth(){events.push('depth')},
+    render(o){
+      if(o===scene){
+        assert.equal(this.autoClear,false);assert.notEqual(target,output);
+        events.push('room');return;
+      }
+      assert.equal(target,output);assert.equal(this.autoClear,true);
+      events.push('finish');
+      const {pixel,tilt,clip,invScale,principal,gloss,daylightLevel}=o.material.uniforms;
+      assert.equal(gloss.value,0);assert.equal(daylightLevel.value,.37);
+      assert.equal(pixel.value.x,1/896);assert.equal(pixel.value.y,1/504);
+      for(const point of [new T.Vector3(-1,1,-3),new T.Vector3(1.4,-.72,-6)]){
+        const ndc=point.clone().applyMatrix4(camera.projectionMatrix);
+        const ray=new T.Vector2(ndc.x,ndc.y).add(principal.value).multiply(invScale.value);
+        const z=clip.value.x/(clip.value.y+tilt.value.dot(ray)-.5*(ndc.z+1));
+        assert.ok(Math.abs(z+point.z)<1e-6);
+      }
+    }};
+  const pass=roomFinish({id:'rec-north',bounds:[-5,-5,5,5]},null,2,renderer);
+  pass.render(scene,camera,output,()=>events.push('campus'),.37);
+  assert.deepEqual(events,['campus','depth','room','finish']);
+  renderer.render=()=>{throw Error('interrupted')};
+  assert.throws(()=>pass.render(scene,camera,output,()=>{}),/interrupted/);
+  assert.equal(renderer.autoClear,true);
+  pass.dispose();output.dispose();
+});
