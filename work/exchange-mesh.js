@@ -168,9 +168,10 @@ function finish(key,labels,site,skins,fixtures){
     Object.assign(shader.uniforms,{terminalNight:night,detailBits:{value:surfaceNoise()}});
     if(pane)shader.uniforms.insideAtlas={value:roomAtlas()};
     const vary='varying vec2 faceST; varying vec3 stageP; varying float skin;\n';
+    const useUV=key!=='wall'||street||!globalThis.__ubcMobile;
     shader.vertexShader=vary+'attribute float finishType;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      stageP=position;faceST=uv;skin=finishType;
+      stageP=position;faceST=${useUV?'uv':'vec2(0.)'};skin=finishType;
     `);
     shader.fragmentShader=vary+`
       uniform float terminalNight;
@@ -610,6 +611,7 @@ function reserveVertices(batch,required){
   if(batch.type.length>=required)return;
   const capacity=Math.max(64,batch.type.length*2,required);
   for(const [key,size] of vertexStreams){
+    if(!batch[key])continue;
     const next=new Float32Array(capacity*size);
     next.set(batch[key]);batch[key]=next;
   }
@@ -660,7 +662,7 @@ export function exchangeBuilder(scene,building){
   function face(points,col,finish='stone',st=null){
     const type=types.indexOf(finish);
     if(type===-1)throw Error('Missing surface '+finish);
-    if(street&&type<=2&&!st)st=wallGradeUV(points,ground);
+    if(!handheld&&street&&type<=2&&!st)st=wallGradeUV(points,ground);
     if(finish==='boxwood')st=leafUV(points);
     if(finish==='gardenTile'||finish==='courtTile')st=tileUV(points,finish==='courtTile');
     const key=finish==='gardenTile'||finish==='courtTile'||finish==='boxwood'?finish:type===20?'maple':type===19?'pond':type<10||type>=17?'wall':type<13?'window':type===14?'light':type===15?'sign':'clear';
@@ -668,7 +670,10 @@ export function exchangeBuilder(scene,building){
     const id=key+(hidden?'-small':'');
     let b=batches.get(id);
     if(!b){
-      b={key,hidden,count:0,p:[],c:[],uv:[],type:[],index:[],rooms:[]};
+      // Opaque walls use a world-space projection. Only street steps
+      // still use authored UVs for their tread/riser joints on phones.
+      const uv=handheld&&key==='wall'&&!street?null:[];
+      b={key,hidden,count:0,p:[],c:[],uv,type:[],index:[],rooms:[]};
       batches.set(id,b);
     }
     const n=b.count;
@@ -683,8 +688,10 @@ export function exchangeBuilder(scene,building){
       b.c[q]=rgb.r;b.c[q+1]=rgb.g;b.c[q+2]=rgb.b;
       if(room)b.rooms.push(...room);
       b.type[i]=type;
-      b.uv[2*i]=st?.[2*j]??+(j===1||j===2);
-      b.uv[2*i+1]=st?.[2*j+1]??+(j>1);
+      if(b.uv){
+        b.uv[2*i]=st?.[2*j]??+(j===1||j===2);
+        b.uv[2*i+1]=st?.[2*j+1]??+(j>1);
+      }
     }
     b.index.push(n,n+1,n+2);
     if(points.length===4)b.index.push(n,n+2,n+3);
@@ -750,6 +757,7 @@ export function exchangeBuilder(scene,building){
       main.count+=trim.count;
       reserveVertices(main,main.count);
       for(const [key,size] of vertexStreams){
+        if(!main[key])continue;
         main[key].set(trim[key].subarray(0,trim.count*size),offset*size);
       }
       main.rooms.push(...trim.rooms);
@@ -759,12 +767,25 @@ export function exchangeBuilder(scene,building){
     const meshes=[],shared=new Map();
     for(const [id,b] of batches){
       const geometry=new T.BufferGeometry();
-      const attr=(k,a,sz)=>geometry.setAttribute(k,new T.Float32BufferAttribute(a.subarray(0,b.count*sz),sz));
-      attr('position',b.p,3);attr('color',b.c,3);attr('uv',b.uv,2);attr('finishType',b.type,1);
+      // The mobile packer reads these temporary streams immediately. Avoid
+      // a second full-size Float32 copy before compacting each attribute.
+      const attr=(k,a,sz)=>{
+        const view=a.subarray(0,b.count*sz);
+        // Position and fractional UVs (atlas labels, leaves and paving)
+        // remain full precision. Don't retain capacity beyond their end.
+        const temporary=handheld&&k!=='position'&&(k!=='uv'||b.key==='wall'||b.key==='window');
+        geometry.setAttribute(k,temporary?new T.BufferAttribute(view,sz):new T.Float32BufferAttribute(view,sz));
+      };
+      attr('position',b.p,3);attr('color',b.c,3);
+      if(b.uv)attr('uv',b.uv,2);
+      attr('finishType',b.type,1);
       if(b.rooms.length)geometry.setAttribute('roomData',new T.Float32BufferAttribute(b.rooms,2));
       geometry.setIndex(b.index);finishShape(geometry);
       if(b.key==='window'||(!handheld&&b.key==='wall'))measureEdges(geometry);
-      if(handheld)compactMobileAttributes(geometry);
+      if(handheld){
+        compactMobileAttributes(geometry,b.key);
+        batches.delete(id);
+      }
       if(!shared.has(b.key))shared.set(b.key,finish(b.key,labels,building[6],skins,fixtures));
       const mesh=new T.Mesh(geometry,shared.get(b.key));
       // Facade vertices are baked in campus coordinates.

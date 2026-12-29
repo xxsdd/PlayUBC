@@ -1,6 +1,8 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {validateRoom,inspectGLB,openFloor,maxBytes,slug}=require('../work/scene-format.mjs');
-const {sites,validLogin}=require('../work/pack-schema.mjs');
+const {sites:packSites,validLogin}=require('../work/pack-schema.mjs');
+const {thresholds}=require('../work/room-sites.js');
+const sites=[...new Set([...packSites,...Object.keys(thresholds)])];
 const root=path.resolve(__dirname,'..'),dir=path.join(root,'scenes');
 const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 function reachable(room){
@@ -55,7 +57,7 @@ function preview(id,output){
   fs.writeFileSync(file,inject(html,[pack.room])+'\n<!--'+fs.readFileSync(path.join(root,'work/node_modules/three/LICENSE'),'utf8')+'-->');
   return {file,stamp:pack.stamp};
 }
-module.exports={catalog,read,preview,inject,reachable,root,dir};
+module.exports={catalog,read,preview,inject,reachable,root,dir,sites};
 if(require.main===module){
   // In pull_request jobs HEAD is the test merge. Compare to its base parent.
   const diff=process.argv.includes('--changed')?require('node:child_process')

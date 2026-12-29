@@ -1,8 +1,7 @@
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const {pathToFileURL}=require('node:url');
-const {root,dir,read,catalog,preview}=require('./scenes.cjs');
-const {sites}=require('../work/pack-schema.mjs');
+const {root,dir,read,catalog,preview,sites}=require('./scenes.cjs');
 const {slug}=require('../work/scene-format.mjs');
 const {starter}=require('./scene-starter.cjs');
 const repo='xxsdd/PlayUBC',output=path.join(root,'outputs/scenes');

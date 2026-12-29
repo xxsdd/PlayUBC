@@ -33,6 +33,7 @@ The first join starts a 600 second round. roundEnd is its absolute deadline in r
 
 ## Walkable interiors v1
 
+- The interior site list includes the public pack sites plus the reviewed building approaches in `work/room-sites.js`. These doors lead directly to representative public interiors and skip unmodelled stairs and corridors. This does not open new community pack sites or change any network or save format. Use `npm run scene -- list` for supported buildings and locally installed scenes.
 - One folder per building at `scenes/<id>/`. The public contract is `scene.json` (id, title, author, site, bounds, spawn, exit, solids, credits) and one self-contained `room.glb`. Units are metres with Y up. Bounds and solid rectangles are [minX,minZ,maxX,maxZ], spawn is [x,z,yaw,pitch] in radians (zero faces +Z), exit is [x,z,radius]. Rectangles include player clearance. See docs/scenes.md for limits.
 - The catalog in the reviewed build ties the GLB to a SHA-256 digest. Accepted models load on entry. No third-party URLs, scripts or external texture files are allowed in a pack. Local previews include their own copy. The walkable campus position stays at the doorway in multiplayer.
 - `?scene=<id>` opens the interior, `?door=<id>` starts at its campus approach. Walk through the threshold or press E to enter. Use E or the indoor exit to leave. `window.ubcCampus.interiors()` returns the public catalog, loading and active IDs and local position. Map travel and returning home cancel a pending entry.

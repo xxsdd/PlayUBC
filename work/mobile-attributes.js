@@ -16,7 +16,7 @@ function pack(geometry,key,size,ArrayType,scale){
       if(dst[i]!==src[i])return;
     }
   }else{
-    const min=ArrayType===Int16Array?-1:0;
+    const min=ArrayType===Int16Array||ArrayType===Int8Array?-1:0;
     for(let i=0;i<src.length;i++){
       const value=src[i];
       if(!(value>=min&&value<=1))return;
@@ -28,10 +28,13 @@ function pack(geometry,key,size,ArrayType,scale){
   geometry.setAttribute(key,packed);
 }
 
-export function compactMobileAttributes(geometry){
+export function compactMobileAttributes(geometry,surface){
   pack(geometry,'finishType',1,Uint8Array,1);
-  pack(geometry,'color',3,Uint16Array,65535);
-  pack(geometry,'normal',3,Int16Array,32767);
+  // Only diffuse masonry, trim and foliage use byte normals and colour.
+  // Reflective surfaces keep the precision needed for narrow highlights.
+  const matte=surface==='wall'||surface==='boxwood'||surface==='maple';
+  pack(geometry,'color',3,matte?Uint8Array:Uint16Array,matte?255:65535);
+  pack(geometry,'normal',3,matte?Int8Array:Int16Array,matte?127:32767);
   pack(geometry,'uv',2,Uint8Array,1);
 }
 
@@ -44,8 +47,8 @@ export function mobileBoxFaces(w,h,d,material){
   const x=Math.abs(w),y=Math.abs(h),z=Math.abs(d);
   const largest=Math.max(x,y,z),area=Math.max(x*y,x*z,y*z);
   // Omit short slivers such as bolts, small handles and fine gratings.
-  if(area<.052||largest<.28)return 0;
+  if(area<.052||largest<.28||area<.12&&largest<2.5)return 0;
   // Keep rails, columns and structural elements readable from both sides.
-  const cutoff=area*.16;
+  const cutoff=area*.3;
   return (y*z>=cutoff?1:0)|(x*z>=cutoff?2:0)|(x*y>=cutoff?4:0);
 }

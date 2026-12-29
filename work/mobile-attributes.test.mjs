@@ -9,8 +9,34 @@ test('phone trim preserves broad faces, rails, structural pieces and emissive de
   assert.equal(mobileBoxFaces(.04,1,2,'metal'),1);
   assert.equal(mobileBoxFaces(2,.04,-1,'wood'),2);
   assert.equal(mobileBoxFaces(.08,5,.08,'steel'),5);
+  assert.equal(mobileBoxFaces(.09,1,.08,'wood'),0);
+  assert.equal(mobileBoxFaces(-.04,2.8,.04,'steel'),5);
   for(const name of ['stone','concrete','glass','light','sign','warmglass','gardenTile'])
     assert.equal(mobileBoxFaces(.01,.06,.05,name),7);
+});
+
+test('phone diffuse batches keep world coordinates, signed normals and special UVs',()=>{
+  for(const surface of ['wall','boxwood','maple','window','clear','pond']){
+    const g=new T.BufferGeometry(),diffuse=['wall','boxwood','maple'].includes(surface);
+    const p=new T.Float32BufferAttribute([521.75,2.02,38.52,597,2.05,44],3);
+    const uv=new T.Float32BufferAttribute([0,-1,.125,.5],2);
+    g.setAttribute('position',p);
+    g.setAttribute('uv',uv);
+    g.setAttribute('normal',new T.Float32BufferAttribute([-.177,-.281,-1,1,.878,.045],3));
+    g.setAttribute('color',new T.Float32BufferAttribute([.78,.109,1,.003,.01,.931],3));
+    const before={...g.attributes};
+    compactMobileAttributes(g,surface);
+    assert.equal(g.attributes.position,p);
+    assert.equal(g.attributes.uv,uv);
+    for(const key of ['normal','color']){
+      const a=g.attributes[key],scale=key==='normal'?(diffuse?127:32767):(diffuse?255:65535);
+      assert.equal(a.array.BYTES_PER_ELEMENT,diffuse?1:2);
+      assert.ok(a.normalized);
+      for(let i=0;i<a.count;i++)for(const read of ['getX','getY','getZ']){
+        assert.ok(Math.abs(a[read](i)-before[key][read](i))<=.50001/scale);
+      }
+    }
+  }
 });
 import {wallShell} from './shader-warmup.js';
 

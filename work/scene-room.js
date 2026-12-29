@@ -2,51 +2,141 @@ import * as T from 'three';
 import {GLTFLoader,RoomEnvironment} from './scene-loader.js';
 import {inspectGLB,move,maxBytes} from './scene-format.mjs';
 
-export async function createRoom(info,signal){
+async function shrink(texture){
+  const image=texture.image;
+  const scale=512/Math.max(image.width,image.height);
+  if(scale>=1||typeof createImageBitmap!=='function')return;
+  const width=Math.max(1,Math.round(image.width*scale)),height=Math.max(1,Math.round(image.height*scale));
+  let small;
+  try{
+    small=await createImageBitmap(image,{resizeWidth:width,resizeHeight:height,
+      colorSpaceConversion:'none',premultiplyAlpha:'none'});
+  }catch{return} // Some browsers do not accept an ImageBitmap as input.
+  if(small.width!==width||small.height!==height){small.close();return}
+  texture.image=small;
+  image.close?.();
+}
+function phoneTextures(parser,signal){
+  // Limit a pack's 24 million source pixels to two concurrent decodes.
+  // Keep the queue local so a stalled decode cannot block the next room.
+  const decoders=[Promise.resolve(),Promise.resolve()];
+  // Different samplers can share a Three.Source. Resize and close it once.
+  const resized=new WeakMap();
+  return {name:'PlayUBCPhoneTextures',loadTexture(index){
+    const job=decoders.shift().then(async()=>{
+      if(signal?.aborted)return null;
+      const texture=await parser.loadTexture(index);
+      if(texture&&!signal?.aborted){
+        if(!resized.has(texture.source))resized.set(texture.source,shrink(texture));
+        await resized.get(texture.source);
+      }
+      return texture;
+    });
+    // The queue must never keep the last room's texture alive.
+    decoders.push(job.then(()=>{},()=>{}));
+    return job;
+  }};
+}
+
+// Return only the scene. Retaining the GLTF parser also retains the raw GLB,
+// the backing buffer copies, material dependencies and source texture cache.
+async function loadModel(info,signal,mobile){
+  signal?.throwIfAborted();
   let data;
   if(info.embedded){
-    const raw=atob(info.embedded);
-    data=new Uint8Array(raw.length);
-    for(let i=0;i<raw.length;i++)data[i]=raw.charCodeAt(i);
+    if(Uint8Array.fromBase64)data=Uint8Array.fromBase64(info.embedded);
+    else{
+      const raw=atob(info.embedded);
+      data=new Uint8Array(raw.length);
+      for(let i=0;i<raw.length;i++)data[i]=raw.charCodeAt(i);
+    }
   }else{
     const url='https://raw.githubusercontent.com/xxsdd/PlayUBC/'+info.revision+'/scenes/'+info.id+'/room.glb';
     const res=await fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
     if(!res.ok||Number(res.headers.get('content-length'))>maxBytes)throw Error('Scene download unavailable');
     data=new Uint8Array(await res.arrayBuffer());
   }
+  signal?.throwIfAborted();
   inspectGLB(data);
   const hash=await crypto.subtle.digest('SHA-256',data);
   if(Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('')!==info.sha256)throw Error('Unexpected scene digest');
   signal?.throwIfAborted();
   const manager=new T.LoadingManager();
   manager.setURLModifier(url=>{if(!url.startsWith('blob:'))throw Error('Embedded images only');return url});
-  const gltf=await new GLTFLoader(manager).parseAsync(data.buffer,'');
+  // Three revokes successful blob loads but the error path still owns a URL.
+  manager.onError=url=>{if(url.startsWith('blob:'))URL.revokeObjectURL(url)};
+  const loader=new GLTFLoader(manager);
+  if(mobile)loader.register(parser=>phoneTextures(parser,signal));
+  return (await loader.parseAsync(data.buffer,'')).scene;
+}
+
+export async function createRoom(info,signal){
+  const mobile=!!globalThis.__ubcMobile;
+  const model=await loadModel(info,signal,mobile);
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.06,320);
-  scene.background=new T.Color(0xdbeafa);scene.add(gltf.scene);
+  scene.background=new T.Color(0xdbeafa);scene.add(model);
   const at=info.spawn.slice(0,2);
   const key=new T.DirectionalLight(0xfff2dc,1.48);
   key.position.set(-9,14,9);key.castShadow=true;
   Object.assign(key.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:.1,far:65});
   key.shadow.camera.updateProjectionMatrix();
-  key.shadow.mapSize.set(1536,1536);key.shadow.normalBias=.024;
+  const size=mobile?512:1536;
+  key.shadow.mapSize.set(size,size);key.shadow.normalBias=.024;
+  // The room format permits static geometry only. Camera movement does not
+  // change this shadow, so render it once per graphics context on phones.
+  if(mobile){key.shadow.autoUpdate=false;key.shadow.needsUpdate=true}
   scene.add(new T.HemisphereLight(0xfffaff,0xd6bca7,1.21),key,key.target);
-  const geometries=new Set(),materials=new Set(),textures=new Set();
-  gltf.scene.traverse(o=>{
+  const geometries=new Set(),materials=new Set(),textures=new Set(),depths=new Map();
+  model.traverse(o=>{
     if(!o.isMesh)return;
     geometries.add(o.geometry);
     o.receiveShadow=true;
     o.castShadow=o.geometry.boundingSphere?.radius<3;
+    // The renderer reuses its default shadow material across scenes. Its
+    // uniforms must not retain a room bitmap after we close it on exit.
+    if(o.castShadow){
+      if(!depths.has(o.material)){
+        const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
+        depths.set(o.material,depth);
+        materials.add(depth);
+      }
+      o.customDepthMaterial=depths.get(o.material);
+    }
     for(const m of [o.material].flat()){
       materials.add(m);for(const k of Object.values(m))if(k?.isTexture)textures.add(k);
     }
   });
-  let reflection,disposed=false;
+  let reflection,canvas,disposed=false;
+  // Detach Three's old GPU dispose handlers while the context is lost.
+  // After restoration those handles belong to a different context. Keep
+  // source pixels and geometry data for re-upload on the next render.
+  function releaseGraphics(){
+    model.traverse(o=>{if(o.isInstancedMesh)o.dispose()});
+    for(const t of textures)t.dispose();
+    for(const g of geometries)g.dispose();
+    for(const m of materials)m.dispose();
+    scene.environment=null;
+    reflection?.dispose();reflection=null;
+    key.shadow.dispose();key.shadow.map=key.shadow.mapPass=null;
+    key.shadow.needsUpdate=true;
+  }
   function render(renderer,aspect,yaw,pitch,bob=0){
-    if(!reflection){
+    if(disposed||renderer.getContext().isContextLost())return;
+    if(!canvas){
+      canvas=renderer.domElement;
+      canvas.addEventListener('webglcontextlost',releaseGraphics);
+    }
+    if(!reflection&&(!mobile||renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float'))){
       const generator=new T.PMREMGenerator(renderer),env=new RoomEnvironment();
-      reflection=generator.fromScene(env,.035);
-      scene.environment=reflection.texture;scene.environmentIntensity=.58;
-      env.dispose();generator.dispose();
+      try{
+        reflection=generator.fromScene(env,.035,.1,100,{size:mobile?64:256});
+        scene.environment=reflection.texture;scene.environmentIntensity=.58;
+      }finally{
+        // RoomEnvironment.dispose() releases geometry and materials only.
+        // Its six-box InstancedMesh owns a separate GPU matrix buffer.
+        env.traverse(o=>{if(o.isInstancedMesh)o.dispose()});
+        env.dispose();generator.dispose();
+      }
     }
     camera.aspect=aspect;camera.fov=2*Math.atan(1.04/Math.max(1.14,aspect))*180/Math.PI;camera.updateProjectionMatrix();
     camera.position.set(at[0],1.63+bob,at[1]);camera.rotation.set(pitch,yaw-Math.PI,0,'YXZ');
@@ -55,11 +145,12 @@ export async function createRoom(info,signal){
   function dispose(){
     if(disposed)return;
     disposed=true;
-    gltf.scene.traverse(o=>{if(o.isInstancedMesh)o.dispose()});
-    for(const t of textures){t.dispose();t.image?.close?.()}
-    for(const g of geometries)g.dispose();
-    for(const m of materials)m.dispose();
-    key.shadow.dispose();reflection?.dispose();scene.clear();
+    canvas?.removeEventListener('webglcontextlost',releaseGraphics);
+    releaseGraphics();
+    const images=new Set(Array.from(textures,t=>t.image));
+    for(const image of images)image?.close?.();
+    scene.clear();
   }
+  if(signal?.aborted){dispose();signal.throwIfAborted()}
   return {info,at,render,dispose,move:(x,z)=>move(info,at,x,z)};
 }

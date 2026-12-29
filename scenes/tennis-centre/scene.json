@@ -1,0 +1,38 @@
+{
+ "id": "tennis-centre",
+ "title": "UBC Tennis Centre Courts 6 and 7",
+ "site": "UBC Tennis Centre",
+ "author": "xxsdd",
+ "spawn": [
+  1.3,
+  13.4,
+  3.481592653589793,
+  0.08
+ ],
+ "exit": [
+  0,
+  16,
+  0.97
+ ],
+ "bounds": [
+  -16.52,
+  -16.52,
+  16.52,
+  16.52
+ ],
+ "solids": [
+  [
+   -15.15,
+   -0.295,
+   -2.05,
+   0.295
+  ],
+  [
+   2.05,
+   -0.295,
+   15.15,
+   0.295
+  ]
+ ],
+ "credits": "PlayUBC original procedural geometry and finishes. Court pair in the 5-8 bank, main level. Approximate public interior, not surveyed. Reference: https://recreation.ubc.ca/wp-content/uploads/2019/11/2_TENNIS-CENTRE-Map.pdf"
+}

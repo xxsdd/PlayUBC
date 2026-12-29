@@ -43,7 +43,7 @@ export function controls(nav,buttons,select,settingsIds){
   dest.append(icon('pin'),places,count,select);nav.append(dest);
   const gameplay=Array.from(nav.children);
   let current=null;
-  return ({mode,mapMode,editing,choices=null,commands=null,bindSkills,speed:kmh,count:n,total,tip:msg,settingsOpen,tier,audio,online,boost})=>{
+  return ({mode,mapMode,inside=false,editing,choices=null,commands=null,bindSkills,speed:kmh,count:n,total,tip:msg,settingsOpen,tier,audio,online,boost})=>{
     const options=choices||commands;
     if(current!==options){
       current=options;
@@ -82,7 +82,7 @@ export function controls(nav,buttons,select,settingsIds){
       const inSettings=settingsIds.has(id);
       // On small screens the stick already boosts and the bike supports both swipes.
       const redundant=compact&&['boost','moto','ferrari'].includes(id);
-      const hidden=inSettings!==settingsOpen||redundant||(id==='interact'&&mode==='walk')||(id==='chat'&&!online);
+      const hidden=inSettings!==settingsOpen||redundant||(id==='interact'&&mode==='walk'&&!inside)||(id==='chat'&&!online);
       if(b.hidden!==hidden)b.hidden=hidden;
       const hint=b.querySelector('kbd');
       const noKey=!hint.textContent||(!inSettings&&width<1250&&id!=='chat'&&id!=='settings');

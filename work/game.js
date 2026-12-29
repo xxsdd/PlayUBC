@@ -284,7 +284,8 @@ function travelTo(p,lookAt,name,selection=name,onFoot=false){
 }
 function teleportPlace(id){
   if(id===cafeName+' 星巴克')id=cafeName;
-  const target=landmarks.get(id);return !!target&&travelTo(target.pos,target.center,target.name??id);
+  const target=landmarks.get(id);
+  return !!target&&travelTo(target.pos,target.center,target.name??id,target.name??id,target.kind==='interior');
 }
 function teleportPoint(x,z){
   const pos=landingPoint(x,z);return !!pos&&travelTo(pos,null,nearestStreet(pos),mapSelection([x,z],views,district));
@@ -769,7 +770,11 @@ function frame(now){
     }else camera.position.set(player.p[0],ground(...player.p)+(overviewPosition?viewHeight:studyView?.opticalHeight&&Math.hypot(player.p[0]-studyView.x,player.p[1]-studyView.z)<.02?studyView.opticalHeight:1.65)+(walking?Math.sin(bob)*.045:0),player.p[1]);
   }
   let localSky=skyReadout;
-  if(!mapMode){
+  // The room has its own camera and lights. Keep the clock, audio and room
+  // network in sync without streaming invisible street geometry or vehicles.
+  const inside=!!interiors.room&&!mapMode&&!loadingQuality&&!firstCampusFrame;
+  if(inside)sound.ambience(player,currentBuses,nightUniform.value,0,true);
+  if(!mapMode&&!inside){
   walkWeight=T.MathUtils.damp(walkWeight,walking?1:0,17,dt);
   walker.group.visible=thirdPerson()&&player.mode==='walk'&&!mapMode;
   if(walker.group.visible||arena.active&&!mapMode){
@@ -811,15 +816,17 @@ function frame(now){
   drawMotor(player,mapMode,thirdPerson(),dt);
   updateContact(player,!mapMode&&thirdPerson()&&(player.mode!=='walk'||walker.group.visible));
   }
-  westGrove.update(scene,camera.position,mapMode);
-  if(!mapMode&&!studyView)westFleet(currentBuses,camera.position);
+  if(!inside)westGrove.update(scene,camera.position,mapMode);
+  if(!inside&&!mapMode&&!studyView)westFleet(currentBuses,camera.position);
   skyReadout=localSky;
   if(!firstCampusFrame&&!room.choosing)sound.music(nightUniform.value===1);
   if(!firstCampusFrame)room.poll(performance.now());
   room.animate(dt,camera,thirdPerson()&&!mapMode,app.clientHeight);
-  arena.draw(mapMode,room.peers);
-  fireworks.draw(now/1000,camera,renderer.domElement.height);
-  if(!mapMode){
+  if(!inside){
+    arena.draw(mapMode,room.peers);
+    fireworks.draw(now/1000,camera,renderer.domElement.height);
+  }
+  if(!mapMode&&!inside){
   updateLadner(localSky.split(' ')[0],nightUniform.value);
   updateExchange(mapMode,camera.position,nightUniform.value,player);
   trafficEpoch??=now;updateJunction(10+(network?time:(now-trafficEpoch)/1000),mapMode,camera.position,nightUniform.value);
@@ -840,7 +847,7 @@ function frame(now){
     const announcing=playing&&!arena.active&&!arena.prompt&&now<arrivalUntil;
     arrival.classList.toggle('show',announcing);
     const hint=chat.status(now<noticeUntil&&notice!==currentName?notice:guidance.split('  |  ')[0]);
-    hud({mode:player.mode,mapMode,editing:chat.naming,choices:chat.choices||arena.choices,commands:arena.commands,bindSkills:arena.bindSkills,settingsOpen,
+    hud({mode:player.mode,mapMode,inside:interiors.busy,editing:chat.naming,choices:chat.choices||arena.choices,commands:arena.commands,bindSkills:arena.bindSkills,settingsOpen,
       tier:quality.active==='ultra'?'high':quality.active,audio:sound.enabled,online:room.online!==null,
       boost:boostPointer!==null||boosting()&&(held.has('KeyW')||held.has('ArrowUp')||stick.forward>.1),
       speed:Math.round(Math.abs(player.speed)*3.6),count:visited.size,total:featuredPlaces.size,
