@@ -90,7 +90,6 @@ export function roomInput(room,app,summary,isMap,pause,enterPlay){
     if(isMap()||editing||(room.online===null&&!(room.choosing&&mode==='name')))return;
     endPreview();
     pause();
-    app.classList.add('pointer');
     editing=mode;
     if(mode==='chat'){
       showUntil=0;
@@ -130,10 +129,9 @@ export function roomInput(room,app,summary,isMap,pause,enterPlay){
     if(editing==='name'){
       const raw=field.textContent.trim();
       finish();app.focus();
-      if(!room.choosing)app.classList.remove('pointer');
       if(!raw)return;
       if(!room.setNickname(raw))feedback('N  ·  1–16');
-      else {app.classList.remove('pointer');enterPlay()}
+      else enterPlay?.();
       return;
     }
     const raw=input.value.trim();
@@ -176,8 +174,8 @@ export function roomInput(room,app,summary,isMap,pause,enterPlay){
     if(isMap())return;
     finish();
     if(room.joinGuest()){
-      app.focus();app.classList.remove('pointer');
-      enterPlay();
+      app.focus();
+      enterPlay?.();
     }
   }
   const choices=[
@@ -211,7 +209,7 @@ export function roomInput(room,app,summary,isMap,pause,enterPlay){
         e.preventDefault();
         if(enter&&!e.repeat&&performance.now()-lastComposition>100)submit();
         else if(!enter&&editing==='feedback'){finish();app.focus();}
-        else if(!enter){draft='';finish();app.focus();if(!room.choosing)app.classList.remove('pointer');}
+        else if(!enter){draft='';finish();app.focus();}
       }
       return;
     }

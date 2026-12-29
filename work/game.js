@@ -4,6 +4,10 @@ import {westGrove} from './west-trees.js';
 import {westSchedule} from './campus-timetable.js';
 import {serviceEngine,transitMeshes,campusBoard} from './campus-shuttle.js';
 import {sceneDoors} from './scene-doors.js';
+import {addEntryPortals} from './entry-portals.js';
+import {doorView} from './door-view.js';
+import {tourFlight} from './tour-flight.js';
+import {inside as withinRing} from './simulation.js';
 import {installCommunity} from './community.js';
 import ui from './en-CA.cjs';
 import {connectGuide} from './guide-data.js';
@@ -43,6 +47,7 @@ import {updateStreetShadow} from './local-street-light.js';
 import {observeLightingFrame,lightingBudget,updateFinishQuality} from './lighting-budget.js';
 import {isPhone,qualityControl} from './quality.mjs';
 import {framePace} from './frame-pace.js';
+import {phoneSurface} from './phone-surface.js';
 import {thumbstick,walkAxes} from './play-input.mjs';
 import {sunlight,nightUniform} from './sun.js';
 import {addJunction} from './junction.js';
@@ -90,6 +95,7 @@ const updateExchange=addExchangeRoute(scene);
 const localLights=collectLocalLights(scene);
 const updateLadner=ladnerClock(scene);
 const player=initPlayer(),held=new Set(),pointers=new Map();
+const drone=tourFlight(player,world,canWalk,withinRing,ground);
 const community=installCommunity(scene,player);
 const jump=jumpMotion();
 function land(){jump.reset();player.jumpHeight=0;}
@@ -113,7 +119,7 @@ if(studyView){
 let active=false,time=studyView?.transitTime??0,mapMode=false,clockOffset=0,network=false,elapsed=0,notice='',noticeUntil=0,sessionStarted=false;
 let currentBuses=[],lastFrame=performance.now(),bob=0,walkWeight=0;
 let chase=true,walkChase=false,atlasZoom=1,atlasFocus=null;
-const thirdPerson=()=>!player.ride&&(player.mode==='walk'?walkChase:chase);
+const thirdPerson=()=>!drone.active&&!player.ride&&(player.mode==='walk'?walkChase:chase);
 const sound=gameAudio(preferences);
 function viewHeading(){
   const tour=thirdPerson()?(studyView?.round?ringsRoute.turn(player,studyView):southRoute.tourTurn(player,studyView)):0;
@@ -134,9 +140,8 @@ bindings.push(['sound','K',ui.sound],...extras,['return','Escape',ui.back]);
 const settingsIds=new Set([...tiers,'sound',...extras.map(([id])=>id),'return']);
 let settingsOpen=false,loadingQuality=false,qualityFrame=0,qualityStarted=0;
 function toggleSettings(){
-  mouse.release();chat.suspend();stopInput();
+  chat.suspend();stopInput();
   settingsOpen=!settingsOpen;
-  app.classList.toggle('pointer',settingsOpen);
   lastStatusTick=-Infinity;
 }
 let boostPointer=null;
@@ -144,11 +149,9 @@ function boosting(){return boostPointer!==null||held.has('ShiftLeft')||held.has(
 function message(s,secs=4){notice=s;noticeUntil=performance.now()+secs*1000;}
 function wake(){active=true;sessionStarted=true;}
 function overview(){
-  mouse.release();
   chat.suspend();
   stopInput();
   mapTouches.clear();mapGesture=null;
-  app.classList.remove('pointer');
   mapMode=!mapMode;app.classList.toggle('navigating',mapMode);
   if(mapMode){const near=inJunction(...player.p,175);atlasZoom=near?14:1;atlasFocus=near?player.p.slice():null;}
   if(mapMode&&exchangeRide){
@@ -176,6 +179,10 @@ function act(id){
   }
   if(id==='chat'){chat.openChat();return}
   if(id==='interact'&&!mapMode&&interiors.interact())return;
+  if(drone.active){
+    if(id==='map'||id==='home')switchFlight();
+    else return;
+  }
   if(id==='home'||id==='map')interiors.leave();
   if(interiors.busy)return;
   wake();
@@ -265,6 +272,7 @@ function resetArrival(selection){
 }
 function travelTo(p,lookAt,name,selection=name,onFoot=false){
   if(arena.active||arena.prompt)return false;
+  if(drone.active)switchFlight();
   if(edgeDistance(...p)<.35){p=outsidePoint(...p);lookAt=CENTER;onFoot=true;}
   interiors.leave();
   if(!relocate(player,p,lookAt))return false;
@@ -283,7 +291,8 @@ function travelTo(p,lookAt,name,selection=name,onFoot=false){
 }
 function teleportPlace(id){
   if(id===cafeName+' 星巴克')id=cafeName;
-  const target=landmarks.get(id);return !!target&&travelTo(target.pos,target.center,target.name??id);
+  const target=landmarks.get(id);
+  return !!target&&travelTo(target.pos,target.center,target.name??id,target.name??id,target.kind==='interior');
 }
 function teleportPoint(x,z){
   const pos=landingPoint(x,z);return !!pos&&travelTo(pos,null,nearestStreet(pos),mapSelection([x,z],views,district));
@@ -292,6 +301,7 @@ actions.append(places);places.onchange=()=>{teleportPlace(places.value);places.s
 const featuredPlaces=new Set(landmarks.keys());
 const touch=phone?globalThis.PlayUBCTouch?.install({
   actions,look,stick,jump:()=>{
+    if(drone.active)return;
     if(!player.ride&&!interiors.busy&&!arena.active&&!arena.prompt&&!settingsOpen&&!mapMode&&
        !room.choosing&&!chat.editing&&!loadingQuality&&jump.start(player.mode))wake();
   }
@@ -420,15 +430,20 @@ function mapAnchor(anchor,x,y,zoom){
   if(zoom===1)atlasFocus=null;resize();
 }
 function stopInput(){
+  mouse.release();
   touch?.cancel();
   boostPointer=null;
   arena.drop();
   held.clear();pointers.clear();stick.end();mapTouches.clear();mapGesture=null;
 }
-resize();window.addEventListener('resize',()=>{stopInput();resize()});
-function leaveGame(){mouse.release();stopInput()}
-window.addEventListener('blur',leaveGame);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)leaveGame()});
+const pocket=display.stats.mobile?phoneSurface(display.source,stopInput):null;
+resize();window.addEventListener('resize',()=>{
+  stopInput();
+  if(pocket)pocket.request(performance.now());
+  else resize();
+});
+window.addEventListener('blur',stopInput);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopInput()});
 app.addEventListener('wheel',e=>{if(!mapMode)return;e.preventDefault();
   mapAnchor(mapAt(e.clientX,e.clientY),e.clientX,e.clientY,clamp(atlasZoom*Math.exp(-e.deltaY*.002),1,52));
 },{passive:false});
@@ -439,7 +454,7 @@ for(const [id,key] of bindings)if(/^[A-Z]$/.test(key))keyboard['Key'+key]=id;
 addEventListener('keydown',e=>{
   if(room.choosing||loadingQuality||firstCampusFrame)return;
   if(e.code==='Escape'){
-    if(e.repeat||e.isComposing||panelOpen()||mouse.justEscaped())return;
+    if(e.repeat||e.isComposing||panelOpen())return;
     if(arena.escape()){e.preventDefault();return}
     if(mapMode)overview();
     else toggleSettings();
@@ -448,6 +463,15 @@ addEventListener('keydown',e=>{
   if(e.target.closest?.('select,input,textarea,[contenteditable=true]'))return;
   if(settingsOpen&&e.code!=='KeyK')return;
   if(arena.inputs(e)){e.preventDefault();return}
+  if(!mapMode&&!arena.active&&!arena.prompt&&!chat.editing&&!e.isComposing&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+    if(e.code==='KeyJ'&&!player.ride&&player.mode==='walk'){
+      if(!e.repeat&&!memorial.open)switchFlight();
+      e.preventDefault();return;
+    }
+    if(drone.active&&['Space','KeyQ'].includes(e.code)){
+      held.add(e.code);wake();e.preventDefault();return;
+    }
+  }
   if(e.code==='Space'||e.key===' '){
     if(interiors.busy||mapMode||player.ride||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||
        e.target.closest?.('button,select,[contenteditable]'))return;
@@ -462,24 +486,24 @@ addEventListener('keydown',e=>{
   if(keyboard[e.code]&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();if(!e.repeat&&(!mapMode||!powered(keyboard[e.code])))act(keyboard[e.code]);return;}
   if(['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','ShiftRight'].includes(e.code)){
     if(mapMode)return;
-    if(!e.repeat&&!e.code.startsWith('Shift')&&!e.ctrlKey&&!e.altKey&&!e.metaKey)mouse.request();
-    app.classList.remove("pointer");wake();e.preventDefault();held.add(e.code);
+    wake();e.preventDefault();held.add(e.code);
   }
 });addEventListener('keyup',e=>{held.delete(e.code);if(e.code==='Tab')arena.press('score',false)});
 function look(dx,dy){
   if(powered(player.mode))rotateMotor(player,-dx*.003);
   else player.yaw-=dx*.003;
-  player.pitch=clamp(player.pitch-dy*.0027,-1.05,1.05);
+  const limit=drone.active?1.51:1.05;
+  player.pitch=clamp(player.pitch-dy*.0027,-limit,limit);
 }
 app.addEventListener('contextmenu',e=>e.preventDefault());
 const mouse=mouseLook(app,{
-  enabled:!phone,turn:look,onEscape:()=>{if(!arena.escape())toggleSettings()},
+  enabled:!phone,turn:look,aiming:()=>arena.active,
   playing:()=>!memorial.open&&!arena.prompt&&!mapMode&&!room.choosing&&!chat.editing&&!settingsOpen&&!loadingQuality&&
     !app.hasAttribute('aria-busy')&&!panelOpen()
 });
 app.addEventListener('pointerdown',e=>{
   if(room.choosing||arena.prompt||chat.editing||settingsOpen||app.hasAttribute('aria-busy'))return;
-  app.classList.remove("pointer");wake();app.focus();
+  wake();app.focus();
   if(mapMode){
     if(e.button!==0)return;
     app.setPointerCapture(e.pointerId);mapTouches.set(e.pointerId,[e.clientX,e.clientY]);
@@ -490,9 +514,8 @@ app.addEventListener('pointerdown',e=>{
   }
   if(e.pointerType==='mouse'&&e.button!==0&&e.button!==2)return;
   if(e.pointerType==='mouse'){
-    mouse.track(e);
+    mouse.begin(e);
     if(arena.active)arena.press(e.button===2?'guard':'bolt',true);
-    if(e.button===0)mouse.request();
     return;
   }
   app.setPointerCapture(e.pointerId);
@@ -515,7 +538,12 @@ app.addEventListener('pointermove',e=>{
   if(stick.move(e.pointerId,e.clientX,e.clientY))return;
   const p=pointers.get(e.pointerId);if(!p)return;look(e.clientX-p.x,e.clientY-p.y);p.x=e.clientX;p.y=e.clientY;
 });
-addEventListener('mouseup',e=>{if(arena.active)arena.press(e.button===2?'guard':'bolt',false)});
+addEventListener('mouseup',e=>{if(arena.active&&(e.button===0||e.button===2))arena.press(e.button===2?'guard':'bolt',false)});
+app.addEventListener('pointerleave',e=>{
+  if(e.pointerType==='mouse'&&arena.active){
+    arena.press('bolt',false);arena.press('guard',false);
+  }
+});
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])app.addEventListener(ev,e=>{
   if(arena.active&&e.pointerType==='mouse'&&ev==='pointercancel')arena.drop();
   stick.end(e.pointerId);pointers.delete(e.pointerId);
@@ -535,6 +563,12 @@ function stepWalk(dt){
   let forward=Number(held.has('KeyW')||held.has('ArrowUp')||boostPointer!==null)-Number(held.has('KeyS')||held.has('ArrowDown'));
   let left=Number(held.has('KeyA'))-Number(held.has('KeyD'));
   const sprint=boosting();
+  if(drone.active){
+    if(stick.active){left=stick.left;forward=stick.forward}
+    const vertical=Number(held.has('Space'))-Number(held.has('KeyQ'));
+    if(!chat.editing&&!room.choosing&&!firstCampusFrame)drone.advance(dt,forward,left,vertical,sprint,interiors);
+    return false;
+  }
   if(arena.active){
     if(stick.active){left=stick.left;forward=stick.forward}
     const v=(arena.guarding?3.1:6.2)*dt/Math.max(1,Math.hypot(left,forward)),s=Math.sin(player.yaw),c=Math.cos(player.yaw);
@@ -567,18 +601,19 @@ function stepWalk(dt){
 }
 let lastStatusTick=-1;
 const arena=arenaPlay({scene,player,camera,walker,student,app,held,stick,sound,land,jadeArt,deck:document.getElementById('jade-deck'),view:thirdPerson,
-  stop:leaveGame,setView:v=>{walkChase=v},invalidate:()=>{lastStatusTick=-Infinity;arrivalUntil=0},
+  stop:stopInput,setView:v=>{walkChase=v},invalidate:()=>{lastStatusTick=-Infinity;arrivalUntil=0},
   jump:()=>jump.start('walk')});
 const fireworks=campusFireworks(scene,sound);
-const room=campusRoom(scene,bikes,()=>({
-  x:player.p[0],y:support(...player.p)+player.jumpHeight,z:player.p[1],
-  yaw:player.yaw,pitch:player.pitch,mode:player.mode
-}),fireworks,offset=>{
+const room=campusRoom(scene,bikes,()=>{
+  const body=drone.body;
+  return {x:body.p[0],y:support(...body.p)+player.jumpHeight,z:body.p[1],
+    yaw:body.yaw,pitch:body.pitch,mode:body.mode};
+},fireworks,offset=>{
   if(offset===null){network=false;return;}
   clockOffset=!network||Math.abs(offset-clockOffset)>1?offset:clockOffset+(offset-clockOffset)*.18;
   network=true;
 },arena);
-let skyReadout='',street='',streetOrigin=null;
+let skyReadout='',street='',streetOrigin=null,indoorMinute=-1;
 function snapshot(){
   return {...room.snapshot(),arena:arena.snapshot(),jumpHeight:player.jumpHeight,position:player.p.slice(),heading:player.yaw,viewHeading:viewHeading(),mode:player.mode,ride:player.ride,clock:skyReadout.split(' ')[0],
     phase:skyReadout.split(' ')[1],preview:nightRide,street,mapOpen:mapMode,
@@ -589,7 +624,7 @@ function setQuality(mode){
   if(loadingQuality||!tiers.includes(mode))return false;
   if(lightingBudget.quality===mode)return true;
   if(!app.hasAttribute('aria-busy')&&!mapMode){
-    mouse.release();chat.suspend();stopInput();loadingQuality=true;qualityStarted=performance.now();
+    chat.suspend();stopInput();loadingQuality=true;qualityStarted=performance.now();
     room.setLoading(true);
     app.dispatchEvent(new Event('campus-reload'));
     stage(14,qualityLabels[mode]);
@@ -622,11 +657,11 @@ const clockSummary=clockSlot?.parentElement.querySelector('small');
 const campusLabel=clockSummary?.textContent;
 const onlineSlot=document.querySelector('[data-ubc-online]');
 onlineSlot.parentElement.addEventListener('click',()=>clockSummary.click());
-const chat=roomInput(room,app,clockSummary,()=>arena.prompt||mapMode||settingsOpen||loadingQuality||firstCampusFrame,leaveGame,touch?touch.enter:mouse.request);
+const chat=roomInput(room,app,clockSummary,()=>arena.prompt||mapMode||settingsOpen||loadingQuality||firstCampusFrame,stopInput,touch?.enter);
 const memorial=installMemorial(scene,terrain,player,()=>!firstCampusFrame&&!room.choosing&&!mapMode&&
-  !chat.editing&&!settingsOpen&&!loadingQuality&&!interiors.busy&&!arena.active&&!arena.prompt&&!player.ride&&!panelOpen(),leaveGame);
+  !chat.editing&&!settingsOpen&&!loadingQuality&&!interiors.busy&&!drone.active&&!arena.active&&!arena.prompt&&!player.ride&&!panelOpen(),stopInput);
 
-if(room.choosing)app.classList.add('pointer');
+app.classList.add('pointer');
 const roomLabel=count=>count===null?'':ui.online(count);
 const miniSlot=document.querySelector('canvas[data-ubc-minimap]');
 const locator=document.querySelector('.locator'),panel=document.querySelector('.map-panel'),search=panel.querySelector('input'),hits=panel.querySelector('[data-hits]'),streetSlot=locator.querySelector('[data-street]');
@@ -654,7 +689,20 @@ new ResizeObserver(([entry])=>{
   arrival.style.setProperty('--controls-height',entry.contentRect.height+'px');
 }).observe(actions.parentElement);
 let where,selectedArrival=null,cueYaw=0;
-const interiors=sceneDoors(player,()=>{stopInput();land();walkChase=false;where=null;selectedArrival=null},message);
+const queryTour=new URLSearchParams(location.search);
+const launchTour=queryTour.get('drone')==='1'&&!player.ride&&player.mode==='walk'&&!studyView&&!nightRide;
+if(launchTour)walkChase=drone.toggle(walkChase);
+const interiors=sceneDoors(player,()=>{stopInput();land();walkChase=false;where=null;selectedArrival=null},message,drone);
+if(launchTour&&queryTour.has('door'))Object.assign(drone.body,{p:player.p.slice(),yaw:player.yaw,pitch:player.pitch});
+const updatePortals=addEntryPortals(scene,interiors.doors,ground,nightUniform);
+const doorway=doorView(renderer,scene,ground,phone);
+function switchFlight(){
+  stopInput();land();overviewPosition=null;
+  if(drone.active){doorway.hide();interiors.leave()}
+  else interiors.room?.enableFlight();
+  walkChase=drone.toggle(walkChase);
+  wake();
+}
 for(const {from,yaw,room:r} of interiors.doors){
   landmarks.set('scene-'+r.id,{name:r.title,pos:from,center:[from[0]+Math.sin(yaw),from[1]+Math.cos(yaw)],kind:'interior'});
 }
@@ -673,6 +721,9 @@ function showLocation(now){
   // A viewpoint can be on the opposite sidewalk from its destination.
   // Prefer the chosen label until the player leaves the landing area.
   title=frontageLabel(where,cueYaw)||title;
+  const entrance=interiors.doors.find(d=>dist(where,d.from)<14&&Math.cos(cueYaw-d.yaw)>.5&&
+    Math.abs((where[0]-d.from[0])*Math.cos(d.yaw)-(where[1]-d.from[1])*Math.sin(d.yaw))<5.8);
+  if(entrance)title=entrance.room.site;
   if(selectedArrival){title=selectedArrival.title;caption=street}
   title=title||street||'UBC Vancouver';
   if(interiors.room){title=interiors.room.info.title;caption='@'+interiors.room.info.author}
@@ -710,7 +761,17 @@ const renderCampus=campusRenderer(renderer,scene,camera,display,quality,fraction
   if(percent>warmPercent)stage(warmPercent=percent,ui.lighting);
 });
 function frame(now){
-  if(!pace.due(now,!firstCampusFrame&&!loadingQuality&&!mapMode&&!interiors.room&&!document.hidden)){
+  if(pocket){
+    if(pocket.lost||document.hidden){
+      // Preserve the room heartbeat while the browser restores WebGL.
+      if(!firstCampusFrame&&!document.hidden)room.poll(now);
+      lastFrame=now;
+      requestAnimationFrame(frame);
+      return;
+    }
+    pocket.flush(now,resize);
+  }
+  if(!pace.due(now,!firstCampusFrame&&!loadingQuality&&!mapMode&&!document.hidden,!!interiors.room)){
     requestAnimationFrame(frame);return;
   }
   const frameStart=performance.now();
@@ -734,18 +795,20 @@ function frame(now){
   else currentBuses=westTime.tick(now);
   const distance=memorial.open?0:stepWalk(dt)||0,walking=distance>0;
   memorial.update();
-  arena.tick(!memorial.open&&!firstCampusFrame&&!mapMode&&!room.choosing&&!chat.editing&&!settingsOpen&&!loadingQuality&&!interiors.busy);
+  arena.tick(!drone.active&&!memorial.open&&!firstCampusFrame&&!mapMode&&!room.choosing&&!chat.editing&&!settingsOpen&&!loadingQuality&&!interiors.busy);
   if(overviewPosition&&(dist(overviewPosition,player.p)>.01||player.mode!=='walk'))overviewPosition=null;
   // A longer lens for the elevation from across the pool. Keep the whole
   // front in view on narrow screens. Walking immediately releases the lens.
   const elevationZoom=overviewPosition&&Number(picker.value)===340&&!studyView
     ?Math.min(2.43,1.66*camera.aspect):1;
   if(camera.zoom!==elevationZoom){camera.zoom=elevationZoom;camera.updateProjectionMatrix();}
-  community.step(now/1000,!room.choosing&&!firstCampusFrame&&!loadingQuality&&!settingsOpen&&!chat.editing,mapMode,message);
+  community.step(now/1000,!drone.active&&!room.choosing&&!firstCampusFrame&&!loadingQuality&&!settingsOpen&&!chat.editing,mapMode,message);
   player.jumpHeight=jump.step(dt);
   sound.update(player,mapMode||settingsOpen||loadingQuality,distance,boosting(),driveInput,motorImpact,chase,dt);
   if(!arena.active||mapMode){
-    if(player.mode==='ferrari'){
+    if(drone.active){
+      camera.position.set(player.p[0],ground(...player.p)+drone.height,player.p[1]);
+    }else if(player.mode==='ferrari'){
       const x=player.p[0]+Math.sin(player.yaw),z=player.p[1]+Math.cos(player.yaw);
       camera.position.set(x,support(x,z)+1.13,z);
     }else if(player.mode!=='walk'){
@@ -753,7 +816,20 @@ function frame(now){
     }else camera.position.set(player.p[0],ground(...player.p)+(overviewPosition?viewHeight:studyView?.opticalHeight&&Math.hypot(player.p[0]-studyView.x,player.p[1]-studyView.z)<.02?studyView.opticalHeight:1.65)+(walking?Math.sin(bob)*.045:0),player.p[1]);
   }
   let localSky=skyReadout;
-  if(!mapMode){
+  // The room has its own camera and lights. Keep the clock, audio and room
+  // network in sync without streaming invisible street geometry or vehicles.
+  const inside=!!interiors.room&&!mapMode&&!loadingQuality&&!firstCampusFrame;
+  if(inside){
+    // Keep the campus reflected in the glass on the same clock, including
+    // a day/night switch made while the pilot is still in the room.
+    const minute=Math.floor(westTime.date.getTime()/60000);
+    if(indoorMinute!==minute){
+      localSky=updateSun(westTime.date,false,camera.position,now/1000);
+      indoorMinute=minute;
+    }
+    walker.group.visible=false;sound.ambience(player,currentBuses,nightUniform.value,0,true);
+  }else indoorMinute=-1;
+  if(!mapMode&&!inside){
   walkWeight=T.MathUtils.damp(walkWeight,walking?1:0,17,dt);
   walker.group.visible=thirdPerson()&&player.mode==='walk'&&!mapMode;
   if(walker.group.visible||arena.active&&!mapMode){
@@ -795,15 +871,17 @@ function frame(now){
   drawMotor(player,mapMode,thirdPerson(),dt);
   updateContact(player,!mapMode&&thirdPerson()&&(player.mode!=='walk'||walker.group.visible));
   }
-  westGrove.update(scene,camera.position,mapMode);
-  if(!mapMode&&!studyView)westFleet(currentBuses,camera.position);
+  if(!inside)westGrove.update(scene,camera.position,mapMode);
+  if(!inside&&!mapMode&&!studyView)westFleet(currentBuses,camera.position);
   skyReadout=localSky;
   if(!firstCampusFrame&&!room.choosing)sound.music(nightUniform.value===1);
   if(!firstCampusFrame)room.poll(performance.now());
   room.animate(dt,camera,thirdPerson()&&!mapMode,app.clientHeight);
-  arena.draw(mapMode,room.peers);
-  fireworks.draw(now/1000,camera,renderer.domElement.height);
-  if(!mapMode){
+  if(!inside){
+    arena.draw(mapMode,room.peers);
+    fireworks.draw(now/1000,camera,renderer.domElement.height);
+  }
+  if(!mapMode&&!inside){
   updateLadner(localSky.split(' ')[0],nightUniform.value);
   updateExchange(mapMode,camera.position,nightUniform.value,player);
   trafficEpoch??=now;updateJunction(10+(network?time:(now-trafficEpoch)/1000),mapMode,camera.position,nightUniform.value);
@@ -812,7 +890,7 @@ function frame(now){
   }
   if(now-lastStatusTick>170){
     lastStatusTick=now;
-    for(const name of featuredPlaces){if(!(overviewPosition&&Number(picker.value)>=236)&&!visited.has(name)&&dist(landmarks.get(name).pos,player.p)<(closeVisits.has(name)?7.25:24)){visited.add(name);try{localStorage.setItem('ubc.visits.v1',JSON.stringify([...visited]));}catch{}if(name!=='UBC Exchange')message(ui.visited+name);}}
+    if(!drone.active)for(const name of featuredPlaces){if(!(overviewPosition&&Number(picker.value)>=236)&&!visited.has(name)&&dist(landmarks.get(name).pos,player.p)<(closeVisits.has(name)?7.25:24)){visited.add(name);try{localStorage.setItem('ubc.visits.v1',JSON.stringify([...visited]));}catch{}if(name!=='UBC Exchange')message(ui.visited+name);}}
     const guidance=exchangeRide?routeStatus(player.p)+'  |  ':'';
     if(!streetOrigin||dist(streetOrigin,player.p)>3){street=nearestStreet(player.p);streetOrigin=player.p.slice();}
     const playing=!memorial.open&&!room.choosing&&!firstCampusFrame&&!loadingQuality&&!mapMode&&!settingsOpen&&!chat.editing;
@@ -824,7 +902,7 @@ function frame(now){
     const announcing=playing&&!arena.active&&!arena.prompt&&now<arrivalUntil;
     arrival.classList.toggle('show',announcing);
     const hint=chat.status(now<noticeUntil&&notice!==currentName?notice:guidance.split('  |  ')[0]);
-    hud({mode:player.mode,mapMode,editing:chat.naming,choices:chat.choices||arena.choices,commands:arena.commands,bindSkills:arena.bindSkills,settingsOpen,
+    hud({mode:player.mode,mapMode,inside:interiors.busy,editing:chat.naming,choices:chat.choices||arena.choices,commands:arena.commands,bindSkills:arena.bindSkills,settingsOpen,
       tier:quality.active==='ultra'?'high':quality.active,audio:sound.enabled,online:room.online!==null,
       boost:boostPointer!==null||boosting()&&(held.has('KeyW')||held.has('ArrowUp')||stick.forward>.1),
       speed:Math.round(Math.abs(player.speed)*3.6),count:visited.size,total:featuredPlaces.size,
@@ -832,12 +910,17 @@ function frame(now){
     if(touch)touch.sync(playing&&!arena.prompt,arena.active,player.mode);
     const state=snapshot();syncHUD(state);window.dispatchEvent(new CustomEvent('ubc:state',{detail:state}));
   }
+  if(!mapMode&&!loadingQuality&&!firstCampusFrame){
+    updatePortals(camera.position);
+    interiors.prepare(!room.choosing&&player.mode==='walk'&&!arena.active&&!studyView&&!player.ride,phone);
+    doorway.paint(interiors,drone,player,camera,now,renderCampus,quality.explicitHigh||quality.active==='ultra',nightUniform.value);
+  }
   if(mapMode)paper.draw(atlas.position,metresPerPixel,atlasZoom,player);
   else if(interiors.room&&!loadingQuality){
-    interiors.room.render(renderer,camera.aspect,player.yaw,player.pitch);
+    interiors.room.render(renderer,camera.aspect,player.yaw,player.pitch,drone.active?drone.height-1.63:0,camera.fov,nightUniform.value);
     display.present?.(sky.material.uniforms,0,camera.position,0,0);
   }else {
-    const compiling=renderCampus(camera,nightUniform.value,now/1000,sky.material.uniforms,loadingQuality&&qualityFrame===2,player.speed);
+    const compiling=renderCampus(camera,nightUniform.value,now/1000,sky.material.uniforms,loadingQuality&&qualityFrame===2,player.speed,false,doorway.graded);
     if(compiling?.then){
       // Keep the same room alive even if the first GPU compile takes several seconds.
       const heartbeat=setInterval(()=>room.poll(performance.now()),450);

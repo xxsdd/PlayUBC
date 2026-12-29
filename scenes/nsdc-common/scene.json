@@ -1,0 +1,56 @@
+{
+ "id": "nsdc-common",
+ "title": "NSDC General Purpose Room",
+ "site": "National Soccer Development Centre",
+ "author": "xxsdd",
+ "spawn": [
+  0,
+  4.5,
+  3.141592653589793,
+  0.075
+ ],
+ "exit": [
+  0,
+  7,
+  0.97
+ ],
+ "bounds": [
+  -7.02,
+  -7.52,
+  7.02,
+  7.52
+ ],
+ "solids": [
+  [
+   -6.61,
+   -4.595,
+   -2.99,
+   -3.205
+  ],
+  [
+   -6.61,
+   0.545,
+   -2.99,
+   1.935
+  ],
+  [
+   2.99,
+   -4.595,
+   6.61,
+   -3.205
+  ],
+  [
+   2.99,
+   0.545,
+   6.61,
+   1.935
+  ],
+  [
+   2.39,
+   4.79,
+   6.33,
+   6.29
+  ]
+ ],
+ "credits": "PlayUBC model. Oak Veneer 02 and Sunny Vondelpark (Poly Haven CC0). General purpose room and Camps hall, with an interpretive tactics board. Approximate public interior, not surveyed. Reference: https://recreation.ubc.ca/wp-content/uploads/2026/08/2026_NSDC-MAP.pdf"
+}

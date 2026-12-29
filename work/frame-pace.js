@@ -6,14 +6,25 @@ export function framePace(b,phone,option){
   let tick=0,last=-Infinity,next=0,step=Infinity,count=0,missed=0,work=0;
   let elapsed=0,good=0,mode=b.quality;
   let stable=0,retryUntil=0,cooldown=0;
-  let sample=null,frames=0,fps=null;
+  let sample=null,frames=0,fps=null,indoors=false;
   const rate=n=>Math.min(limit,n===2?60:n===1?80:120);
   function clear(){count=missed=elapsed=work=0}
   return {
     limit,
     get fps(){return fps},
-    get target(){return rate(b.pressure)},
-    due(now,active){
+    // The room renderer has its own sustained-frame fallback. A campus
+    // streaming hitch must not cap an entire indoor visit at the lower
+    // outdoor target. Keep the user's limit and restore pressure on exit.
+    get target(){return indoors?limit:rate(b.pressure)},
+    due(now,active,inside=false){
+      const entered=!!inside;
+      if(indoors!==entered){
+        indoors=entered;
+        sample=null;frames=0;fps=null;
+        clear();good=stable=retryUntil=0;
+        next=last+1000/this.target;
+      }
+      if(indoors)active=false;
       const gap=now-tick;
       tick=now;
       if(gap<=0||gap>300||mode!==b.quality){

@@ -8,7 +8,7 @@ const bundle=buildSync({
   stdin:{resolveDir:fileURLToPath(new URL('.',import.meta.url)),contents:`
     export {world,canWalk,ground,footHeight,exchangeBuilding} from './simulation.js';
     export {walks} from './boulevard-buildings.js';
-    export {xy} from './boulevard-plan.js';
+    export {xy,uv} from './boulevard-plan.js';
     export {surveyedShell} from './survey-shells.js';
   `},
   platform:'node',format:'cjs',bundle:true,write:false,loader:{'.bin':'binary','.jpg':'binary','.png':'binary'}
@@ -108,3 +108,29 @@ path('Frederic Wood',[-513.31,-396.92],[-513.31,-385.01],[-514.76,-385.01],[-514
 path('Frederic lobby',[-501.14,-364.72],[-515.47,-364.72])
 path('Frederic north',[-538,-395.26],[-538,-386.42])
 path('International House',[-655.11,-415.4],[-671.4,-415.4])
+
+for(const z of [-143.7,-136.45])for(const x of [-316.5,-310.2,-302.5])
+ path('IKB terrace to reading hall '+z+' / '+x,[-327.3,-132.45],[-324.45,-132.45],
+  [-324.45,z],[-315.87,z],[-315.87,-125.67],[x,-125.67],[x,-115.12])
+
+test('IKB study groups, shelving and folded door leaves block walking, with both side aisles clear',()=>{
+ for(const p of [[-318.12,-140.08],[-306.42,-122.04],[-314.43,-143.7],[-310.2,-127.56],[-321.85,-142.65],[-309.16,-117.1]])
+  assert.ok(!canWalk(xy(...p)),p.join(','));
+ for(const p of [[-320.1,-140.08],[-315.87,-140.08],[-306.42,-119.58],[-306.42,-125.67]])
+  assert.ok(canWalk(xy(...p)),p.join(','));
+});
+
+test('IKB lower hall has clear panes on both fronts and open doorways without opaque window layers',()=>{
+ const panes=[];
+ const record=([x,y,z],finish)=>{
+  const [u,v]=mod.exports.uv([x,z]);
+  if(u< -322.5||u> -295.41||v< -152.31||v> -116.5||y<89.3||y>92.51)return;
+  assert.ok(!['glass','warmglass','darkglass'].includes(finish),'virtual room at '+[u,v]);
+  if(finish==='poolglass')panes.push([u,v]);
+ };
+ walks.irving({ground,beam(){},sign(){},tri(){},box(p,s,c,k){record(p,k)},
+  quad(points,c,k){record(points[0],k)}});
+ assert.equal(panes.filter(([u])=>Math.abs(u+321.361)<.001).length,8); // 3 bays, 2 transoms, 3 slits
+ assert.equal(panes.filter(([,v])=>Math.abs(v+117.589)<.001).length,7); // 4 bays, 3 transoms
+ assert.equal(panes.length,25); // plus 10 folded door leaves
+});

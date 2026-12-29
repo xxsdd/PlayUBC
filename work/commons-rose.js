@@ -118,6 +118,7 @@ const flowers=[
   ['#6f546d','#af80b7','#e6c9e5','#ffc66d']
 ];
 export function rose(g){
+  const phone=!!globalThis.__ubcMobile;
   const Y=()=>deck,terrain=(x,z)=>g.ground(...at(x,z));
   const pt=([x,y,z])=>{const [u,v]=at(x,z);return [u,y,v];};
   const B=(x,y,z,w,h,d,c,m='concrete',a=0)=>g.box(pt([x,y,z]),[w,h,d],c,m,angle+a);
@@ -224,8 +225,12 @@ export function rose(g){
     for(let i=0;i<4;i++){
       const a=prev[i],b=prev[(i+1)%4],len=Math.hypot(a[0]-b[0],a[2]-b[2]);
       for(let j=0;j<len*13;j++){
-        const [u,v,t]=lerp(a,b,random()),r=.022+random()*.042;
-        T([u-r,v-.018,t-r],[u+r,v-.017,t+r],[u+r,v+random()*.064,t-r],pick(shades),'boxwood');
+        // Keep every fourth shoot on phones. Always draw its four random
+        // values so the next bed, rose colour and vines stay in register.
+        const along=random(),r=.022+random()*.042,rise=random()*.064,tint=pick(shades);
+        if(phone&&j%4)continue;
+        const [u,v,t]=lerp(a,b,along);
+        T([u-r,v-.018,t-r],[u+r,v-.017,t+r],[u+r,v+rise,t-r],tint,'boxwood');
       }
     }
   }
@@ -234,12 +239,26 @@ export function rose(g){
     const R=(angle,d,h)=>{const v=Math.cos(angle)*d,t=Math.sin(angle)*d;
       return [x+r*(v*c-t*s*f+h*s),y+r*(t*(1-f)+h*f),z+r*(v*s+t*c*f-h*c)];};
     const under=R(0,0,-.48),core=R(0,0,.2);
+    if(phone){
+      // Three broad folded petals share the original tilt, full-radius
+      // tips and raised heart. The lower triangles close the cup beneath.
+      for(let j=0;j<3;j++){
+        const t=j*2*Math.PI/3,A=R(t,.78,.05),B=R(t+.53,1,.37),C=R(t+2*Math.PI/3,.78,.05);
+        T(A,C,under,pal[j%2]);
+        Q(C,B,A,core,pal[1+j%2]);
+      }
+      T(R(0,.53,.32),R(.94,.45,.67),R(2.12,.48,.33),pal[3]);
+      return;
+    }
     for(let j=0;j<6;j++){
       const t=j*Math.PI/3,A=R(t,.78,.05),B=R(t+.53,1,.37),C=R(t+Math.PI/3,.78,.05);
       Q(A,B,C,under,pal[j%2]);Q(C,B,A,core,pal[1+j%2]);
       if(j%2===0)T(R(t,.53,.32),R(t+.94,.45,.67),R(t+2.12,.48,.33),pal[j===0?3:2]);
     }
   }
+  // Five irregular sides from the original eight radial samples. Zero
+  // means that the preceding face spans this sample as well.
+  const phoneSpans=[2,0,1,2,0,1,2,0];
   function bush(x,y,z,r,h,id,count=4){
     const n=8,hue=pick(shades),phase=random()*6.28;
     const around=(i,l,d)=>[x+r*Math.cos(i*6.283/n+phase)*l,y+d*h,z+r*Math.sin(i*6.283/n+phase)*l];
@@ -247,12 +266,17 @@ export function rose(g){
     const rim=Array.from({length:n},(_,j)=>around(j,.9+.18*random(),.4+.25*random()));
     const top=Array.from({length:n},(_,j)=>around(j,.48+.24*random(),.78+.18*random()));
     for(let j=0;j<n;j++){
-      const k=(j+1)%n;
+      // Consume each spray's height and tint before skipping a small face.
+      const lift=.98+.14*random(),tint=pick(shades);
+      const span=phone?phoneSpans[j]:1;
+      if(!span)continue;
+      const k=(j+span)%n;
       Q(around(j,.57,0),around(k,.57,0),rim[k],rim[j],'#37582e','boxwood');
       Q(rim[j],rim[k],top[k],top[j],hue,'boxwood');
       T(top[j],top[k],[x,y+h,z],hue,'boxwood');
-      const a=top[j],b=around(j+.2,.8,.98+.14*random());
-      Q(lerp(a,rim[j],.56),around(j-.29,.74,.91),b,around(j+.44,.72,.95),pick(shades),'boxwood');
+      if(phone&&j!==0)continue;
+      const a=top[j],b=around(j+.2,.8,lift);
+      Q(lerp(a,rim[j],.56),around(j-.29,.74,.91),b,around(j+.44,.72,.95),tint,'boxwood');
     }
     for(let i=0;i<count;i++){
       const a=random()*Math.PI*2,d=random()*.85;

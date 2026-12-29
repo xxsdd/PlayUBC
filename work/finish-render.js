@@ -229,6 +229,8 @@ void main(){
   gl_FragColor=vec4(sum,lum(texture2D(colour,tap).rgb));
 }`;
 const displayPass=shared+exterior+`
+uniform bool roomInView;
+uniform sampler2D streetFrame;
 // Reconstruct low-resolution lighting at the actual full-resolution
 // receiver. Test each source sample's depth before interpolation. A direct
 // bilinear read would bleed sky shafts onto a near wall or darken the far
@@ -253,6 +255,17 @@ vec4 resolveLight(vec3 eye){
   return light/max(.09,total);
 }
 void main(){
+  // A finished indoor view already includes daylight, contact shadows
+  // and highlight rolloff. Read the original mask before temporal history
+  // replaces its alpha with eye depth. Only sample it near a visible room.
+  if(roomInView){
+    vec4 pane=texture2D(streetFrame,tap);
+    if(pane.a>1.5){
+      gl_FragColor=vec4(pane.rgb,encodeEye>.5?.125:1.);
+      #include <colorspace_fragment>
+      return;
+    }
+  }
   vec3 c=texture2D(colour,tap).rgb;
   vec3 eye=pos(tap);float z=eye.z;
   float contact=0.;
@@ -409,6 +422,7 @@ export function campusRenderer(renderer,scene,camera,display,quality,progress){
   let env;
   const v=x=>({value:x}),screen=new T.Vector2();
   const u={outdoor:v(local.field),outdoorSun:v(new T.Vector3()),skyState:v(new T.Vector4()),lamps:v(lampData),sunPower:v(0),sunDepth:v(null),lightFromView:v(lightFromView),sunAxis:v(sunAxis),adaptation:v(null),settle:v(-1),probes:v(local.texture),grid:v(local.origin),worldCamera:v(camera.matrixWorld),encodeEye:v(0),colour:v(null),depth:v(null),detail:v(null),smear:v(null),halo:v(null),
+    roomInView:v(false),streetFrame:v(null),
     inv:v(camera.projectionMatrixInverse),proj:v(camera.projectionMatrix),upView:v(new T.Vector3()),
     solar:v(new T.Vector3()),night:v(0),seconds:v(0),tier:v(0),brilliance:v(1),axis:v(new T.Vector2()),extract:v(false),
     px:v(new T.Vector2()),halfStep:v(new T.Vector2())};
@@ -435,10 +449,11 @@ export function campusRenderer(renderer,scene,camera,display,quality,progress){
   scene.traverse(o=>{if(o.material?.userData?.finishWater)water.add(o.material)});
   const scope=viewScope(renderer,scene,camera);
   let started=false,prior=-1,priorHigh=false,usingHDR=false;
-  return (active,night,seconds,sky,prepare=false,speed=0)=>{
+  return (active,night,seconds,sky,prepare=false,speed=0,doorway=false,gradedRoom=false)=>{
     const map=active!==camera;
     streamTrim(camera.position,map,seconds);
     const rank=levels[quality.active];
+    if(doorway)return scope(rank?hdr:null,()=>renderer.render(scene,camera));
     if(rank&&!map)local.update(camera.position);
     u.encodeEye.value=display?.stats.backend==='webgpu'?1:0;
     const swapTarget=!map&&!!rank!==usingHDR;
@@ -525,6 +540,8 @@ export function campusRenderer(renderer,scene,camera,display,quality,progress){
       lastTime=seconds;eyeX=camera.position.x;eyeZ=camera.position.z;
       u.adaptation.value=meters[meterIndex].texture;meterIndex=1-meterIndex;
       full(meterMaterial,meters[meterIndex]);u.adaptation.value=meters[meterIndex].texture;
+      u.roomInView.value=gradedRoom;
+      u.streetFrame.value=hdr.texture;
       full(displayMat,null);
       temporal.finish(camera);
       display?.present?.(sky,night,projected,rank,.5+.5*camera.matrixWorldInverse.elements[9]);

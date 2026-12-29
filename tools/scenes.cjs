@@ -1,6 +1,8 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {validateRoom,inspectGLB,openFloor,maxBytes,slug}=require('../work/scene-format.mjs');
-const {sites,validLogin}=require('../work/pack-schema.mjs');
+const {sites:packSites,validLogin}=require('../work/pack-schema.mjs');
+const {thresholds}=require('../work/room-sites.js');
+const sites=[...new Set([...packSites,...Object.keys(thresholds)])];
 const root=path.resolve(__dirname,'..'),dir=path.join(root,'scenes');
 const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 function reachable(room){
@@ -37,8 +39,9 @@ function read(id,embed=false,revision='main'){
   const stats=inspectGLB(model),sha256=hash(model);
   return {room:{...r,revision,sha256,...(embed?{embedded:model.toString('base64')}:{})},model,manifest,stats,stamp:hash(Buffer.concat([manifest,model]))};
 }
-function catalog(embed=false,revision='main'){
-  const rooms=fs.readdirSync(dir).sort().map(id=>read(id,embed,revision).room);
+function catalog(embed=false,revision='main',archive=false){
+  const ids=archive?fs.readdirSync(dir).sort():require('./tour-rooms.json');
+  const rooms=ids.map(id=>read(id,embed,revision).room);
   if(new Set(rooms.map(r=>r.site)).size!==rooms.length)throw Error('A building already has a scene. Update its existing folder instead.');
   return rooms;
 }
@@ -55,12 +58,12 @@ function preview(id,output){
   fs.writeFileSync(file,inject(html,[pack.room])+'\n<!--'+fs.readFileSync(path.join(root,'work/node_modules/three/LICENSE'),'utf8')+'-->');
   return {file,stamp:pack.stamp};
 }
-module.exports={catalog,read,preview,inject,reachable,root,dir};
+module.exports={catalog,read,preview,inject,reachable,root,dir,sites};
 if(require.main===module){
   // In pull_request jobs HEAD is the test merge. Compare to its base parent.
   const diff=process.argv.includes('--changed')?require('node:child_process')
     .execFileSync('git',['diff','--name-only','HEAD^1','HEAD'],{cwd:root,encoding:'utf8'}).split('\n'):null;
-  for(const room of catalog()){
+  for(const room of catalog(false,'main',true)){
     if(diff&&!diff.some(f=>f.startsWith('scenes/'+room.id+'/')||/^work\/scene-/.test(f)))continue;
     console.log(room.id,read(room.id).stats);
     if(process.argv[2])preview(room.id,process.argv[2]);

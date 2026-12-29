@@ -49,12 +49,15 @@ function mall([x,z]){
 let strips;
 function elevations(){
   if(strips)return strips;
-  const canvas=document.createElement('canvas');canvas.width=2048;canvas.height=768;
+  const pixelsPerMetre=globalThis.__ubcMobile?2:4;
+  const canvas=document.createElement('canvas');
+  canvas.width=512*pixelsPerMetre;canvas.height=4*48*pixelsPerMetre;
   const d=canvas.getContext('2d');
   let seed=714;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   function place(row,v,level){
-    d.setTransform(4,0,0,-4,(304+v)*4,canvas.height-(row*48+8+level-95)*4);
+    d.setTransform(pixelsPerMetre,0,0,-pixelsPerMetre,
+      (304+v)*pixelsPerMetre,canvas.height-(row*48+8+level-95)*pixelsPerMetre);
   }
   for(const [name,height,,rings] of world.buildings){
     const pts=rings[0].map(mall),us=pts.map(p=>p[0]),vs=pts.map(p=>p[1]);

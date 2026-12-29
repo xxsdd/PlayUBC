@@ -15,10 +15,17 @@ test('the visible pad reacts to taps and preserves the owner while aiming',()=>{
   assert.equal(stick.amount,0);
   stick.move(3,295,110);assert.ok(Math.abs(stick.left+1)<1e-8);
 });
+test('portrait entry does not fullscreen or rotate even when locking is supported',async()=>{
+  const log=[];
+  const doc={defaultView:{innerWidth:390,innerHeight:712},fullscreenEnabled:true,
+    documentElement:{requestFullscreen:()=>log.push('fullscreen')}};
+  assert.equal(await enterLandscape(doc,{orientation:{lock:()=>log.push('lock')}}),false);
+  assert.deepEqual(log,[]);
+});
 test('join enters fullscreen before requesting landscape and releases the lock on exit',async()=>{
   const log=[];
   let exit;
-  const doc={fullscreenEnabled:true,documentElement:{requestFullscreen(){log.push('fullscreen');doc.fullscreenElement=this}},
+  const doc={defaultView:{innerWidth:844,innerHeight:390},fullscreenEnabled:true,documentElement:{requestFullscreen(){log.push('fullscreen');doc.fullscreenElement=this}},
     addEventListener(name,fn){assert.equal(name,'fullscreenchange');exit=fn}};
   const orientation={lock:async mode=>log.push(mode),unlock:()=>log.push('unlock')};
   assert.ok(await enterLandscape(doc,{orientation}));

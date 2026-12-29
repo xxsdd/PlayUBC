@@ -4,7 +4,7 @@ import {world} from './simulation.js';
 
 // A single local tile, keyed to the existing street-detail tile. Polygon data
 // stays in 8 cm fixed point. Only nearby shapes become canvas paths.
-const texels=6,span=192,res=texels*span,cell=96;
+const texels=globalThis.__ubcMobile?3:6,span=192,res=texels*span,cell=96;
 let data;
 const grid=new Map(),canvas=document.createElement('canvas');
 canvas.width=canvas.height=res;

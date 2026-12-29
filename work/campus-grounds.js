@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {fitPhoneTexture} from './phone-textures.js';
+import {readNorthMask,northFlags,NO_GRASS,LAWN} from './north-mask.js';
 import {finishQuality} from './lighting-budget.js';
 import {surveyMaps,trackSurvey,markSurvey} from './surface23.js';
 import {materialScan} from './scan-materials.js';
@@ -83,20 +85,24 @@ export function corridorGrassAt(x,z){
   if(u>west&&u<east&&v>north&&v<south)return false;
   if(!coverPixels)return undefined;
   if(u<=-85||u>=181||v<=-524||v>=16)return undefined;
-  const {data,width}=coverPixels,i=4*(Math.floor((v+525)*5)*width+Math.floor((u+86)*5));
-  if(data[i+1]+data[i+2]>24||data[i+3]<128)return false;
-  return data[i]>200?true:undefined;
+  const flags=northFlags(coverPixels,Math.floor((u+86)*5),Math.floor((v+525)*5));
+  if(flags&NO_GRASS)return false;
+  return flags&LAWN?true:undefined;
 }
 export function campusGroundShader(shader){
   shader.uniforms.groundQuality=finishQuality;
   if(!maps){
-    const loader=new T.TextureLoader(),land=loader.load(habitatURI,t=>bindPavingLand(t.image));
+    const loader=new T.TextureLoader(),land=loader.load(habitatURI,t=>{
+      // The red channel stores categorical IDs. Never average two land types.
+      fitPhoneTexture(t,1024,true);
+      bindPavingLand(t.image);
+    });
     land.minFilter=land.magFilter=T.NearestFilter;land.generateMipmaps=false;
     const corridor=loader.load(corridorURI,t=>{
-      const c=document.createElement('canvas');c.width=t.image.width;c.height=t.image.height;
-      const ctx=c.getContext('2d');ctx.drawImage(t.image,0,0);coverPixels=ctx.getImageData(0,0,c.width,c.height);bindPavingRaster(coverPixels);
+      coverPixels=readNorthMask(t);
+      bindPavingRaster(coverPixels);
     });
-    corridor.anisotropy=8;
+    corridor.anisotropy=globalThis.__ubcMobile?2:8;
     const contact=loader.load(occlusionURI,t=>fillGroundLights(t,world.terrain,world.trees));
     contact.colorSpace=T.NoColorSpace;contact.anisotropy=2;
     const mineral=mineralSurvey()||{streetTex:{value:materialScan('road')},pavingTex:{value:materialScan('paving')}};

@@ -1,0 +1,80 @@
+{
+ "id": "rose-baseball",
+ "title": "Rose Indoor Batting Cages",
+ "site": "UBC Baseball Rose Indoor Training Centre",
+ "author": "xxsdd",
+ "spawn": [
+  -3.9,
+  12.1,
+  3.109592653589793,
+  0.134
+ ],
+ "exit": [
+  0,
+  15,
+  0.97
+ ],
+ "bounds": [
+  -18.52,
+  -15.52,
+  18.52,
+  15.52
+ ],
+ "solids": [
+  [
+   -17.295,
+   -15.25,
+   -16.705,
+   9.25
+  ],
+  [
+   -8.795,
+   -15.25,
+   -8.205,
+   9.25
+  ],
+  [
+   -0.295,
+   -15.25,
+   0.295,
+   9.25
+  ],
+  [
+   8.205,
+   -15.25,
+   8.795,
+   9.25
+  ],
+  [
+   16.705,
+   -15.25,
+   17.295,
+   9.25
+  ],
+  [
+   -15,
+   13.105,
+   -10.5,
+   14.495
+  ],
+  [
+   -6.5,
+   13.105,
+   -2,
+   14.495
+  ],
+  [
+   2,
+   13.105,
+   6.5,
+   14.495
+  ],
+  [
+   10.5,
+   13.105,
+   15,
+   14.495
+  ]
+ ],
+ "credits": "PlayUBC model. Oak Veneer 02 and Sunny Vondelpark (Poly Haven CC0). Four training bays and pitching apron, simplified nets. Approximate public interior, not surveyed. Reference: https://recreation.ubc.ca/wp-content/uploads/2026/08/2026_BASEBALL-CENTRE-Map.pdf"
+}

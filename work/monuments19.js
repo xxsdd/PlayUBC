@@ -10,9 +10,11 @@ const poem=['Ancient is the Way of the East,','ever new the wisdom of the West.'
 const signature='October 7, 1996  ·  C.K Choi'
 const zi='"Songti TC","PMingLiU","Noto Serif CJK TC","STSong",serif'
 function plate(width,height,draw){
- const c=document.createElement('canvas');c.width=width;c.height=height
+ const scale=globalThis.__ubcMobile?.5:1
+ const c=document.createElement('canvas');c.width=width*scale;c.height=height*scale
  const d=c.getContext('2d'); d.textAlign='center';d.textBaseline='middle'
- draw(d,width,height)
+ d.scale(scale,scale)
+ draw(d,width,height,scale)
  const texture=new T.CanvasTexture(c)
  texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4
  return new T.MeshBasicMaterial({map:texture,transparent:true,alphaTest:.13,side:T.FrontSide})
@@ -32,10 +34,10 @@ function lettering(){
   }
   d.fillStyle='#e5cc8e'
  }
- const cn=(d,w,h)=>{
+ const cn=(d,w,h,scale)=>{
   d.font='bold 79px '+zi;d.fillStyle='#f4d18a'
   let text=verse.replace(/[，；。]/g,'')
-  d.shadowColor='#221c0c';d.shadowOffsetX=3;d.shadowOffsetY=4
+  d.shadowColor='#221c0c';d.shadowOffsetX=3*scale;d.shadowOffsetY=4*scale
   for(let i=0;i<32;i++)d.fillText(text[i],w-110-Math.floor(i/4)*115,64+(i%4)*88,96)
   d.font='49px '+zi;d.fillStyle='#dabe84'
   d.fillText(credit,w/2,431,927)

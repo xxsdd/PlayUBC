@@ -1,0 +1,80 @@
+{
+ "id": "brock-north",
+ "title": "Brock North Lobby",
+ "site": "Brock Commons North",
+ "author": "xxsdd",
+ "spawn": [
+  0,
+  4.5,
+  3.141592653589793,
+  0.075
+ ],
+ "exit": [
+  0,
+  7,
+  0.97
+ ],
+ "bounds": [
+  -7.02,
+  -7.52,
+  7.02,
+  7.52
+ ],
+ "solids": [
+  [
+   -2.8,
+   -6.08,
+   2.8,
+   -4.58
+  ],
+  [
+   2.808,
+   -6.212,
+   4.133,
+   -4.888
+  ],
+  [
+   -6.245,
+   -1.845,
+   -2.475,
+   -0.455
+  ],
+  [
+   -6.245,
+   0.815,
+   -2.475,
+   2.205
+  ],
+  [
+   -5.542,
+   -0.43,
+   -3.178,
+   0.79
+  ],
+  [
+   3.81,
+   -3.74,
+   5.99,
+   -0.56
+  ],
+  [
+   3.81,
+   0.04,
+   5.99,
+   3.22
+  ],
+  [
+   3.81,
+   3.82,
+   5.99,
+   7
+  ],
+  [
+   -6.145,
+   5.235,
+   -1.695,
+   6.625
+  ]
+ ],
+ "credits": "PlayUBC model. Oak Veneer 02 and Sunny Vondelpark (Poly Haven CC0). Entry lounge based on 2019 design boards p. 37. No residential areas. Approximate public interior, not surveyed. Reference: https://planning.ubc.ca/sites/default/files/2019-12/DRC%20Presentation_2019-0725-final_.pdf"
+}

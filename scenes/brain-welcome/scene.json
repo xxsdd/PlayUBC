@@ -1,0 +1,98 @@
+{
+ "id": "brain-welcome",
+ "title": "Brain Health Welcome Hall",
+ "site": "Djavad Mowafaghian Centre for Brain Health",
+ "author": "xxsdd",
+ "spawn": [
+  0,
+  5.71,
+  2.911592653589793,
+  0.17
+ ],
+ "exit": [
+  0,
+  7.5,
+  0.97
+ ],
+ "bounds": [
+  -9.02,
+  -8.02,
+  9.02,
+  8.02
+ ],
+ "solids": [
+  [
+   -6.66,
+   -5.16,
+   -5.74,
+   -4.24
+  ],
+  [
+   -6.66,
+   4.24,
+   -5.74,
+   5.16
+  ],
+  [
+   -6.827,
+   -4.007,
+   -5.573,
+   -2.753
+  ],
+  [
+   5.74,
+   -5.16,
+   6.66,
+   -4.24
+  ],
+  [
+   5.74,
+   4.24,
+   6.66,
+   5.16
+  ],
+  [
+   5.573,
+   -4.007,
+   6.827,
+   -2.753
+  ],
+  [
+   -9.05,
+   -6.47,
+   -0.55,
+   -5.75
+  ],
+  [
+   -7.67,
+   -4.81,
+   -1.93,
+   -3.31
+  ],
+  [
+   2.55,
+   -1.805,
+   6.49,
+   -0.415
+  ],
+  [
+   2.55,
+   0.855,
+   6.49,
+   2.245
+  ],
+  [
+   3.29,
+   -0.39,
+   5.75,
+   0.83
+  ],
+  [
+   -7.52,
+   1.305,
+   -3.54,
+   2.695
+  ]
+ ],
+ "credits": "PlayUBC model. Oak Veneer 02 and Sunny Vondelpark (Poly Haven CC0). Public lobby only. The suspended sculpture is an original interpretation. Approximate public interior, not surveyed. Reference: https://planning.ubc.ca/sites/default/files/2020-02/brain%20Floor%20Plans.pdf"
+}

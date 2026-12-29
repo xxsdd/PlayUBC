@@ -14,8 +14,10 @@ function roadside(d,side){
   return [x-fz*side,z+fx*side];
 }
 function board(small,large,cue){
-  const c=document.createElement('canvas');c.width=864;c.height=290;
-  const ctx=c.getContext('2d');ctx.fillStyle='#153a42';ctx.fillRect(0,0,864,290);
+  const scale=globalThis.__ubcMobile?.5:1;
+  const c=document.createElement('canvas');c.width=864*scale;c.height=290*scale;
+  const ctx=c.getContext('2d');ctx.scale(scale,scale);
+  ctx.fillStyle='#153a42';ctx.fillRect(0,0,864,290);
   ctx.fillStyle='#aacbb8';ctx.fillRect(0,0,11,290);
   ctx.fillStyle='#c1d9d4';ctx.font='600 36px Arial';ctx.fillText(small,39,66,740);
   ctx.strokeStyle='#648786';ctx.beginPath();ctx.moveTo(39,86);ctx.lineTo(823,86);ctx.stroke();

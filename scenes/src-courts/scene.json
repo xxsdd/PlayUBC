@@ -1,0 +1,62 @@
+{
+ "id": "src-courts",
+ "title": "SRC Courts",
+ "site": "Student Recreation Centre",
+ "author": "xxsdd",
+ "spawn": [
+  0,
+  14.5,
+  3.141592653589793,
+  0.075
+ ],
+ "exit": [
+  0,
+  17,
+  0.97
+ ],
+ "bounds": [
+  -26.52,
+  -17.52,
+  26.52,
+  17.52
+ ],
+ "solids": [
+  [
+   -26.75,
+   12.305,
+   -24.25,
+   13.695
+  ],
+  [
+   -11.75,
+   12.305,
+   -9.25,
+   13.695
+  ],
+  [
+   -8.75,
+   12.305,
+   -6.25,
+   13.695
+  ],
+  [
+   6.25,
+   12.305,
+   8.75,
+   13.695
+  ],
+  [
+   9.25,
+   12.305,
+   11.75,
+   13.695
+  ],
+  [
+   24.25,
+   12.305,
+   26.75,
+   13.695
+  ]
+ ],
+ "credits": "PlayUBC model. Oak Veneer 02 and Sunny Vondelpark (Poly Haven CC0). Three side-by-side gyms along a shared Level 2 corridor. Approximate public interior, not surveyed. Reference: https://recreation.ubc.ca/wp-content/uploads/2019/11/1_SRC-Maps.pdf"
+}

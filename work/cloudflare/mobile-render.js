@@ -16,7 +16,8 @@ export function campusRenderer(renderer,scene,camera,display){
   const scope=viewScope(renderer,scene,camera,true);
   const draw=active=>{renderer.render(scene,active);display.stats.frames++};
   const finish=pocketLight(renderer);
-  return (active,night,seconds)=>{
+  return (active,night,seconds,sky,prepare,speed,doorway)=>{
+    if(doorway)return scope(finish?.target??null,()=>renderer.render(scene,camera));
     streamTrim(camera.position,active!==camera,seconds);
     if(active!==camera)return draw(active);
     if(!finish)return scope(null,()=>draw(active));

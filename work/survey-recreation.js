@@ -201,7 +201,8 @@ function pods(g,b){
       f.panel(0,22.52,-3.85,-2.5,0,grey,'concrete');
     }else if(i===3||i===4||i===6){
       curtain(f,0,L,-3.54,deck,Math.ceil(L/1.14),'warmglass');
-      if(i!==4)entry(g,f,L/2);
+      // Side 6 now has the open court entrance and its own lintel.
+      if(i===3)entry(g,f,L/2);
     }else if(i===5){
       passage(g,f);
     }else{
@@ -330,7 +331,7 @@ export function recreation(g,b){
   const pad=(l,r,z,Z,col)=>triangulate(g,[xy(l,z),xy(l,Z),xy(r,Z),xy(r,z)],col,'concrete',.118);
   pad(26.9,31.74,-47.12,2.4,'#aaa79e');
   pad(17.67,26.9,-3.42,2.4,'#aaa79e');
-  pad(23.66,26.9,-38.7,-3.42,'#a8a69f');
+  pad(23.66,26.9,-34.61,-3.42,'#a8a69f');
   pad(31.74,68.6,-4.59,1.05,'#a6a49f');
   pad(31.74,68.6,-47.14,-43.03,'#a6a49f');
   function strip(x,z,w,d,col,kind){

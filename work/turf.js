@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {textureSize} from './phone-textures.js';
 import {surveyMaps,trackSurvey} from './surface23.js';
 import {lightingBudget} from './lighting-budget.js';
 import {foliageClock} from './campus-canopy.js';
@@ -16,6 +17,7 @@ import {aggregateTexture} from './thunderbird-pavement.js';
 import {studyPavement} from './parkade-surface.js';
 import {groveUniforms} from './parkade-grove.js';
 import {campusGroundShader,corridorGrassAt,plantingMask} from './campus-grounds.js';
+import {northFlags,MULCH} from './north-mask.js';
 import library from './library-site.json';
 import exchange from './exchange-edges.json';
 import {siteClass} from './site-surfaces.js';
@@ -53,9 +55,14 @@ function textures(){
   function repeat(uri){const tex=loader.load(uri);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=6;return tex;}
   const grass=repeat(lawnImage);grass.colorSpace=T.SRGBColorSpace;
   const readMask=tex=>{
-    const c=document.createElement('canvas');c.width=tex.image.width;c.height=tex.image.height;
-    const d=c.getContext('2d');d.drawImage(tex.image,0,0);
-    return {w:c.width,h:c.height,data:d.getImageData(0,0,c.width,c.height).data};
+    const [w,h]=textureSize(tex.image,1024);
+    const c=document.createElement('canvas');c.width=w;c.height=h;
+    const d=c.getContext('2d');
+    try{
+      d.drawImage(tex.image,0,0,w,h);
+      return {w,h,data:d.getImageData(0,0,w,h).data};
+    }
+    finally{c.width=c.height=1}
   };
   // Identical map extents and resolutions. Share a single RG8 texture so
   // both shadow types fit on WebGL2 devices with 16 fragment texture units.
@@ -63,10 +70,12 @@ function textures(){
   mask.flipY=true;mask.generateMipmaps=true;
   mask.minFilter=T.LinearMipmapLinearFilter;mask.magFilter=T.LinearFilter;
   Promise.all([loader.loadAsync(maskImage),loader.loadAsync(pavingMask)]).then(([grassMap,pavingMap])=>{
-    const {w,h,data}=maskPixels=readMask(grassMap),paved=readMask(pavingMap);
+    const {w,h,data}=readMask(grassMap),paved=readMask(pavingMap);
     if(w!==paved.w||h!==paved.h)throw Error('Incompatible pavement mask');
     const pair=new Uint8Array(w*h*2);
     for(let j=0;j<w*h;j++){pair[j*2]=data[j*4];pair[j*2+1]=paved.data[j*4]}
+    // Reuse the red channel of the persistent RG upload for CPU sampling.
+    maskPixels={w,h,data:pair};
     mask.image={width:w,height:h,data:pair};mask.needsUpdate=true;
   }).catch(error=>console.warn('Campus surface masks unavailable',error));
   const localMask=loader.load(junctionMaskImage,tex=>{junctionPixels=readMask(tex);});
@@ -255,8 +264,7 @@ function plantedAt(x,z){
     const mask=plantingMask();
     if(!mask)return false;
     const p=Math.floor((u+86)*5),q=Math.floor((v+525)*5);
-    const i=(q*mask.width+p)*4,d=mask.data;
-    return d[i+3]<58&&d[i]+d[i+1]+d[i+2]<23;
+    return !!(northFlags(mask,p,q)&MULCH);
   }
   return siteClass(x,z)===3;
 }
@@ -287,7 +295,7 @@ function grassAt(x,z){
   const survey=siteClass(x,z);
   if(survey)return survey===1;
   const {w,h,data}=maskPixels,ix=Math.round((x-t.x)/sx*(w-1)),iz=Math.round((z-t.z)/sz*(h-1));
-  return ix>=0&&iz>=0&&ix<w&&iz<h&&data[(ix+iz*w)*4]>190;
+  return ix>=0&&iz>=0&&ix<w&&iz<h&&data[(ix+iz*w)*2]>190;
 }
 function hash(x,z,s){const n=Math.imul(x,374761393)+Math.imul(z,668265263)+s;return ((Math.imul(n^(n>>>13),1274126177)>>>0)/4294967296);}
 
@@ -469,8 +477,8 @@ function flushPatches(mesh){
 export function nearbyBlades(scene,plants){
   let rich=false;
   const large=!globalThis.__ubcMobile;
-  const tufts=groundDetail(false,large?12400:6200),leaves=groundDetail(true,large?1550:1040);
-  const sward=groundDetail(false,large?14900:9000,true);
+  const tufts=groundDetail(false,large?12400:1600),leaves=groundDetail(true,large?1550:384);
+  const sward=groundDetail(false,large?14900:2200,true);
   const clearance=plantingClearance(),patches=new Map(),pool=[];
   scene.add(sward,tufts,leaves);
   for(const m of [sward,tufts,leaves])plants?.add([m],[m.instanceColor,m.geometry.attributes.patchEdge]);
@@ -576,10 +584,10 @@ export function nearbyBlades(scene,plants){
     tufts.count=leaves.count=sward.count=0;
     // Add a padding ring outside each shader fade radius, so rolling the
     // grid forward cannot pop in a full-size tuft in the middle of the view.
-    const range=economy?18:rich?29:27;
-    const mid=economy?12:rich?18:17,near=economy?8:rich?11:10;
-    const farRoots=economy?1:rich?3:2,midRoots=economy?3:rich?8:5,nearRoots=economy?7:rich?30:16;
-    if(patches.size>4800)for(const p of patches.values())if(Math.abs(p.x-cx)>range+2||Math.abs(p.z-cz)>range+2){
+    const range=!large?12:economy?18:rich?29:27;
+    const mid=!large?9:economy?12:rich?18:17,near=!large?6:economy?8:rich?11:10;
+    const farRoots=economy?1:rich?3:2,midRoots=!large?2:economy?3:rich?8:5,nearRoots=!large?3:economy?7:rich?30:16;
+    if(patches.size>(large?4800:1300))for(const p of patches.values())if(Math.abs(p.x-cx)>range+2||Math.abs(p.z-cz)>range+2){
       patches.delete(p.x*16384+p.z);
       p.generated=p.rows.length=0;p.basis=null;pool.push(p);
     }

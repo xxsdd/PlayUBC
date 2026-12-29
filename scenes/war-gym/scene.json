@@ -1,0 +1,38 @@
+{
+ "id": "war-gym",
+ "title": "War Memorial Gym",
+ "site": "War Memorial Gymnasium",
+ "author": "xxsdd",
+ "spawn": [
+  3,
+  15.1,
+  2.961592653589793,
+  0.12
+ ],
+ "exit": [
+  0,
+  17,
+  0.97
+ ],
+ "bounds": [
+  -14.52,
+  -17.52,
+  14.52,
+  17.52
+ ],
+ "solids": [
+  [
+   -14.65,
+   -14.75,
+   -9.35,
+   14.75
+  ],
+  [
+   9.35,
+   -14.75,
+   14.65,
+   14.75
+  ]
+ ],
+ "credits": "PlayUBC model. Oak Veneer 02 and Sunny Vondelpark (Poly Haven CC0). Single court at gym level with bleachers. Approximate public interior, not surveyed. Reference: https://recreation.ubc.ca/wp-content/uploads/2019/11/6_WAR-MEMORIAL-GYM-Map.pdf"
+}

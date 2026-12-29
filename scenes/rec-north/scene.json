@@ -1,0 +1,116 @@
+{
+  "id": "rec-north",
+  "site": "Recreation Centre North",
+  "title": "Recreation Centre North Gyms",
+  "author": "xxsdd",
+  "bounds": [
+    -15.6,
+    -9.15,
+    50.64,
+    28.14
+  ],
+  "spawn": [
+    -11.42,
+    25.1,
+    2.075,
+    0.031
+  ],
+  "exit": [
+    -12.12,
+    27.66,
+    1.15
+  ],
+  "solids": [
+    [
+      19,
+      14.6,
+      51,
+      28.5
+    ],
+    [
+      -16.34,
+      -9.84,
+      -15.66,
+      28.84
+    ],
+    [
+      50.66,
+      -9.84,
+      51.34,
+      9.84
+    ],
+    [
+      15.66,
+      -9.84,
+      16.34,
+      4.14
+    ],
+    [
+      15.66,
+      6.16,
+      16.34,
+      9.84
+    ],
+    [
+      15.66,
+      9.16,
+      16.34,
+      23.14
+    ],
+    [
+      15.66,
+      25.16,
+      16.34,
+      28.84
+    ],
+    [
+      18.66,
+      -9.84,
+      19.34,
+      4.14
+    ],
+    [
+      18.66,
+      6.16,
+      19.34,
+      9.84
+    ],
+    [
+      18.72,
+      9.18,
+      25.78,
+      9.83
+    ],
+    [
+      28.32,
+      9.18,
+      51.28,
+      9.83
+    ],
+    [
+      18.66,
+      14.26,
+      51.34,
+      14.94
+    ],
+    [
+      20.22,
+      11.72,
+      25.78,
+      13.08
+    ],
+    [
+      31.22,
+      11.72,
+      36.78,
+      13.08
+    ],
+    [
+      43.22,
+      11.72,
+      48.78,
+      13.08
+    ]
+  ],
+  "credits": "Original procedural interpretation of the gym level and public concourse. Overhead track depicted from below. UBC project plans https://planning.ubc.ca/rec-north and facility photographs https://recreation.ubc.ca/rec-north/"
+}

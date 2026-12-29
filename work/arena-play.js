@@ -44,10 +44,10 @@ export function arenaPlay({scene,player,camera,walker,student,app,held,stick,sto
     if(packet&&packet.action!=='join'&&packet.action!=='leave')packet=null;
   }
   function ask(which){
-    prompt=which;stop();app.classList.add('pointer');invalidate();
+    prompt=which;stop();invalidate();
   }
   function resume(){
-    prompt=null;app.classList.remove('pointer');app.focus({preventScroll:true});invalidate();
+    prompt=null;app.focus({preventScroll:true});invalidate();
   }
   function cancel(){
     if(!prompt||waiting)return;

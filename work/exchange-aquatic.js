@@ -146,7 +146,7 @@ export function aquatic(g,b) {
   B([2.20,1.44,71.04],[.08,2.8,.054],charcoal);
   B([2.2,1.32,71.04],[.045,.07,3.04],zinc);
   for(const v of [70.94,71.14])B([2.12,1.1,v],[.064,.65,.055],white,'steel');
-  g.sign('UBC AQUATIC CENTRE',P([.105,3.58,65.25]),7.23,.67,yaw-Math.PI/2,'#f4f8f9','#536973');
+  g.sign('UBC AQUATIC CENTRE',P([-.12,3.58,65.25]),7.23,.67,yaw-Math.PI/2,'#f4f8f9','#536973');
   // Raked jambs behind the glass and staggered, shallow lobby fittings.
   for(let i=0;i<17;i++){
     const v=2.15+4*i;

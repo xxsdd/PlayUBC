@@ -1,47 +1,27 @@
-// Lock only from a desktop gesture. A denied request leaves ordinary hover
-// look available. Treat a late grant after opening a panel as cancelled.
-export function mouseLook(canvas,{enabled,playing,turn,onEscape}){
+// Use canvas-relative movement. A desktop gesture may turn the camera, but
+// the cursor must always be able to leave the game for another window.
+export function mouseLook(canvas,{enabled,playing,aiming,turn}){
   const doc=canvas.ownerDocument;
-  let pending=false,wanted=false,locked=false,previous=null,escapedAt=-Infinity;
-  const owns=()=>doc.pointerLockElement===canvas;
-  const available=()=>doc.hasFocus()&&!doc.hidden&&playing();
-  function release(){
-    wanted=false;previous=null;
-    if(owns())doc.exitPointerLock();
+  let previous=null;
+  const available=()=>enabled&&doc.hasFocus()&&!doc.hidden&&playing();
+  function release(){previous=null}
+  function begin(e){
+    if(e.pointerType!=='mouse'||(e.button!==0&&e.button!==2)||!available())return;
+    previous={id:e.pointerId,x:e.clientX,y:e.clientY,button:e.button===0?1:2};
   }
-  function denied(){pending=false;wanted=false}
-  function request(){
-    if(!enabled||!canvas.requestPointerLock||pending||doc.pointerLockElement||!available())return;
-    wanted=true;pending=true;
-    try{canvas.requestPointerLock()?.catch(denied)}catch{denied()}
-  }
-  doc.addEventListener('pointerlockerror',denied);
-  doc.addEventListener('pointerlockchange',()=>{
-    const lost=locked&&!owns();
-    locked=owns();pending=false;previous=null;
-    if(locked){
-      if(!wanted||!available())release();
-    }else{
-      const escaped=lost&&wanted&&available();
-      wanted=false;
-      // Some browsers consume Escape before the game sees a key event.
-      if(escaped){escapedAt=performance.now();onEscape()}
-    }
-  });
-  doc.addEventListener('mousemove',e=>{
-    if(owns()&&wanted&&available()&&(e.movementX||e.movementY))turn(e.movementX,e.movementY);
-  });
-  function track(e){
-    if(e.pointerType==='mouse'&&!owns())previous={x:e.clientX,y:e.clientY};
-  }
-  canvas.addEventListener('pointerenter',track);
-  for(const name of ['pointerleave','pointercancel'])canvas.addEventListener(name,e=>{
-    if(e.pointerType==='mouse')previous=null;
+  for(const name of ['pointerleave','pointercancel','pointerup','lostpointercapture'])canvas.addEventListener(name,e=>{
+    if(e.pointerType==='mouse'&&e.pointerId===previous?.id)release();
   });
   canvas.addEventListener('pointermove',e=>{
-    if(e.pointerType!=='mouse'||owns())return;
-    const last=previous;track(e);
-    if(last&&available())turn(e.clientX-last.x,e.clientY-last.y);
+    if(e.pointerType!=='mouse')return;
+    if(!available())return release();
+    // Keep the arena crosshair responsive without forcing players to fire
+    // or guard just to aim. Campus and drone turns require a fresh drag.
+    const last=previous?.id===e.pointerId?previous:null;
+    const button=last?.button & e.buttons;
+    if(!button&&!aiming())return release();
+    previous={id:e.pointerId,x:e.clientX,y:e.clientY,button};
+    if(last)turn(e.clientX-last.x,e.clientY-last.y);
   });
-  return {request,release,track,justEscaped:()=>performance.now()-escapedAt<120};
+  return {begin,release};
 }

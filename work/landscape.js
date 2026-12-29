@@ -16,6 +16,7 @@ import {survey,bayLayout,bayCount,hipRoof,roofFixtures} from './building-survey.
 import {exchangeSites,exchangeBuilding} from './exchange-site.js';
 import {world,ground,openCanopy} from './simulation.js';
 import terrainImage from './ground.jpg';
+import {fitPhoneTexture} from './phone-textures.js';
 import {campusTrees} from './campus-trees.js';
 import {plantView} from './plant-view.js';
 import {photoBuilding,addPhotoBuildings} from './thunderbird-buildings.js';
@@ -52,7 +53,8 @@ function terrain(scene){
   geo.rotateX(-Math.PI/2);const pos=geo.attributes.position;
   for(let z=0;z<t.nz;z++)for(let x=0;x<t.nx;x++){const i=x+z*t.nx;pos.setXYZ(i,t.x+x*t.step,t.h[i],t.z+z*t.step);}
   geo.computeVertexNormals();
-  const map=new T.TextureLoader().load(terrainImage);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
+  const map=new T.TextureLoader().load(terrainImage,t=>fitPhoneTexture(t,1024));
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
   const grassMaterial=turfMaterial(new T.MeshLambertMaterial({map}));
   for(const geometry of gardenBank(geo,t)){
     const bank=new T.Mesh(geometry,grassMaterial);bank.receiveShadow=true;scene.add(bank);

@@ -50,11 +50,17 @@ async function gameBundle(entry,light,write=save){
           return {contents:'export default '+view};
         }
         // Four-channel scan atlases are unpacked at their manifest dimensions.
-        if(light&&data.length>200000&&!path.basename(file).startsWith('scan-')){
-          const cap=path.basename(file)==='ground.jpg'?2048:1024;
+        // Budget decoded texels rather than the compressed JPEG size. Keep
+        // measurement rasters, packed scan data and desktop masters intact.
+        const name=path.basename(file);
+        const bay=/^bay-(glow-)?[0-5]\.jpg$/.test(name);
+        const mask=name==='turf-mask.png'||name==='paving-mask.png';
+        if(light&&(bay||mask||name==='ground.jpg'||name==='campus-habitat.png'||data.length>200000&&!name.startsWith('scan-'))){
+          const cap=bay?512:1024;
+          const flags=name==='campus-habitat.png'?':flags=neighbor':'';
           const {execFileSync}=require('node:child_process');
           data=execFileSync('ffmpeg',['-v','error','-i',file,'-vf',
-            "scale='min("+cap+",iw)':'min("+cap+",ih)':force_original_aspect_ratio=decrease",
+            "scale='min("+cap+",iw)':'min("+cap+",ih)':force_original_aspect_ratio=decrease"+flags,
             '-frames:v','1','-f','image2pipe','-vcodec',ext==='jpg'?'mjpeg':'png','-'],
             {windowsHide:true,maxBuffer:16*1024*1024});
         }
