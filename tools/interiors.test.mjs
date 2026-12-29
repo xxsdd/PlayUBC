@@ -74,6 +74,18 @@ test('every new mapped threshold permits walk-in, forward motion and a safe retu
   }
 });
 
+test('a frame ending on the 52 cm plane cannot miss a rotated entrance',()=>{
+  for(const {room:r,from,yaw} of entrances.doors){
+    const x=Math.sin(yaw),z=Math.cos(yaw);
+    for(const part of [.002,.003,.067,.117,.221]){
+      player.p=[from[0]+x*part,from[1]+z*part];
+      assert.ok(entrances.step(x*(.52-part),z*(.52-part)),r.id);
+      assert.equal(entrances.state().loading,r.id);
+      entrances.leave();
+    }
+  }
+});
+
 test('rapid cancellation cannot replace the next loaded room',async()=>{
   const [a,b]=entrances.doors;
   const actor={mode:'walk',p:a.from.slice()};

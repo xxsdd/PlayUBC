@@ -60,7 +60,10 @@ export function sceneDoors(player,stop,notice){
       if(distance(d)>2.5)continue;
       const sx=Math.sin(d.yaw),sz=Math.cos(d.yaw),x=player.p[0]-d.from[0],z=player.p[1]-d.from[1];
       const dot=dx*sx+dz*sz,depth=x*sx+z*sz;
-      if(dot>0&&depth<=.52&&depth+dot>=.52&&Math.abs(x*sz-z*sx)<1.3)return enter(d);
+      // A 2.6 m/s walk reaches the 52 cm threshold at exactly 200 ms.
+      // Reprojecting the next frame's world coordinates can round to the
+      // other side of that plane. Keep both frames inclusive within 1 µm.
+      if(dot>0&&depth<=.52+1e-6&&depth+dot>=.52-1e-6&&Math.abs(x*sz-z*sx)<1.3)return enter(d);
     }
     return false;
   }
