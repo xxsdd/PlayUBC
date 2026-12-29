@@ -1,6 +1,9 @@
 import * as T from 'three';
 import {GLTFLoader,RoomEnvironment} from './scene-loader.js';
 import {inspectGLB,move,maxBytes} from './scene-format.mjs';
+import {handheldHDR,lightingBudget} from './lighting-budget.js';
+import {isPhone} from './quality.mjs';
+import {bakeIndex,roomFinish,roomPacing,roomTier} from './room-finish.js';
 
 async function shrink(texture){
   const image=texture.image;
@@ -67,12 +70,21 @@ async function loadModel(info,signal,mobile){
   manager.onError=url=>{if(url.startsWith('blob:'))URL.revokeObjectURL(url)};
   const loader=new GLTFLoader(manager);
   if(mobile)loader.register(parser=>phoneTextures(parser,signal));
-  return (await loader.parseAsync(data.buffer,'')).scene;
+  const {scene,parser}=await loader.parseAsync(data.buffer,'');
+  const index=bakeIndex(parser.json);
+  const bake=!mobile&&!signal?.aborted&&index!==undefined?await parser.getDependency('texture',index):null;
+  if(bake){
+    bake.wrapS=bake.wrapT=T.ClampToEdgeWrapping;
+    bake.colorSpace=T.NoColorSpace;
+    bake.anisotropy=4;
+  }
+  return {model:scene,bake};
 }
 
 export async function createRoom(info,signal){
-  const mobile=!!globalThis.__ubcMobile;
-  const model=await loadModel(info,signal,mobile);
+  const mobile=!!globalThis.__ubcMobile||(typeof matchMedia==='function'&&isPhone());
+  const pace=roomPacing();
+  const {model,bake}=await loadModel(info,signal,mobile);
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.06,320);
   scene.background=new T.Color(0xdbeafa);scene.add(model);
   const at=info.spawn.slice(0,2);
@@ -83,15 +95,16 @@ export async function createRoom(info,signal){
   const size=mobile?512:1536;
   key.shadow.mapSize.set(size,size);key.shadow.normalBias=.024;
   // The room format permits static geometry only. Camera movement does not
-  // change this shadow, so render it once per graphics context on phones.
-  if(mobile){key.shadow.autoUpdate=false;key.shadow.needsUpdate=true}
+  // change this shadow, so render it once per graphics context.
+  key.shadow.autoUpdate=false;key.shadow.needsUpdate=true;
   scene.add(new T.HemisphereLight(0xfffaff,0xd6bca7,1.21),key,key.target);
   const geometries=new Set(),materials=new Set(),textures=new Set(),depths=new Map();
   model.traverse(o=>{
     if(!o.isMesh)return;
     geometries.add(o.geometry);
     o.receiveShadow=true;
-    o.castShadow=o.geometry.boundingSphere?.radius<3;
+    o.castShadow=o.geometry.boundingSphere?.radius<3&&!o.material.isMeshBasicMaterial&&
+      (!o.material.transparent||o.material.alphaTest>0);
     // The renderer reuses its default shadow material across scenes. Its
     // uniforms must not retain a room bitmap after we close it on exit.
     if(o.castShadow){
@@ -106,11 +119,14 @@ export async function createRoom(info,signal){
       materials.add(m);for(const k of Object.values(m))if(k?.isTexture)textures.add(k);
     }
   });
-  let reflection,canvas,disposed=false;
+  if(bake)textures.add(bake);
+  if(!mobile)for(const texture of textures)texture.anisotropy=4;
+  let reflection,canvas,finish,disposed=false;
   // Detach Three's old GPU dispose handlers while the context is lost.
   // After restoration those handles belong to a different context. Keep
   // source pixels and geometry data for re-upload on the next render.
   function releaseGraphics(){
+    finish?.dispose();finish=null;
     model.traverse(o=>{if(o.isInstancedMesh)o.dispose()});
     for(const t of textures)t.dispose();
     for(const g of geometries)g.dispose();
@@ -126,7 +142,7 @@ export async function createRoom(info,signal){
       canvas=renderer.domElement;
       canvas.addEventListener('webglcontextlost',releaseGraphics);
     }
-    if(!reflection&&(!mobile||renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float'))){
+    if(!reflection&&handheldHDR(renderer)){
       const generator=new T.PMREMGenerator(renderer),env=new RoomEnvironment();
       try{
         reflection=generator.fromScene(env,.035,.1,100,{size:mobile?64:256});
@@ -140,7 +156,14 @@ export async function createRoom(info,signal){
     }
     camera.aspect=aspect;camera.fov=2*Math.atan(1.04/Math.max(1.14,aspect))*180/Math.PI;camera.updateProjectionMatrix();
     camera.position.set(at[0],1.63+bob,at[1]);camera.rotation.set(pitch,yaw-Math.PI,0,'YXZ');
-    renderer.setRenderTarget(null);renderer.render(scene,camera);
+    const tier=pace(performance.now(),roomTier(mobile,lightingBudget,renderer.extensions.has('EXT_color_buffer_float')));
+    if(finish&&finish.tier!==tier){finish.dispose();finish=null}
+    if(tier){
+      finish??=roomFinish(info,bake,tier,renderer);
+      finish.render(scene,camera);
+    }else{
+      renderer.setRenderTarget(null);renderer.render(scene,camera);
+    }
   }
   function dispose(){
     if(disposed)return;

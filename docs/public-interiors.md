@@ -4,7 +4,28 @@ Select the room name on the campus map, then walk straight ahead through the ent
 
 Each doorway leads to one playable public area. Upper levels, stair scenery and distant seats may be visible without being walkable. Dimensions, finishes and movable furniture are estimates. These are original interpretations for a game. Use current UBC visitor maps for navigation.
 
-The links below identify the public references used for each scene. Design drawings can differ from the completed building, especially the two Brock concepts from 2019. Photo studies have no verified floor plan. Individual model credits and scope are in each scene manifest. The existing Nest counter is unchanged.
+The links below identify the public references used for each scene. Design drawings can differ from the completed building, especially the two Brock concepts from 2019. Photo studies have no verified floor plan. Individual model credits and scope are in each scene manifest. The existing Nest counter keeps its geometry and receives the new lighting pass.
+
+## Matching a room to photographs
+
+Use the visitor plan to check the entrance and the accessible route. Compare photos at seated and standing height before placing the windows, roof structure and fixed furniture. For example, the [Chapman refurbishment photo on page 5](https://lc2023.sites.olt.ubc.ca/files/2022/08/Impact-Report-2019-20-V2.pdf#page=5) shows the tiled centre aisle, two rows of pendants, and separate computer and reading areas. The [Forestry atrium photos on pages 9–10](https://livinglabs.ubc.ca/sites/default/files/2022-08/UBC%20Mass%20Timber%20Building%20Profiles%20C%20to%20O.pdf#page=9) show the gallery walls, bolted timber joints and hanging canopy.
+
+Some finishes and illustrative views through the glass use CC0 material from Poly Haven, including [Oak Veneer 02](https://polyhaven.com/a/oak_veneer_02) and [Sunny Vondelpark](https://polyhaven.com/a/sunny_vondelpark). The trees visible through those windows are scenery and do not identify the building's actual surroundings.
+
+## Optional floor lighting
+
+The standard viewer accepts a GLB without a lighting bake. On desktop, the high preset adds contact shadows and a cropped reflection for polished floors. Phones skip the extra texture decode and full-screen passes. The bake stores near-field obstruction, direct light visibility and diffuse window exposure in the RGB channels of a single 1024 px JPEG. It uses the room bounds with a one metre margin and the walking surface at y = 0. Rebuild it after editing a model or its bounds.
+
+Run the following in PowerShell from the repository root with the Visual Studio C++ developer environment active and the regular work dependencies installed. The compiler and canvas module are for offline authoring only.
+
+```powershell
+New-Item -ItemType Directory -Force outputs/baker
+npm install --prefix outputs/baker @napi-rs/canvas@1.2.1
+$env:NODE_PATH = (Resolve-Path outputs/baker/node_modules).Path
+cl /O2 /openmp /EHsc /std:c++17 tools/bake-floor.cpp /Fo:outputs/baker/floor.obj /Fe:outputs/baker/floor.exe
+node tools/bake-floor.cjs outputs/baker/floor.exe ikb-chapman fsc-atrium
+node tools/scenes.cjs outputs/scenes
+```
 
 ## Libraries and study spaces
 

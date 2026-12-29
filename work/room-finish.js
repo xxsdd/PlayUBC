@@ -1,0 +1,205 @@
+import * as T from 'three';
+
+// A floor bake belongs to a particular, static GLB. Its image is an optional
+// scene extra so third-party rooms, mobile and the glTF viewer stay usable.
+export function bakeIndex(json){
+  const index=json.scenes?.[0]?.extras?.playubcFloor;
+  if(!Number.isSafeInteger(index)||index<0)return;
+  const image=json.images?.[json.textures?.[index]?.source];
+  if(image?.name==='Floor visibility'&&image.mimeType==='image/jpeg')return index;
+}
+
+export function roomTier(mobile,budget,floatTarget){
+  if(mobile||budget.economy||budget.forceEco||budget.reduced||budget.quality==='eco'||!floatTarget)return 0;
+  return ['auto','high','ultra',undefined].includes(budget.quality)?2:1;
+}
+
+// Indoor frame costs and the outdoor streaming budget are independent.
+// Step down for the rest of this visit instead of toggling GPU allocations.
+export function roomPacing(){
+  let last,mode,ceiling=2,slow=0;
+  return (time,requested)=>{
+    if(mode!==requested){
+      mode=requested;ceiling=2;slow=0;last=time;
+    }
+    const dt=time-last;
+    last=time;
+    if(dt>0&&dt<1000){
+      slow=Math.max(0,slow+(dt>36?Math.min(100,dt):-2*dt));
+      if(slow>=1900){ceiling=Math.max(0,Math.min(ceiling,requested)-1);slow=0}
+    }
+    return Math.min(ceiling,requested);
+  };
+}
+
+// The floor captures a blurred, half-resolution reflection. In a carpeted
+// room only the tile runner or hard surfaces should reflect the ceiling.
+const polished=new Set(['ikb-chapman','war-gym','src-courts','esb-atrium','lsc-concourse',
+  'life-commons','thunderbird-arena','pharm-atrium','sauder-atrium','fsc-atrium','rec-north',
+  'brain-welcome','moa-hall','cirs-lobby','alumni-welcome','macleod-hall','nest-pizza']);
+
+const vertexShader=`
+varying vec2 coord;
+void main(){
+  coord=position.xy*.5+.5;
+  gl_Position=vec4(position.xy,0.,1.);
+}`;
+const fragmentShader=`
+varying vec2 coord;
+uniform sampler2D lighting,depthMap,visibility,reflection;
+uniform vec4 area;
+uniform vec3 eye;
+uniform mat3 basis;
+uniform vec2 pixel,invScale,clip;
+uniform float gloss;
+vec3 positionAt(vec2 uv){
+  float raw=texture2D(depthMap,uv).r;
+  float z=clip.x/(clip.y-raw);
+  return vec3((uv*2.-1.)*invScale,-1.)*z;
+}
+// Near-field ambient occlusion. Opposite taps and a fixed spiral avoid
+// animated screen noise on desks, shelf backs and railings.
+float contact(vec3 p,vec3 n){
+  float radius=clamp(-p.z*.064,.22,.87);
+  vec2 extent=min(vec2(60.)*pixel,.5*radius/(-p.z*invScale));
+  vec2 dir=vec2(.91,.415);
+  float sum=0.;
+  for(int i=0;i<8;i++){
+    float t=(float(i)+.56)/8.;
+    vec2 delta=dir*extent*(.032+t*t);
+    for(int k=-1;k<=1;k+=2){
+      vec3 v=positionAt(coord+delta*float(k))-p;
+      float d2=dot(v,v);
+      float angle=dot(n,v)*inversesqrt(d2+.000025);
+      sum+=max(0.,angle-.084)*max(0.,1.-d2/(radius*radius));
+    }
+    dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
+  }
+  return max(.42,1.-sum*.154);
+}
+void main(){
+  vec3 p=positionAt(coord);
+  vec3 n=normalize(cross(dFdx(p),dFdy(p))+vec3(0.,0.,1e-10));
+  vec3 world=basis*p+eye;
+  vec3 wn=basis*n;
+  vec3 c=texture2D(lighting,coord).rgb;
+  // Soften high-contrast edges without allocating another multisampled HDR buffer.
+  vec3 nw=texture2D(lighting,coord-.57*pixel).rgb;
+  vec3 se=texture2D(lighting,coord+.57*pixel).rgb;
+  vec3 ne=texture2D(lighting,coord+.57*pixel*vec2(1.,-1.)).rgb;
+  vec3 sw=texture2D(lighting,coord+.57*pixel*vec2(-1.,1.)).rgb;
+  float edge=length(max(abs(ne-sw),abs(nw-se)));
+  c=mix(c,(nw+se+ne+sw)*.25,.54*smoothstep(.10,.62,edge));
+  float discontinuity=smoothstep(.015,.065,fwidth(p.z)/max(.1,-p.z));
+  float ao=mix(contact(p,n),1.,discontinuity);
+  float floorMask=(1.-smoothstep(.018,.32,abs(world.y)))*smoothstep(.45,.97,wn.y);
+  vec2 uv=(world.xz-area.xy)*area.zw;
+  #ifdef HAS_BAKE
+    vec3 mask=texture2D(visibility,clamp(uv,0.,1.)).rgb;
+    float nearBase=1.-smoothstep(.013,.57,abs(world.y));
+    float shade=1.-.81*mask.r*nearBase;
+    c*=shade*(1.+floorMask*(mask.b*.47+mask.g*vec3(1.66,1.34,.89)));
+    ao=mix(ao,sqrt(ao),floorMask);
+  #endif
+  c*=ao;
+  #ifdef HAS_MIRROR
+    if(floorMask>.01&&gloss>0.){
+      vec2 at=vec2(coord.x,1.-coord.y);
+      vec2 blur=pixel*vec2(1.7,4.2);
+      vec3 spec=.3*texture2D(reflection,at).rgb;
+      spec+=.175*(texture2D(reflection,at+blur).rgb+texture2D(reflection,at-blur).rgb);
+      blur*=vec2(-1.,1.68);
+      spec+=.175*(texture2D(reflection,at+blur).rgb+texture2D(reflection,at-blur).rgb);
+      float a=gloss;
+      #ifdef RUNNER
+        a*=1.-smoothstep(1.42,1.52,abs(world.x));
+      #endif
+      float fresnel=pow(1.-clamp(dot(n,normalize(-p)),0.,1.),3.);
+      c=mix(c,min(spec,vec3(2.3)),a*(.26+fresnel)*floorMask*ao);
+    }
+  #endif
+  // Smooth highlight shoulder in scene-linear colour, one output transfer.
+  c=max(vec3(0.),c-vec3(.008))*1.18;
+  c=c*(1.+.15*c)/(.94+.73*c);
+  c*=1.-.19*dot(coord-.5,coord-.5);
+  gl_FragColor=vec4(c,1.);
+  #include <colorspace_fragment>
+}`;
+
+// Reflect the eye and pitch across the floor. Place the oblique near clip
+// plane just above it, so the underside of the slab cannot hide the room.
+function mirrorCamera(source,camera){
+  camera.copy(source);
+  camera.position.y*=-1;
+  camera.rotation.x*=-1;
+  camera.updateMatrixWorld();
+  const plane=new T.Plane(new T.Vector3(0,1,0),-.022).applyMatrix4(camera.matrixWorldInverse);
+  const clip=new T.Vector4(...plane.normal,plane.constant);
+  const q=new T.Vector4(Math.sign(clip.x),Math.sign(clip.y),1,1).applyMatrix4(camera.projectionMatrixInverse);
+  const denominator=clip.dot(q);
+  if(denominator<1e-5)return false;
+  clip.multiplyScalar(2/denominator);
+  const m=camera.projectionMatrix.elements;
+  m[2]=clip.x;m[6]=clip.y;m[10]=clip.z+1;m[14]=clip.w;
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+  return true;
+}
+
+export function roomFinish(info,bake,tier,renderer){
+  const [x,z,right,back]=info.bounds;
+  const size=new T.Vector2(),view=new T.WebGLRenderTarget(1,1,{
+    type:T.HalfFloatType,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)
+  });
+  const mirror=tier===2&&polished.has(info.id)?new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType}):null;
+  const reflected=new T.PerspectiveCamera(),direction=new T.Vector3();
+  const lastView=new T.Matrix4(),lastProjection=new T.Matrix4();
+  const values={lighting:view.texture,depthMap:view.depthTexture,visibility:bake,reflection:mirror?.texture,
+    eye:new T.Vector3(),basis:new T.Matrix3(),invScale:new T.Vector2(),pixel:new T.Vector2(),
+    area:new T.Vector4(x-1,z-1,1/(right-x+2),1/(back-z+2)),clip:new T.Vector2(),
+    gloss:info.id==='ikb-chapman'?.38:info.id==='thunderbird-arena'?.235:.13};
+  const defines={};
+  if(bake)defines.HAS_BAKE=1;
+  if(mirror)defines.HAS_MIRROR=1;
+  if(info.id==='ikb-chapman')defines.RUNNER=1;
+  const material=new T.ShaderMaterial({defines,uniforms:Object.fromEntries(
+    Object.entries(values).map(([k,value])=>[k,{value}])),vertexShader,fragmentShader,
+    depthTest:false,depthWrite:false,toneMapped:false});
+  const geometry=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
+  const quad=new T.Mesh(geometry,material);
+  quad.frustumCulled=false;
+  return {tier,render(scene,camera){
+    renderer.getDrawingBufferSize(size);
+    const scale=Math.min(1,Math.sqrt((tier===2?3686400:2073600)/Math.max(1,size.x*size.y)));
+    const w=Math.max(1,Math.round(size.x*scale)),h=Math.max(1,Math.round(size.y*scale));
+    view.setSize(w,h);
+    if(mirror){
+      material.uniforms.gloss.value=0;
+      if(camera.getWorldDirection(direction).y<Math.sin(camera.fov*Math.PI/360)){
+        const mw=Math.ceil(w*.42),mh=Math.ceil(h*.42);
+        if(lastView.equals(camera.matrixWorld)&&lastProjection.equals(camera.projectionMatrix)&&
+            mirror.width===mw&&mirror.height===mh){
+          material.uniforms.gloss.value=values.gloss;
+        }else if(mirrorCamera(camera,reflected)){
+          mirror.setSize(mw,mh);
+          renderer.setRenderTarget(mirror);
+          renderer.render(scene,reflected);
+          lastView.copy(camera.matrixWorld);
+          lastProjection.copy(camera.projectionMatrix);
+          material.uniforms.gloss.value=values.gloss;
+        }
+      }
+    }
+    renderer.setRenderTarget(view);
+    renderer.render(scene,camera);
+    const {near,far}=camera;
+    values.clip.set(near*far/(far-near),far/(far-near));
+    values.basis.setFromMatrix4(camera.matrixWorld);
+    values.eye.copy(camera.position);
+    values.invScale.set(1/camera.projectionMatrix.elements[0],1/camera.projectionMatrix.elements[5]);
+    values.pixel.set(1/w,1/h);
+    renderer.setRenderTarget(null);
+    renderer.render(quad,camera);
+  },dispose(){
+    mirror?.dispose();view.dispose();geometry.dispose();material.dispose();
+  }};
+}
