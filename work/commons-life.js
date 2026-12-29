@@ -210,7 +210,7 @@ export function life(g,b){
   // White vinyl on the glass. Vector strokes remain clear between the
   // window bars, without an opaque sign plane or photographic texture.
   function letters(){
-    const face=70.459,ink='#fafaf4';
+    const face=70.63,ink='#fafaf4';
     function arc(x,y,a,b,A,B,t,n=14){
       const point=(i,d)=>[x+Math.cos(i)*(a+d),y+Math.sin(i)*(b+d),face+.001];
       for(let j=0;j<n;j++){

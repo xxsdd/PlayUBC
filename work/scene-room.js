@@ -196,7 +196,11 @@ export async function createRoom(info,signal){
   if(probes)textures.add(probes.texture);
   const life=detailed&&!signal?.aborted?roomLife(info):null;
   if(life){scene.add(life.group);life.group.visible=false}
-  let reflection,canvas,finish,disposed=false;
+  const surroundings=[];
+  scene.traverse(o=>{
+    if(o.isMesh&&/^(Outdoor|Exterior) /i.test(o.material.name))surroundings.push(o);
+  });
+  let reflection,canvas,finish,disposed=false,campus=null;
   // Detach Three's old GPU dispose handlers while the context is lost.
   // After restoration those handles belong to a different context. Keep
   // source pixels and geometry data for re-upload on the next render.
@@ -212,7 +216,7 @@ export async function createRoom(info,signal){
     key.shadow.dispose();key.shadow.map=key.shadow.mapPass=null;
     key.shadow.needsUpdate=true;
   }
-  function render(renderer,aspect,yaw,pitch,bob=0,fov){
+  function illuminate(renderer){
     if(disposed||renderer.getContext().isContextLost())return;
     if(!canvas){
       canvas=renderer.domElement;
@@ -240,6 +244,27 @@ export async function createRoom(info,signal){
         generator.dispose();
       }
     }
+  }
+  function preview(renderer,eye,through){
+    illuminate(renderer);
+    if(life){life.group.visible=true;life.step(performance.now()*.001)}
+    if(!through){renderer.render(scene,eye);return}
+    // The street eye already drew the campus beyond the far windows.
+    // Preserve its colour, clearing depth only. A room never samples a
+    // render target while that same target is being written.
+    const fallback=scene.background,auto=renderer.autoClear;
+    try{
+      for(const m of surroundings)m.visible=false;
+      scene.background=null;renderer.autoClear=false;renderer.clearDepth();
+      renderer.render(scene,eye);
+    }finally{
+      for(const m of surroundings)m.visible=true;
+      renderer.autoClear=auto;scene.background=fallback;
+    }
+  }
+  function render(renderer,aspect,yaw,pitch,bob=0,fov){
+    if(disposed||renderer.getContext().isContextLost())return;
+    illuminate(renderer);
     camera.aspect=aspect;camera.fov=fov??2*Math.atan(1.04/Math.max(1.14,aspect))*180/Math.PI;camera.updateProjectionMatrix();
     camera.position.set(at[0],1.63+bob,at[1]);camera.rotation.set(pitch,yaw-Math.PI,0,'YXZ');
     const tier=pace(performance.now(),roomTier(mobile,lightingBudget,renderer.extensions.has('EXT_color_buffer_float')));
@@ -247,10 +272,21 @@ export async function createRoom(info,signal){
     if(life)life.group.visible=false;
     if(tier&&!finish)finish=roomFinish(info,bake,tier,renderer,scene,probes);
     if(life&&tier===2){life.group.visible=true;life.step(performance.now()*.001)}
-    if(tier){
-      finish.render(scene,camera);
-    }else{
-      renderer.setRenderTarget(null);renderer.render(scene,camera);
+    // The campus is already projected from this eye. Keep the backdrop
+    // out of reflection capture, daylight baking and the next street pass.
+    const fallback=scene.background;
+    if(campus){
+      for(const m of surroundings)m.visible=false;
+      scene.background=campus;
+    }
+    try{
+      if(tier)finish.render(scene,camera);
+      else{renderer.setRenderTarget(null);renderer.render(scene,camera)}
+    }finally{
+      if(campus){
+        scene.background=fallback;
+        for(const m of surroundings)m.visible=true;
+      }
     }
   }
   function dispose(){
@@ -281,5 +317,6 @@ export async function createRoom(info,signal){
     flight??=roomFlight(model,info,at);
     return flight(...args);
   }
-  return {info,at,render,dispose,scene,enableFlight,fly,move:(x,z)=>move(info,at,x,z)};
+  return {info,at,render,dispose,scene,enableFlight,fly,illuminate,preview,
+    setCampus(texture){campus=texture},glazed,move:(x,z)=>move(info,at,x,z)};
 }

@@ -2,6 +2,8 @@ import {arrivals,spot} from './commons-ground.js';
 import {thresholds} from './room-sites.js';
 import {scenes} from './scene-registry.js';
 import {createRoom} from './scene-room.js';
+import {facadeLights,crossesGlazing} from './entry-glazing.js';
+import {openFloor} from './scene-format.mjs';
 
 // Prefer surveyed approaches over the distant camera used for navigation.
 export function door(site){
@@ -15,6 +17,8 @@ export function door(site){
 }
 export function sceneDoors(player,stop,notice,drone){
   const doors=scenes.map(room=>({room,...door(room.site)}));
+  const glass=new Map(doors.map(d=>[d,facadeLights(d.room.id)]));
+  const returns=new Map(doors.map(d=>[d,glass.get(d).filter(p=>p.length===5)]));
   let current=null,pending=null,room=null,timeout,warm=null,arrival=null;
   const distance=d=>Math.hypot(d.from[0]-player.p[0],d.from[1]-player.p[1]);
   const state=()=>({list:doors.map(({room:r,from})=>({id:r.id,title:r.title,site:r.site,author:r.author,door:from.slice()})),
@@ -25,11 +29,16 @@ export function sceneDoors(player,stop,notice,drone){
     warm.task.abort();warm.model?.dispose();warm=null;
   }
   // Keep at most one room decoded and reuse its exact instance on entry.
-  function prepare(){
+  function prepare(walking=false,phone=false){
     if(current)return;
-    if(!drone?.active){discard();return}
-    const nearby=doors.find(d=>distance(d)<16&&drone.height<6);
-    if(warm&&(!nearby||nearby!==warm.d)&&(nearby||distance(warm.d)>20||drone.height>10))discard();
+    if(!drone?.active&&!walking){discard();return}
+    const radius=phone?9:26;
+    let nearby,best=radius;
+    if(!drone?.active||drone.height<11)for(const d of doors){
+      const r=distance(d);
+      if(r<best){best=r;nearby=d}
+    }
+    if(warm&&nearby!==warm.d&&(nearby||distance(warm.d)>radius+5||drone?.height>14))discard();
     if(!nearby||warm)return;
     const task=new AbortController(),slot=warm={task,d:nearby};
     slot.promise=createRoom(nearby.room,task.signal).then(model=>{
@@ -46,28 +55,28 @@ export function sceneDoors(player,stop,notice,drone){
     to[1]+=offset*Math.cos(heading)-lateral*Math.sin(heading);
     player.yaw+=heading-angle;
   }
-  function leave(flying=false){
+  function leave(crossing=false){
     discard();
     if(!current)return false;
     clearTimeout(timeout);
     pending?.abort();pending=null;
     const out=current.from.slice();
-    if(flying&&arrival&&room){
+    if(crossing&&arrival&&room){
       player.p=room.at;
       transfer(arrival,arrival[2],out,current.yaw,.44);
     }else{player.yaw=current.yaw+Math.PI;player.pitch=0}
     player.p=out;
-    if(flying&&room){
-      // Re-use the reverse view if the pilot turns straight back around.
+    if(crossing&&room){
+      // Re-use the reverse view if the player turns straight back around.
       room.at[0]=room.info.spawn[0];room.at[1]=room.info.spawn[1];
       warm={d:current,task:new AbortController(),model:room};
     }else room?.dispose();
     room=null;arrival=null;
-    if(!flying)stop();
+    if(!crossing)stop();
     current=null;return true;
   }
   function reverse(dx,dz){
-    if(!room||!drone?.active||drone.height>2.95)return false;
+    if(!room||(drone?.active&&drone.height>2.95))return false;
     arrival??=room.info.spawn;
     const [x,z,h]=arrival,s=Math.sin(h),c=Math.cos(h);
     const a=room.at[0]-x,b=room.at[1]-z,step=s*dx+c*dz;
@@ -78,28 +87,32 @@ export function sceneDoors(player,stop,notice,drone){
     room.at[0]+=dx*f;room.at[1]+=dz*f;
     return leave(true);
   }
-  function attach(d,result){
+  function attach(d,result,crossing){
     clearTimeout(timeout);
     pending=null;room=result;
     const [x,z,h,pitch]=d.room.spawn;
-    if(drone?.active){
-      room.enableFlight?.();
+    room.enableFlight?.();
+    if(drone?.active||crossing){
       arrival=[x,z,h];
       transfer(d.from,d.yaw,room.at,h,.055);
-      drone.settle();
+      if(drone?.active)drone.settle();
+      else{
+        if(!openFloor(d.room,...room.at)){room.at[0]=x;room.at[1]=z}
+        stop();notice(d.room.title+' · @'+d.room.author);
+      }
     }else{
       player.yaw=h;player.pitch=pitch;stop();notice(d.room.title+' · @'+d.room.author);
     }
     player.p=d.from.slice();
   }
-  function enter(d){
+  function enter(d,crossing=false){
     if(!d||current)return false;
     if(!drone?.active)stop();
     current=d;
     const slot=warm?.d===d&&!warm.error?warm:null;
     if(!slot)discard();
     warm=null;
-    if(slot?.model){attach(d,slot.model);return true}
+    if(slot?.model){attach(d,slot.model,crossing);return true}
     const task=pending=slot?.task??new AbortController();
     // A GLB parse already in progress cannot be interrupted like fetch.
     // Return control immediately, even if an image decoder is still busy.
@@ -107,7 +120,7 @@ export function sceneDoors(player,stop,notice,drone){
     (slot?.promise??createRoom(d.room,task.signal)).then(result=>{
       if(task!==pending||task.signal.aborted){result?.dispose();if(task===pending)leave();return}
       if(!result)throw slot?.error??Error('Room unavailable');
-      attach(d,result);
+      attach(d,result,crossing);
     }).catch(error=>{
       if(pending===task){console.warn('Interior unavailable',error);leave()}
     });
@@ -122,21 +135,31 @@ export function sceneDoors(player,stop,notice,drone){
   function step(dx,dz){
     if(pending)return true;
     if(room){
+      if(reverse(dx,dz))return true;
+      const [x,z,h]=room.info.spawn,s=Math.sin(h),c=Math.cos(h);
+      const a=room.at[0]-x,b=room.at[1]-z;
+      if(crossesGlazing(returns.get(current),a*c-b*s,a*s+b*c,dx*c-dz*s,dx*s+dz*c,1.63))return true;
       if(room.move(dx,dz))leave();
       return true;
     }
     if(dx||dz)for(const d of doors){
-      if(distance(d)>2.5)continue;
+      if(Math.abs(d.from[0]-player.p[0])>14||Math.abs(d.from[1]-player.p[1])>14)continue;
       const sx=Math.sin(d.yaw),sz=Math.cos(d.yaw),x=player.p[0]-d.from[0],z=player.p[1]-d.from[1];
       const dot=dx*sx+dz*sz,depth=x*sx+z*sz;
+      const height=drone?.active?drone.height:1.63;
+      if(crossesGlazing(glass.get(d),x*sz-z*sx,depth-.52,dx*sz-dz*sx,dot,height))return true;
+      if(height>2.91){
+        if(height<3.43&&Math.abs(x*sz-z*sx)<1.52&&(depth-.52)*(depth+dot-.52)<=0)return true;
+        continue;
+      }
       // A 2.6 m/s walk reaches the 52 cm threshold at exactly 200 ms.
       // Reprojecting the next frame's world coordinates can round to the
       // other side of that plane. Keep both frames inclusive within 1 µm.
       if(dot>0&&depth<=.52+1e-6&&depth+dot>=.52-1e-6){
-        const f=drone?.active?Math.min(1,Math.max(0,(.52-depth)/dot)):0;
+        const f=Math.min(1,Math.max(0,(.52-depth)/dot));
         if(Math.abs((x+dx*f)*sz-(z+dz*f)*sx)>=(drone?.active?1.14:1.3))continue;
         player.p[0]+=dx*f;player.p[1]+=dz*f;
-        return enter(d);
+        return enter(d,true);
       }
     }
     return false;

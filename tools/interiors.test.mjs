@@ -90,6 +90,39 @@ test('a frame ending on the 52 cm plane cannot miss a rotated entrance',()=>{
   }
 });
 
+test('all 16 walking entrances keep the viewing angle and lead back through the open leaves',async()=>{
+  for(const {room:r,from,yaw} of entrances.doors){
+    const actor={mode:'walk',p:from.slice(),yaw:yaw-.1,pitch:.06};
+    const doors=api.sceneDoors(actor,()=>{},()=>{});
+    doors.prepare(true);await Promise.resolve();
+    const model=doors.preview.model;
+    assert.equal(doors.step(.53*Math.sin(yaw),.53*Math.cos(yaw)),true,r.id);
+    const h=r.spawn[2],s=Math.sin(h),c=Math.cos(h);
+    assert.equal(doors.room,model);
+    assert.ok(Math.abs(actor.yaw-h+.1)<1e-6,r.id);
+    assert.equal(actor.pitch,.06);
+    doors.step(.42*s,.42*c);
+    actor.yaw+=Math.PI;
+    doors.step(-.6*s,-.6*c);
+    assert.equal(doors.busy,false,r.id);
+    assert.ok(Math.abs(actor.yaw-yaw+.1-Math.PI)<1e-6,r.id);
+    assert.equal(doors.preview.model,model);
+    assert.ok(api.canWalk(actor.p),r.id);
+  }
+});
+
+test('a low flight hitting a side light or the transom cannot enter the room',()=>{
+  const d=entrances.doors.find(d=>d.room.id==='rec-north');
+  const {from,yaw}=d,s=Math.sin(yaw),c=Math.cos(yaw);
+  const actor={mode:'walk',p:from.slice(),yaw,pitch:0},drone={active:true,height:4.6};
+  const doors=api.sceneDoors(actor,()=>{},()=>{},drone);
+  assert.equal(doors.step(.66*s,.66*c),true);
+  assert.equal(doors.busy,false);
+  actor.p=[from[0]+2*c,from[1]-2*s];drone.height=1.65;
+  assert.equal(doors.step(.66*s,.66*c),true);
+  assert.equal(doors.busy,false);
+});
+
 test('rapid cancellation cannot replace the next loaded room',async()=>{
   const [a,b]=entrances.doors;
   const actor={mode:'walk',p:a.from.slice()};

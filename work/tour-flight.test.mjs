@@ -52,6 +52,7 @@ test('a flying camera clears furniture but cannot tunnel through glass or the ce
 test('the doorway swaps sides without losing the camera, shadow budget or target',()=>{
   const outside=new T.Scene(),inside=new T.Scene();
   const camera=new T.PerspectiveCamera(64,16/9,.13,200);
+  camera.position.set(0,15.7,.5);camera.rotation.y=Math.PI;
   const drone={active:true,height:1.7},actor={p:[0,.5],yaw:0,pitch:0};
   const d={from:[0,0],yaw:0,room:{id:'test',spawn:[0,0,0]}};
   const doors={preview:{d,model:{scene:inside}}};
@@ -74,7 +75,7 @@ test('the doorway swaps sides without losing the camera, shadow budget or target
     assert.equal(renderer.shadowMap.autoUpdate,false);visits++;
   });
   assert.equal(visits,2);
-  assert.equal(camera.position.y,0);
+  assert.equal(camera.position.y,15.7);
   assert.equal(target,null);
   assert.equal(renderer.shadowMap.autoUpdate,true);
   assert.equal(outside.children.length,0);

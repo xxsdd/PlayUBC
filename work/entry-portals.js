@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {frameLights} from './entry-glazing.js';
 
 // Inside depth from the crossing plane to the existing facade, frame finish,
 // secondary finish, and existing lintel signs that the new reveal conceals.
@@ -24,20 +25,34 @@ const elevations={
 
 // Build each finish in one indexed batch. Vertex shades distinguish the
 // machined edge, recessed underside and brushed faces without a texture.
-function batch(cube){
+function batch(cube,street=false){
   const p=[],n=[],c=[],ix=[],tint=new T.Color();
   function part(x,y,z,w,h,d,color,yaw=0){
-    const {position:a,normal:b}=cube.attributes,off=p.length/3;
+    const {position:a,normal:b}=cube.attributes;
     const u=Math.sin(yaw),v=Math.cos(yaw);
     tint.set(color);
-    for(let i=0;i<a.count;i++){
-      const X=a.getX(i)*w,Z=a.getZ(i)*d,nx=b.getX(i),nz=b.getZ(i);
-      p.push(x+X*v+Z*u,y+a.getY(i)*h,z-X*u+Z*v);
-      n.push(nx*v+nz*u,b.getY(i),nz*v-nx*u);
-      const shade=(a.getY(i)<0?.82:1)*(b.getY(i)<0?.8:1);
-      c.push(tint.r*shade,tint.g*shade,tint.b*shade);
+    // The exterior assembly is only seen from the approach. Thin sheets
+    // sit in channels: emit their two broad faces, not the buried edges.
+    // Extruded rails meet posts at each end. Trim has a single outer face.
+    const thin=Math.min(w,h,d),long=Math.max(w,h,d);
+    for(let start=0;start<a.count;start+=4){
+      const horizontal=b.getY(start),front=b.getZ(start);
+      const axis=horizontal?h:front?d:w;
+      if(street){
+        if(thin<=.041&&axis!==thin)continue;
+        if(!yaw&&front>0&&d<=.26)continue;
+        if(long>1&&axis===long&&long>thin*4)continue;
+      }
+      const off=p.length/3;
+      for(let i=start;i<start+4;i++){
+        const X=a.getX(i)*w,Z=a.getZ(i)*d,nx=b.getX(i),nz=b.getZ(i);
+        p.push(x+X*v+Z*u,y+a.getY(i)*h,z-X*u+Z*v);
+        n.push(nx*v+nz*u,b.getY(i),nz*v-nx*u);
+        const shade=(a.getY(i)<0?.82:1)*(b.getY(i)<0?.8:1);
+        c.push(tint.r*shade,tint.g*shade,tint.b*shade);
+      }
+      for(let j=0;j<6;j++)ix.push(cube.index.getX(start/4*6+j)-start+off);
     }
-    for(const i of cube.index.array)ix.push(i+off);
   }
   function finish(material){
     const g=new T.BufferGeometry();
@@ -64,11 +79,12 @@ function lintel(title){
 
 function portico(cube,id,mats){
   const [depth,frame,edge,title]=elevations[id];
-  const group=new T.Group(),solid=batch(cube),panes=batch(cube),lights=batch(cube);
+  const group=new T.Group(),solid=batch(cube,true),panes=batch(cube,true),lights=batch(cube,true);
   const box=solid.part,glass=panes.part,lamp=lights.part;
   const dark=0x152325,bright=0xcbd5d0,gasket=0x151c1e;
   const period=id==='ikb-chapman'||id==='old-aud'||id==='asian-library';
   const deep=depth>2,level=title?3.45:3.28;
+  frameLights(id,false,box,glass,frame,edge,depth);
   // +Z runs into the building. Leave the 2.6 x 3.1 centre clear for
   // the perspective view. The post legs continue below sloping paving.
   for(const s of [-1,1]){
@@ -144,6 +160,7 @@ export function flightVestibule({id,spawn}){
   const theatre=id==='chan-shun'||id==='old-aud';
   const warm=theatre||['ikb-chapman','fsc-atrium','asian-library','moa-hall'].includes(id);
   const finish=warm?0x926343:0xafb6b6;
+  frameLights(id,true,box,clear.part,frame,trim,0);
   for(const s of [-1,1]){
     const depth=depths[s<0?0:1],count=Math.ceil(depth/1.22),span=depth/count;
     const x=s*1.396;
@@ -159,8 +176,6 @@ export function flightVestibule({id,spawn}){
       else clear.part(x,1.57,z,.018,2.62,span-.023,0x9bb6b5);
       for(const y of [.36,1.02,2.77])box(x,y,z,.087,.055,span,trim);
     }
-    // Padded panels face the court below the basketball rig.
-    if(id==='rec-north')box(x,1.24,depth/2,.155,1.81,depth,0x343c44);
   }
   const depth=Math.max(...depths);
   box(0,3.19,(depth-.21)/2,3.04,.186,depth+.21,frame);
@@ -171,8 +186,8 @@ export function flightVestibule({id,spawn}){
   lighting.part(0,3.088,-.1,2.32,.013,.053,0xffedce);
   group.add(solid.finish(new T.MeshLambertMaterial({vertexColors:true})),
     lighting.finish(new T.MeshBasicMaterial({vertexColors:true})));
-  if(!theatre)group.add(clear.finish(new T.MeshPhongMaterial({vertexColors:true,
-    transparent:true,opacity:.21,depthWrite:false,shininess:75})));
+  group.add(clear.finish(new T.MeshPhongMaterial({vertexColors:true,
+    transparent:true,opacity:.11,depthWrite:false,shininess:75})));
   cube.dispose();
   group.position.set(spawn[0],0,spawn[1]);group.rotation.y=spawn[2]+Math.PI;
   return group;
@@ -182,7 +197,7 @@ export function addEntryPortals(scene,doors,footHeight){
   const cube=new T.BoxGeometry();
   const mats={
     solid:new T.MeshLambertMaterial({vertexColors:true}),
-    glass:new T.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.34,depthWrite:false,shininess:70}),
+    glass:new T.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.11,depthWrite:false,shininess:70}),
     strip:new T.MeshBasicMaterial({vertexColors:true})
   };
   const sites=doors.filter(d=>Object.hasOwn(elevations,d.room.id)).map(({room,from,yaw})=>({

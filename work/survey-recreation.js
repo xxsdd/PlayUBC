@@ -201,7 +201,8 @@ function pods(g,b){
       f.panel(0,22.52,-3.85,-2.5,0,grey,'concrete');
     }else if(i===3||i===4||i===6){
       curtain(f,0,L,-3.54,deck,Math.ceil(L/1.14),'warmglass');
-      if(i!==4)entry(g,f,L/2);
+      // Side 6 now has the open court entrance and its own lintel.
+      if(i===3)entry(g,f,L/2);
     }else if(i===5){
       passage(g,f);
     }else{

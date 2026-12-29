@@ -539,6 +539,36 @@ function finish(key,labels,site,skins,fixtures){
         float port=aperture*(1.-smoothstep(1.88,3.3,gate.y))*smoothstep(-.2,1.4,gate.x);
         float flood=smoothstep(-4.,1.,gate.y)*(1.-smoothstep(1.2,14.9,gate.y))*(.51+.49*wing)+.44*smoothstep(8.,17.,gate.y);
         totalEmissiveRadiance+=terminalNight*diffuseColor.rgb*(vec3(.22,.26,.32)*flood+vec3(.83,.42,.163)*port);
+      }else if(stageP.y>89.294 && stageP.y<92.88 && local.x> -321.35 && local.x< -295.46 &&
+        local.y> -152.23 && local.y< -117.61 && (local.x< -313.55 || local.y> -128.04)){
+        // The southwest reading room has its own shelves and windows.
+        // Bake the bounce into this batch so it needs no extra shadow maps.
+        bool west=local.y< -128.04;
+        float column=west?local.y:local.x;
+        float h=stageP.y-89.29;
+        float shelf=west?abs(local.x+314.53):abs(local.y+127.46);
+        if(shelf<.35 && abs(skin-6.)<.1 && h<2.73){
+          float row=(h-.16)/.362;
+          float t=column*(17.+mod(floor(row),4.))+.37*floor(row);
+          float grain=fract(52.982*fract(.06711*floor(t)+.00583*floor(row)));
+          float rim=min(fract(t),1.-fract(t));
+          float resolve=1.-smoothstep(.2,.94,fwidth(t));
+          vec3 cloth=mix(diffuseColor.rgb,diffuseColor.brg,step(.55,grain)*.58)*(.53+grain*.77);
+          float label=step(.13,grain)*(1.-smoothstep(.041,.067,abs(fract(row)-.18-.047*grain)));
+          float band=1.-smoothstep(.013,.032,abs(fract(row)-.472-.13*grain));
+          cloth=mix(cloth,vec3(.83,.71,.49),.76*label+.5*band*step(.41,grain));
+          cloth*=.54+.56*smoothstep(.018,.17,rim);
+          diffuseColor.rgb=mix(diffuseColor.rgb,cloth,resolve);
+          if(N.y>.7)diffuseColor.rgb=vec3(.65,.56,.42);
+        }
+        float desk=west?abs(local.x+318.12):abs(local.y+122.04);
+        float span=west?min(min(abs(column+148.6),abs(column+140.08)),min(abs(column+132.62),abs(column+125.05))):
+          min(abs(column+313.48),min(abs(column+306.42),abs(column+298.57)));
+        float pool=(1.-smoothstep(.12,2.7,desk))*(1.-smoothstep(1.4,3.6,span));
+        float stacks=(1.-smoothstep(.2,1.65,shelf))*(.28+.72*smoothstep(.0,3.04,h));
+        float falloff=.29+.42*stacks+pool*(.19+.32*(1.-smoothstep(.13,.96,abs(h-.8))));
+        if(h<.05)falloff*=1.-.61*pool*(1.-smoothstep(1.46,1.86,span));
+        totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.876,.70)*falloff*(1.+.36*terminalNight);
       }else if(local.x< -478.&&stageP.y<95.){
         float pool=exp(-.174*abs(stageP.y-93.8))*(1.-smoothstep(2.7,26.6,abs(local.y+172.48)));
         totalEmissiveRadiance+=vec3(.109,.092,.076)*terminalNight*pool*diffuseColor.rgb;
@@ -565,7 +595,11 @@ function finish(key,labels,site,skins,fixtures){
     if(site==='Library masonry'&&clear)code+=`
       diffuseColor.a=clamp(diffuseColor.a*1.31,.20,.84);
       totalEmissiveRadiance+=vec3(.009,.023,.053)*(1.-terminalNight);
-      if(stageP.y>89.32&&stageP.y<90.4){diffuseColor.a=mix(.195,.15,terminalNight);totalEmissiveRadiance*=.045;}
+      vec2 xz=vec2(dot(stageP.xz,vec2(.882948,-.469472)),dot(stageP.xz,vec2(.469472,.882948)));
+      if(stageP.y>89.29 && stageP.y<92.54 && xz.x> -322.4 && xz.x< -295.4 && xz.y> -152.3 && xz.y< -116.55){
+        diffuseColor.a=.103+.436*f;
+        totalEmissiveRadiance*=.45;
+      }else if(stageP.y>89.32&&stageP.y<90.4){diffuseColor.a=mix(.195,.15,terminalNight);totalEmissiveRadiance*=.045;}
     `;
     if(site==='South Promenade'&&key==='wall')code+=pavementShader(shader);
     if(key==='wall'&&(skins.has(8)||site==='South Promenade')){

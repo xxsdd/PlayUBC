@@ -1,4 +1,40 @@
 import * as T from 'three';
+import {facadeLights,campusShell} from './entry-glazing.js';
+
+// One projection for the entire bank of glass. Drawing a texture in local
+// UV coordinates here would repeat the furniture in every separate pane.
+export function openingGeometry(id,reverse){
+  const p=[],g=[],indices=[];
+  for(const [l,r,b,t,,offset=0] of [[-1.31,1.31,-.035,3.11],...facadeLights(id,reverse)]){
+    const i=p.length/3,z=i?offset+.024:0;
+    p.push(l,b,z, r,b,z, r,t,z, l,t,z);
+    indices.push(i,i+1,i+2,i,i+2,i+3);
+    for(let j=0;j<4;j++)g.push(i?1:0);
+  }
+  const geom=new T.BufferGeometry();
+  geom.setAttribute('position',new T.Float32BufferAttribute(p,3));
+  geom.setAttribute('pane',new T.Float32BufferAttribute(g,1));
+  geom.setIndex(indices);
+  return geom;
+}
+
+// The campus buildings have closed backs, including opaque night windows.
+// Exclude just the host from this eye, even when cell culling updates
+// visibility. Keep nearby buildings, trees and the real ground in place.
+function shellMeshes(scene,id){
+  const prefix=campusShell(id)+'/',list=[];
+  scene.traverse(o=>{
+    if(o.name==='Entry / '+id){
+      o.traverse(m=>{if(m.isMesh)list.push([m,m.layers.mask])});
+    }
+    if(!o.isMesh)return;
+    if(o.name.startsWith(prefix)||
+      (id==='ikb-chapman'&&/^(Library masonry\/|Irving K. Barber Learning Centre )/.test(o.name))||
+      (id==='koerner-library'&&/^(Walter C\. Koerner Library |Koerner )/.test(o.name)))
+      list.push([o,o.layers.mask]);
+  });
+  return list;
+}
 
 // Perspective through the entrance, with the eye expressed first in the
 // source doorway frame, then in the destination frame. The oblique near
@@ -6,41 +42,62 @@ import * as T from 'three';
 export function doorView(renderer,outside,ground,phone){
   const eye=new T.PerspectiveCamera(),original=new T.PerspectiveCamera(),clip=new T.Plane(),normal=new T.Vector3();
   const coeff=new T.Vector4(),corner=new T.Vector4(),point=new T.Vector3();
-  const surface=new T.Mesh(new T.PlaneGeometry(2.6,3.1),new T.ShaderMaterial({
-    side:T.DoubleSide,uniforms:{picture:{value:null}},
-    vertexShader:'varying vec4 projected;void main(){projected=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=projected;}',
+  const bounds=new T.Matrix4(),frustum=new T.Frustum();
+  const surface=new T.Mesh(new T.BufferGeometry(),new T.ShaderMaterial({
+    side:T.DoubleSide,uniforms:{picture:{value:null},entering:{value:0}},
+    vertexShader:'attribute float pane;varying float glass;varying vec4 projected;void main(){glass=pane;projected=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=projected;}',
     fragmentShader:`uniform sampler2D picture;
+      uniform float entering;
       varying vec4 projected;
+      varying float glass;
       void main(){
         gl_FragColor=texture2D(picture,.5+.5*projected.xy/projected.w);
+        // Compress bright surfaces before the street's highlight pass.
+        vec3 c=gl_FragColor.rgb;
+        gl_FragColor.rgb=mix(c,c*(1.+.15*c)/(.94+.73*c),entering);
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,gl_FragColor.rgb*vec3(.85,.925,.937)+vec3(.013,.024,.029),glass);
+        gl_FragColor.a=1.;
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
   }));
   surface.name='Doorway view';surface.renderOrder=1;
-  let target,oldKey='',last=0;
+  let target,oldKey='',last=0,layout='',shell=[],active=null;
   function hide(){
     surface.removeFromParent();
+    active?.setCampus?.(null);active=null;shell=[];layout='';
     target?.dispose();target=null;surface.material.uniforms.picture.value=null;oldKey='';
   }
-  function paint(doors,drone,player,camera,now,renderCampus){
+  function paint(doors,drone,player,camera,now,renderCampus,high=false){
     const room=doors.room,peek=doors.preview,d=room?doors.activeDoor:peek?.d;
-    if(!drone.active||!d){if(target||surface.parent)hide();return}
+    if(!d){if(target||surface.parent)hide();return}
     const [x,z,h]=d.room.spawn,yaw=d.yaw;
     const a=d.from[0]+Math.sin(yaw)*.52,b=d.from[1]+Math.cos(yaw)*.52;
     const base=ground(a,b),dest=room?outside:peek.model.scene,src=room?room.scene:outside;
     const sx=room?x:a,sz=room?z:b,angle=room?h+Math.PI:yaw;
     const tx=room?a:x,tz=room?b:z,turn=room?yaw+Math.PI:h;
-    const [px,pz]=room?room.at:player.p;
+    const walking=!room&&!drone.active;
+    const [px,pz]=room?room.at:walking?[camera.position.x,camera.position.z]:player.p;
+    if(walking)camera.getWorldDirection(point);
+    const heading=walking?Math.atan2(point.x,point.z):player.yaw;
+    const pitch=walking?Math.asin(point.y):player.pitch;
+    const height=walking?camera.position.y-base:drone.active?drone.height:1.63;
+    const fov=camera.fov;
     const depth=(px-sx)*Math.sin(angle)+(pz-sz)*Math.cos(angle);
     const side=(px-sx)*Math.cos(angle)-(pz-sz)*Math.sin(angle);
     const dx=tx+Math.cos(turn)*side+Math.sin(turn)*depth;
     const dz=tz-Math.sin(turn)*side+Math.cos(turn)*depth;
-    if(surface.parent!==src){
+    const next=d.room.id+(room?'/in':'/out');
+    if(surface.parent!==src||layout!==next){
+      active?.setCampus?.(null);
+      layout=next;active=room;
+      shell=shellMeshes(outside,d.room.id);
+      surface.material.uniforms.entering.value=room?0:1;
+      surface.geometry.dispose();surface.geometry=openingGeometry(d.room.id,!!room);
       surface.removeFromParent();src.add(surface);
       oldKey='';
     }
-    surface.position.set(sx,(room?0:base)+1.55,sz);
+    surface.position.set(sx,room?0:base,sz);
     // Leave the jamb in place. Only the screen-projected image has to
     // clear the lens while the eye is crossing the last few centimetres.
     const clearance=Math.max(0,.16+depth);
@@ -48,33 +105,50 @@ export function doorView(renderer,outside,ground,phone){
     surface.position.z+=clearance*Math.cos(angle);
     surface.rotation.y=angle;
     const range=Math.hypot(side,depth);
-    const facing=Math.cos(player.yaw-angle)*(-depth)-Math.sin(player.yaw-angle)*side;
-    surface.visible=depth<0&&range<19;
-    if(!surface.visible||facing< -1.5||range>11&&facing<range*.35){surface.visible=false;return}
+    const facing=Math.cos(heading-angle)*(-depth)-Math.sin(heading-angle)*side;
+    const windows=room?.glazed&&!phone;
+    surface.visible=depth<=.001&&facing> -3&&(room||range<34);
+    if(!room&&surface.visible){
+      camera.updateMatrixWorld();
+      surface.updateMatrixWorld();
+      bounds.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+      surface.visible=frustum.setFromProjectionMatrix(bounds).intersectsObject(surface);
+    }
+    if(!surface.visible&&!windows)return;
     if(!target){
-      const w=phone?448:896;
-      target=new T.WebGLRenderTarget(w,Math.round(w/Math.max(.88,camera.aspect)));
+      const hdr=!phone&&renderer.extensions?.has('EXT_color_buffer_float');
+      target=new T.WebGLRenderTarget(1,1,{type:hdr?T.HalfFloatType:T.UnsignedByteType});
       surface.material.uniforms.picture.value=target.texture;
     }
+    const width=phone?512:Math.min(1536,Math.max(1024,renderer.domElement?.width||1280));
+    target.setSize(width,Math.round(width/Math.max(phone?.59:.82,camera.aspect)));
+    if(windows)room.setCampus(target.texture);
     // Only draw a second view for a visible opening. Hold a distant
     // thumbnail between frames but track every frame for the crossing.
-    const key=[room?'out':'in',d.room.id,dx,dz,drone.height,player.pitch,player.yaw,camera.aspect].join('|');
-    if(oldKey&&(oldKey===key&&now-last<350||range>4&&now-last<(phone?120:56)))return;
+    const key=[layout,dx,dz,height,pitch,heading,camera.aspect,fov,width].join('|');
+    if(oldKey&&(oldKey===key&&now-last<(room?250:65)||range>6&&now-last<(phone?65:18)))return;
     oldKey=key;last=now;
-    eye.position.set(dx,drone.height+(room?base:0),dz);
-    eye.rotation.set(player.pitch,player.yaw+turn-angle-Math.PI,0,'YXZ');
-    eye.fov=camera.fov;eye.aspect=camera.aspect;eye.near=.035;eye.far=room?4500:320;
+    eye.position.set(dx,height+(room?base:0),dz);
+    eye.rotation.set(pitch,heading+turn-angle-Math.PI,0,'YXZ');
+    eye.fov=fov;eye.aspect=camera.aspect;eye.near=.035;eye.far=room?Math.max(7500,camera.far):320;
     eye.updateProjectionMatrix();eye.updateMatrixWorld();
-    normal.set(Math.sin(turn),0,Math.cos(turn));point.set(tx,0,tz).addScaledVector(normal,.025);
-    clip.setFromNormalAndCoplanarPoint(normal,point).applyMatrix4(eye.matrixWorldInverse);
-    coeff.set(clip.normal.x,clip.normal.y,clip.normal.z,clip.constant);
-    corner.set(Math.sign(coeff.x),Math.sign(coeff.y),1,1).applyMatrix4(eye.projectionMatrixInverse);
-    const dot=coeff.dot(corner);
-    if(dot<.001){surface.visible=false;return}
-    coeff.multiplyScalar(2/dot);
-    const m=eye.projectionMatrix.elements;
-    m[2]=coeff.x;m[6]=coeff.y;m[10]=coeff.z+1;m[14]=coeff.w;
-    eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
+    // Once inside, glazing can face every direction. A door near plane
+    // would also cut away buildings and trees visible through side glass.
+    const acrossDoor=room&&surface.visible&&Math.cos(heading-angle)>.32&&range<13;
+    if(!room||!windows||acrossDoor){
+      normal.set(Math.sin(turn),0,Math.cos(turn));point.set(tx,0,tz).addScaledVector(normal,.025);
+      clip.setFromNormalAndCoplanarPoint(normal,point).applyMatrix4(eye.matrixWorldInverse);
+      coeff.set(clip.normal.x,clip.normal.y,clip.normal.z,clip.constant);
+      corner.set(Math.sign(coeff.x),Math.sign(coeff.y),1,1).applyMatrix4(eye.projectionMatrixInverse);
+      const dot=coeff.dot(corner);
+      if(dot<.001){surface.visible=false;oldKey='';return}
+      coeff.multiplyScalar(2/dot);
+      const m=eye.projectionMatrix.elements;
+      m[2]=coeff.x;m[6]=coeff.y;m[10]=coeff.z+1;m[14]=coeff.w;
+      eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
+    }
+    if(!room)peek.model.illuminate?.(renderer);
+    const through=high&&!room&&!phone&&peek.model.glazed&&range<16;
     const previous=renderer.getRenderTarget(),shadow=renderer.shadowMap;
     const auto=shadow.autoUpdate,update=shadow.needsUpdate;
     try{
@@ -86,11 +160,31 @@ export function doorView(renderer,outside,ground,phone){
         original.copy(camera,false);
         try{
           camera.copy(eye,false);
+          if(!acrossDoor)for(const [o] of shell)o.layers.mask=0;
           // Use normal cell culling and the warm campus programs for the
           // reverse view, rather than submitting every building on campus.
           renderCampus(camera,0,now*.001,null,false,0,true);
-        }finally{camera.copy(original,false)}
-      }else renderer.render(dest,eye);
+        }finally{
+          for(const [o,mask] of shell)o.layers.mask=mask;
+          camera.copy(original,false);
+        }
+      }else{
+        if(through){
+          // Reuse the same colour buffer for a view through both banks
+          // of glass. Never submit the live window into its own texture.
+          surface.visible=false;
+          try{
+            shadow.autoUpdate=false;shadow.needsUpdate=false;
+            for(const [o] of shell)o.layers.mask=0;
+            renderCampus(camera,0,now*.001,null,false,0,true);
+          }finally{
+            for(const [o,mask] of shell)o.layers.mask=mask;
+            surface.visible=true;shadow.autoUpdate=auto;shadow.needsUpdate=update;
+          }
+        }
+        if(peek.model.preview)peek.model.preview(renderer,eye,through);
+        else renderer.render(dest,eye);
+      }
     }finally{
       renderer.setRenderTarget(previous);shadow.autoUpdate=auto;shadow.needsUpdate=update;
     }

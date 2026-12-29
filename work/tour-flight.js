@@ -50,7 +50,7 @@ export function tourFlight(player,world,canWalk,inside,ground){
     for(let i=0;i<steps;i++){
       const next=height+y/steps;
       if(y>0||next>roof(p)+.28)height=Math.min(145,Math.max(.32,next));
-      if(height<=2.91&&doors.step(x/steps,z/steps))return;
+      if(doors.step(x/steps,z/steps))return;
       for(const [axis,delta] of [[0,x],[1,z]]){
         if(!delta)continue;
         const q=p.slice();q[axis]+=delta/steps;
