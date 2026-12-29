@@ -613,7 +613,7 @@ const room=campusRoom(scene,bikes,()=>{
   clockOffset=!network||Math.abs(offset-clockOffset)>1?offset:clockOffset+(offset-clockOffset)*.18;
   network=true;
 },arena);
-let skyReadout='',street='',streetOrigin=null;
+let skyReadout='',street='',streetOrigin=null,indoorMinute=-1;
 function snapshot(){
   return {...room.snapshot(),arena:arena.snapshot(),jumpHeight:player.jumpHeight,position:player.p.slice(),heading:player.yaw,viewHeading:viewHeading(),mode:player.mode,ride:player.ride,clock:skyReadout.split(' ')[0],
     phase:skyReadout.split(' ')[1],preview:nightRide,street,mapOpen:mapMode,
@@ -819,7 +819,16 @@ function frame(now){
   // The room has its own camera and lights. Keep the clock, audio and room
   // network in sync without streaming invisible street geometry or vehicles.
   const inside=!!interiors.room&&!mapMode&&!loadingQuality&&!firstCampusFrame;
-  if(inside){walker.group.visible=false;sound.ambience(player,currentBuses,nightUniform.value,0,true)}
+  if(inside){
+    // Keep the campus reflected in the glass on the same clock, including
+    // a day/night switch made while the pilot is still in the room.
+    const minute=Math.floor(westTime.date.getTime()/60000);
+    if(indoorMinute!==minute){
+      localSky=updateSun(westTime.date,false,camera.position,now/1000);
+      indoorMinute=minute;
+    }
+    walker.group.visible=false;sound.ambience(player,currentBuses,nightUniform.value,0,true);
+  }else indoorMinute=-1;
   if(!mapMode&&!inside){
   walkWeight=T.MathUtils.damp(walkWeight,walking?1:0,17,dt);
   walker.group.visible=thirdPerson()&&player.mode==='walk'&&!mapMode;

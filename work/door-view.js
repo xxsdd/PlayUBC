@@ -52,9 +52,9 @@ export function doorView(renderer,outside,ground,phone){
       varying float glass;
       void main(){
         gl_FragColor=texture2D(picture,.5+.5*projected.xy/projected.w);
-        // Compress bright surfaces before the street's highlight pass.
-        vec3 c=gl_FragColor.rgb;
-        gl_FragColor.rgb=exposure*(entering==1.?c*(1.+.15*c)/(.94+.73*c):c);
+        // Both the inexpensive direct pass and the finished room arrive
+        // in linear light. At the sill neither needs a second tone curve.
+        gl_FragColor.rgb*=exposure;
         gl_FragColor.rgb=mix(gl_FragColor.rgb,gl_FragColor.rgb*vec3(.85,.925,.937)+vec3(.013,.024,.029),glass);
         // Values above one in the floating-point street target mark
         // finished room pixels (below zero is reserved for water).

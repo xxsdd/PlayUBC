@@ -137,7 +137,8 @@ export async function createRoom(info,signal){
   const {model,bake,glazed,probes}=await loadModel(info,signal,mobile,detailed);
   const water=roomWater(info,model,mobile);
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.06,320);
-  scene.background=new T.Color(0xdbeafa);scene.add(model);
+  const outsideSky=new T.Color(0xdbeafa);
+  scene.background=outsideSky;scene.add(model);
   const at=info.spawn.slice(0,2);
   const key=new T.DirectionalLight(0xfff2dc,1.48);
   key.position.set(-9,14,9);key.castShadow=true;
@@ -199,10 +200,14 @@ export async function createRoom(info,signal){
   if(probes)textures.add(probes.texture);
   const life=detailed&&!signal?.aborted?roomLife(info):null;
   if(life){scene.add(life.group);life.group.visible=false}
-  const surroundings=[];
+  const surroundings=[],skyMaterials=new Map();
   scene.traverse(o=>{
-    if(o.isMesh&&/^(Outdoor|Exterior) /i.test(o.material.name))surroundings.push(o);
+    if(!o.isMesh||!/^(Outdoor|Exterior) /i.test(o.material.name))return;
+    surroundings.push(o);
+    if(o.material.color)skyMaterials.set(o.material,o.material.color.clone());
   });
+  const daylightSky=outsideSky.clone(),nightSky=new T.Color(0x313c55);
+  let skyPhase=0;
   let reflection,canvas,finish,disposed=false,campus=null;
   // Detach Three's old GPU dispose handlers while the context is lost.
   // After restoration those handles belong to a different context. Keep
@@ -250,11 +255,20 @@ export async function createRoom(info,signal){
     }
   }
   function prepareLighting(renderer,night,approach){
-    illuminate(renderer);
     // Installed lighting stays on after sunset. Only the window light and
     // skylight component follow the campus sun, on both sides of the door.
     key.intensity=1.48-.94*night;
     fill.intensity=1.21-.19*night;
+    // Handsets and lower tiers may see the inexpensive backdrop through
+    // upper windows. It must follow dusk even without a live campus view.
+    if(skyPhase!==night){
+      outsideSky.copy(daylightSky).lerp(nightSky,night);
+      for(const [material,day] of skyMaterials){
+        material.color.copy(day).multiplyScalar(1-.925*night);
+      }
+      skyPhase=night;
+    }
+    illuminate(renderer);
     const request=roomTier(mobile,lightingBudget,renderer.extensions.has('EXT_color_buffer_float'));
     const tier=approach?request:pace(performance.now(),request);
     if(finish&&finish.tier!==tier){finish.dispose();finish=null}

@@ -75,12 +75,15 @@ test('mobile pool preview and indoor view update the same uniform with no new re
   const renderer={domElement:new EventTarget(),getContext:()=>({isContextLost:()=>false}),
     extensions:{has:()=>false},getRenderTarget:()=>null,setRenderTarget(){},render(){draws++}};
   const {poolTime}=shader.uniforms;
-  loaded.preview(renderer,new T.PerspectiveCamera(),false);
+  const day=loaded.scene.background.clone();
+  loaded.preview(renderer,new T.PerspectiveCamera(),false,1);
   assert.ok(poolTime.value>0);
+  assert.ok(loaded.scene.background.b<day.b*.25);
   const first=poolTime.value;
   await new Promise(resolve=>setTimeout(resolve,5));
   loaded.render(renderer,16/9,1.8,-.2);
   assert.ok(poolTime.value>first);
+  assert.ok(loaded.scene.background.equals(day));
   assert.equal(shaderOf(material).uniforms.poolTime,poolTime);
   assert.equal(draws,2);
 });
