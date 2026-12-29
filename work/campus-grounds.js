@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {fitPhoneTexture} from './phone-textures.js';
 import {finishQuality} from './lighting-budget.js';
 import {surveyMaps,trackSurvey,markSurvey} from './surface23.js';
 import {materialScan} from './scan-materials.js';
@@ -90,7 +91,11 @@ export function corridorGrassAt(x,z){
 export function campusGroundShader(shader){
   shader.uniforms.groundQuality=finishQuality;
   if(!maps){
-    const loader=new T.TextureLoader(),land=loader.load(habitatURI,t=>bindPavingLand(t.image));
+    const loader=new T.TextureLoader(),land=loader.load(habitatURI,t=>{
+      // The red channel stores categorical IDs. Never average two land types.
+      fitPhoneTexture(t,1024,true);
+      bindPavingLand(t.image);
+    });
     land.minFilter=land.magFilter=T.NearestFilter;land.generateMipmaps=false;
     const corridor=loader.load(corridorURI,t=>{
       const c=document.createElement('canvas');c.width=t.image.width;c.height=t.image.height;

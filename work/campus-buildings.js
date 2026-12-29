@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {fitPhoneTexture} from './phone-textures.js';
 import {materialScan} from './scan-materials.js';
 import {reliefBatch} from './frontage29.js';
 import {exchangeBuilding,buchananBuilding,libraryBuilding,mainMallBuilding} from './simulation.js';
@@ -224,7 +225,11 @@ const interiorFinish=`
 
 export function bayMaterial(i){
   const loader=new T.TextureLoader();
-  function load(uri){const t=loader.load(uri);t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=6;return t;}
+  function load(uri){
+    const t=loader.load(uri,tex=>fitPhoneTexture(tex,512));
+    t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=6;
+    return t;
+  }
   const mat=new T.MeshStandardMaterial({map:load(walls[i]),emissive:0xffffff,emissiveMap:load(lights[i]),roughness:i===2?.44:.86,side:T.DoubleSide});
   mat.defines.CAMPUS_BAYS=1;
   mat.userData.bayLight=junctionNight;

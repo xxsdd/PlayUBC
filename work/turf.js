@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {textureSize} from './phone-textures.js';
 import {surveyMaps,trackSurvey} from './surface23.js';
 import {lightingBudget} from './lighting-budget.js';
 import {foliageClock} from './campus-canopy.js';
@@ -53,9 +54,13 @@ function textures(){
   function repeat(uri){const tex=loader.load(uri);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=6;return tex;}
   const grass=repeat(lawnImage);grass.colorSpace=T.SRGBColorSpace;
   const readMask=tex=>{
-    const c=document.createElement('canvas');c.width=tex.image.width;c.height=tex.image.height;
-    const d=c.getContext('2d');d.drawImage(tex.image,0,0);
-    try{return {w:c.width,h:c.height,data:d.getImageData(0,0,c.width,c.height).data}}
+    const [w,h]=textureSize(tex.image,1024);
+    const c=document.createElement('canvas');c.width=w;c.height=h;
+    const d=c.getContext('2d');
+    try{
+      d.drawImage(tex.image,0,0,w,h);
+      return {w,h,data:d.getImageData(0,0,w,h).data};
+    }
     finally{c.width=c.height=1}
   };
   // Identical map extents and resolutions. Share a single RG8 texture so
