@@ -52,6 +52,22 @@ test('a single hitch, hidden tab and return from the map do not cause catch-up o
   assert.equal(pace.target,120);
 });
 
+test('room visits isolate outdoor pressure without overriding frame limits',()=>{
+  for(const [phone,opt,limit] of [[false,undefined,120],[false,'80',80],[true,undefined,60]]){
+    const budget={quality:'high'},pace=framePace(budget,phone,opt);
+    budget.pressure=2;
+    assert.equal(pace.target,60);
+    for(let i=1;i<=120;i++){
+      if(pace.due(i*50,true,true))pace.finish(25);
+      assert.equal(pace.target,limit);
+    }
+    assert.equal(budget.pressure,2);
+    assert.equal(pace.due(6004,true,false),false);
+    assert.equal(pace.target,60);
+    assert.equal(pace.due(6017,true,false),true);
+  }
+});
+
 test('sustained misses step down gradually and require sustained headroom to recover',()=>{
   const {play,budget,pace}=clock();
   play(240,.2);play(60,1.6);

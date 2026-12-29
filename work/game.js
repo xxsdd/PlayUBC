@@ -727,7 +727,7 @@ function frame(now){
     }
     pocket.flush(now,resize);
   }
-  if(!pace.due(now,!firstCampusFrame&&!loadingQuality&&!mapMode&&!interiors.room&&!document.hidden)){
+  if(!pace.due(now,!firstCampusFrame&&!loadingQuality&&!mapMode&&!document.hidden,!!interiors.room)){
     requestAnimationFrame(frame);return;
   }
   const frameStart=performance.now();
