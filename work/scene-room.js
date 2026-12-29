@@ -4,7 +4,10 @@ import {inspectGLB,move,maxBytes} from './scene-format.mjs';
 import {handheldHDR,lightingBudget} from './lighting-budget.js';
 import {isPhone} from './quality.mjs';
 import {compactRoomAttributes} from './mobile-attributes.js';
-import {bakeIndex,roomFinish,roomPacing,roomTier} from './room-finish.js';
+import {bakeIndex,roomFinish,roomPacing,roomTier,roomVolume} from './room-finish.js';
+import {addRoomDetails} from './room-details.js';
+import {addRoomSurfaces} from './room-surfaces.js';
+import {roomLife} from './room-life.js';
 
 const scaledCanvases=new WeakSet();
 async function shrink(texture){
@@ -78,7 +81,7 @@ function parsePhoneModel(loader,data,signal){
 
 // Return only the scene. Retaining the GLTF parser also retains the raw GLB,
 // the backing buffer copies, material dependencies and source texture cache.
-async function loadModel(info,signal,mobile){
+async function loadModel(info,signal,mobile,detailed){
   signal?.throwIfAborted();
   let data;
   if(info.embedded){
@@ -112,13 +115,22 @@ async function loadModel(info,signal,mobile){
     bake.colorSpace=T.NoColorSpace;
     bake.anisotropy=4;
   }
-  return {model:scene,bake};
+  const spec=detailed&&!signal?.aborted&&roomVolume(parser.json);
+  const texture=spec?await parser.getDependency('texture',spec.texture):null;
+  if(texture){
+    texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;
+    texture.minFilter=texture.magFilter=T.LinearFilter;
+    texture.generateMipmaps=false;
+    texture.colorSpace=T.NoColorSpace;
+  }
+  return {model:scene,bake,probes:texture?{texture,height:spec.height}:null};
 }
 
 export async function createRoom(info,signal){
   const mobile=!!globalThis.__ubcMobile||(typeof matchMedia==='function'&&isPhone());
   const pace=roomPacing();
-  const {model,bake}=await loadModel(info,signal,mobile);
+  const detailed=roomTier(mobile,lightingBudget,true)===2;
+  const {model,bake,probes}=await loadModel(info,signal,mobile,detailed);
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.06,320);
   scene.background=new T.Color(0xdbeafa);scene.add(model);
   const at=info.spawn.slice(0,2);
@@ -133,6 +145,10 @@ export async function createRoom(info,signal){
   key.shadow.autoUpdate=false;key.shadow.needsUpdate=true;
   scene.add(new T.HemisphereLight(0xfffaff,0xd6bca7,1.21),key,key.target);
   const geometries=new Set(),materials=new Set(),textures=new Set(),depths=new Map();
+  if(detailed&&!signal?.aborted){
+    addRoomSurfaces(model,textures);
+    addRoomDetails(info,model);
+  }
   model.traverse(o=>{
     if(!o.isMesh)return;
     geometries.add(o.geometry);
@@ -156,12 +172,16 @@ export async function createRoom(info,signal){
   if(mobile)for(const geometry of geometries)compactRoomAttributes(geometry);
   if(bake)textures.add(bake);
   if(!mobile)for(const texture of textures)texture.anisotropy=4;
+  if(probes)textures.add(probes.texture);
+  const life=detailed&&!signal?.aborted?roomLife(info):null;
+  if(life){scene.add(life.group);life.group.visible=false}
   let reflection,canvas,finish,disposed=false;
   // Detach Three's old GPU dispose handlers while the context is lost.
   // After restoration those handles belong to a different context. Keep
   // source pixels and geometry data for re-upload on the next render.
   function releaseGraphics(){
     finish?.dispose();finish=null;
+    if(!disposed)life?.group.traverse(o=>o.skeleton?.dispose());
     model.traverse(o=>{if(o.isInstancedMesh)o.dispose()});
     for(const t of textures)t.dispose();
     for(const g of geometries)g.dispose();
@@ -178,23 +198,35 @@ export async function createRoom(info,signal){
       canvas.addEventListener('webglcontextlost',releaseGraphics);
     }
     if(!reflection&&handheldHDR(renderer)){
-      const generator=new T.PMREMGenerator(renderer),env=new RoomEnvironment();
+      const generator=new T.PMREMGenerator(renderer),env=probes?scene:new RoomEnvironment();
+      const shadow=renderer.shadowMap?.enabled;
       try{
-        reflection=generator.fromScene(env,.035,.1,100,{size:mobile?64:256});
-        scene.environment=reflection.texture;scene.environmentIntensity=.58;
+        if(probes){
+          if(renderer.shadowMap)renderer.shadowMap.enabled=false;
+          if(life)life.group.visible=false;
+          const position=new T.Vector3(info.spawn[0],1.65,info.spawn[1]);
+          reflection=generator.fromScene(scene,.025,.08,160,{size:128,position});
+        }else reflection=generator.fromScene(env,.035,.1,100,{size:mobile?64:256});
+        scene.environment=reflection.texture;scene.environmentIntensity=probes?.84:.58;
       }finally{
         // RoomEnvironment.dispose() releases geometry and materials only.
         // Its six-box InstancedMesh owns a separate GPU matrix buffer.
-        env.traverse(o=>{if(o.isInstancedMesh)o.dispose()});
-        env.dispose();generator.dispose();
+        if(renderer.shadowMap)renderer.shadowMap.enabled=shadow;
+        if(env!==scene){
+          env.traverse(o=>{if(o.isInstancedMesh)o.dispose()});
+          env.dispose();
+        }
+        generator.dispose();
       }
     }
     camera.aspect=aspect;camera.fov=2*Math.atan(1.04/Math.max(1.14,aspect))*180/Math.PI;camera.updateProjectionMatrix();
     camera.position.set(at[0],1.63+bob,at[1]);camera.rotation.set(pitch,yaw-Math.PI,0,'YXZ');
     const tier=pace(performance.now(),roomTier(mobile,lightingBudget,renderer.extensions.has('EXT_color_buffer_float')));
     if(finish&&finish.tier!==tier){finish.dispose();finish=null}
+    if(life)life.group.visible=false;
+    if(tier&&!finish)finish=roomFinish(info,bake,tier,renderer,scene,probes);
+    if(life&&tier===2){life.group.visible=true;life.step(performance.now()*.001)}
     if(tier){
-      finish??=roomFinish(info,bake,tier,renderer,scene);
       finish.render(scene,camera);
     }else{
       renderer.setRenderTarget(null);renderer.render(scene,camera);
@@ -205,6 +237,7 @@ export async function createRoom(info,signal){
     disposed=true;
     canvas?.removeEventListener('webglcontextlost',releaseGraphics);
     releaseGraphics();
+    life?.dispose();
     const images=new Set(Array.from(textures,t=>t.image));
     for(const image of images){
       if(scaledCanvases.has(image))image.width=image.height=1;

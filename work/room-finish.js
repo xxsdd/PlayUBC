@@ -10,6 +10,14 @@ export function bakeIndex(json){
   if(image?.name==='Floor visibility'&&image.mimeType==='image/jpeg')return index;
 }
 
+export function roomVolume(json){
+  const value=json.scenes?.[0]?.extras?.playubcIrradiance;
+  if(value?.version!==1||!Number.isFinite(value.height)||value.height<=0||value.height>64||
+     !Number.isSafeInteger(value.texture)||value.texture<0)return;
+  const image=json.images?.[json.textures?.[value.texture]?.source];
+  if(image?.name==='Room irradiance'&&image.mimeType==='image/jpeg')return value;
+}
+
 export function roomTier(mobile,budget,floatTarget){
   if(mobile||budget.economy||budget.forceEco||budget.reduced||budget.quality==='eco'||!floatTarget)return 0;
   return ['auto','high','ultra',undefined].includes(budget.quality)?2:1;
@@ -51,8 +59,30 @@ uniform sampler2D lighting,depthMap,visibility,reflection;
 uniform vec4 area;
 uniform vec3 eye;
 uniform mat3 basis;
-uniform vec2 pixel,invScale,clip;
+uniform vec2 pixel,invScale,clip,principal;
 uniform float gloss;
+#ifdef HAS_VOLUME
+  uniform sampler2D atlas;
+  uniform vec4 volume;
+  uniform float volumeHeight;
+  // Six signed axes. Each 4x4 grid packs 16 horizontal layers. Clamp
+  // inside the half-texel boundary before filtering a layer.
+  vec3 irradianceAt(vec2 uv,float slice,vec3 normal){
+    vec2 p=(uv+vec2(mod(slice,4.),floor(slice*.25)))*.25;
+    vec3 dirs=vec3(0.,2.,4.)+step(normal,vec3(0.));
+    vec3 ys=(p.y+dirs)/6.;
+    vec3 weights=normal*normal;
+    return texture2D(atlas,vec2(p.x,ys.x)).rgb*weights.x+
+           texture2D(atlas,vec2(p.x,ys.y)).rgb*weights.y+
+           texture2D(atlas,vec2(p.x,ys.z)).rgb*weights.z;
+  }
+  vec3 bounce(vec3 world,vec3 normal){
+    vec2 p=(world.xz+normal.xz*.28-volume.xy)*volume.zw;
+    vec2 uv=clamp(p,vec2(.5/64.),vec2(1.-.5/64.));
+    float layer=clamp((world.y+normal.y*.21)*16./volumeHeight-.5,0.,15.);
+    return mix(irradianceAt(uv,floor(layer),normal),irradianceAt(uv,ceil(layer),normal),fract(layer));
+  }
+#endif
 #ifdef DAYLIGHT
   uniform sampler2D sunMask;
   uniform highp sampler2DShadow sunDepth;
@@ -77,7 +107,7 @@ uniform float gloss;
 vec3 positionAt(vec2 uv){
   float raw=texture2D(depthMap,uv).r;
   float z=clip.x/(clip.y-raw);
-  return vec3((uv*2.-1.)*invScale,-1.)*z;
+  return vec3((uv*2.-1.+principal)*invScale,-1.)*z;
 }
 // Near-field ambient occlusion. Opposite taps and a fixed spiral avoid
 // animated screen noise on desks, shelf backs and railings.
@@ -116,6 +146,23 @@ void main(){
   float ao=mix(contact(p,n),1.,discontinuity);
   float floorMask=(1.-smoothstep(.018,.32,abs(world.y)))*smoothstep(.45,.97,wn.y);
   vec2 uv=(world.xz-area.xy)*area.zw;
+  #ifdef HAS_VOLUME
+    vec3 fill=bounce(world,wn);
+    c*=mix(vec3(.65,.626,.61)+fill*.80,vec3(1.),.8*discontinuity);
+    #ifdef RECITAL
+      // Fixed lighting bars over the recital platform. Compute the footprint
+      // here rather than adding a bank of dynamic lights to every material.
+      vec2 onStage=(world.xz-vec2(0.,-6.7))*vec2(.165,.268);
+      float beam=1.-smoothstep(.53,1.14,dot(onStage,onStage));
+      float light=beam*max(wn.y,0.)*(1.-smoothstep(.7,1.5,world.y));
+      float apron=(1.-smoothstep(-4.,.4,world.z))*(1.-smoothstep(2.,6.,world.y));
+      c*=vec3(.64,.605,.58)+apron*vec3(.86,.79,.71)+light*vec3(1.98,1.82,1.57);
+    #endif
+    #ifdef RUNNER
+      // Broad diffuse fill across the reading desks from the clerestory.
+      c*=1.+vec3(.44,.46,.5)*(1.-smoothstep(1.35,5.4,world.y));
+    #endif
+  #endif
   #ifdef HAS_BAKE
     vec3 mask=texture2D(visibility,clamp(uv,0.,1.)).rgb;
     float nearBase=1.-smoothstep(.013,.57,abs(world.y));
@@ -159,6 +206,9 @@ function mirrorCamera(source,camera){
   camera.copy(source);
   camera.position.y*=-1;
   camera.rotation.x*=-1;
+  // An architectural shift lens also needs its principal point reflected.
+  camera.projectionMatrix.elements[9]*=-1;
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   camera.updateMatrixWorld();
   const plane=new T.Plane(new T.Vector3(0,1,0),-.022).applyMatrix4(camera.matrixWorldInverse);
   const clip=new T.Vector4(...plane.normal,plane.constant);
@@ -172,7 +222,7 @@ function mirrorCamera(source,camera){
   return true;
 }
 
-export function roomFinish(info,bake,tier,renderer,room){
+export function roomFinish(info,bake,tier,renderer,room,probes){
   const [x,z,right,back]=info.bounds;
   const size=new T.Vector2(),view=new T.WebGLRenderTarget(1,1,{
     type:T.HalfFloatType,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)
@@ -181,10 +231,17 @@ export function roomFinish(info,bake,tier,renderer,room){
   const reflected=new T.PerspectiveCamera(),direction=new T.Vector3();
   const lastView=new T.Matrix4(),lastProjection=new T.Matrix4();
   const values={lighting:view.texture,depthMap:view.depthTexture,visibility:bake,reflection:mirror?.texture,
-    eye:new T.Vector3(),basis:new T.Matrix3(),invScale:new T.Vector2(),pixel:new T.Vector2(),
+    eye:new T.Vector3(),basis:new T.Matrix3(),invScale:new T.Vector2(),pixel:new T.Vector2(),principal:new T.Vector2(),
     area:new T.Vector4(x-1,z-1,1/(right-x+2),1/(back-z+2)),clip:new T.Vector2(),
     gloss:info.id==='ikb-chapman'?.38:info.id==='thunderbird-arena'?.235:.13};
   const defines={};
+  if(tier===2&&probes){
+    defines.HAS_VOLUME=1;
+    if(info.id==='roy-barnett')defines.RECITAL=1;
+    values.atlas=probes.texture;
+    values.volumeHeight=probes.height;
+    values.volume=new T.Vector4(x,z,1/(right-x),1/(back-z));
+  }
   const daylight=tier===2&&bake&&room?projectDaylight(room,renderer):null;
   if(daylight){
     defines.DAYLIGHT=1;
@@ -228,6 +285,7 @@ export function roomFinish(info,bake,tier,renderer,room){
     values.basis.setFromMatrix4(camera.matrixWorld);
     values.eye.copy(camera.position);
     values.invScale.set(1/camera.projectionMatrix.elements[0],1/camera.projectionMatrix.elements[5]);
+    values.principal.set(camera.projectionMatrix.elements[8],camera.projectionMatrix.elements[9]);
     values.pixel.set(1/w,1/h);
     renderer.setRenderTarget(null);
     renderer.render(quad,camera);

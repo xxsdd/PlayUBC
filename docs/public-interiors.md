@@ -29,6 +29,33 @@ node tools/bake-floor.cjs outputs/baker/floor.exe ikb-chapman fsc-atrium
 node tools/scenes.cjs outputs/scenes
 ```
 
+## Optional desktop lighting volume
+
+After the floor pass, use Blender Cycles to sample indirect illumination from
+six directions. The renderer blends the neighbouring height layers and uses
+the surface normal to choose the contributing directions. Emission and
+albedo are approximated from material names, base colours and vertex colours.
+This is an artistic lighting model. It does not simulate measured light levels.
+Reflections use one capture at the entrance, plus a planar pass on selected floors.
+Characters and small desk items do not affect the offline bake.
+
+Run the commands below from the repository root, with the canvas dependency
+above. Use `CPU` in place of `OPTIX` for a machine without an OptiX device.
+The example uses Blender 5.2, 128 samples per point and a 64 by 64 grid on
+16 height layers. Keep the grid resolution at 64 for version 1.
+
+```powershell
+node tools/irradiance.cjs prepare outputs/lightlab/data fsc-atrium
+blender -b --factory-startup --python-exit-code 1 -P tools/bake-room.py -- outputs/lightlab/data OPTIX 128 64 fsc-atrium
+node tools/irradiance.cjs pack outputs/lightlab/data fsc-atrium
+node tools/scenes.cjs outputs/scenes
+```
+
+Only the model is published. The atlas is an optional embedded JPEG.
+Mobile downloads the single room file on demand, skips the atlas decode
+and uses neither the desktop material overlays nor the indoor visitors.
+For large structural changes rebuild both bakes from the new mesh.
+
 ## Libraries and study spaces
 
 Building | Playable area | Reference type | Sources

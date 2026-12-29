@@ -25,6 +25,7 @@ function firPattern(){
 import {surfaceNoise,roomAtlas} from './campus-rooms.js';
 import {reflectiveGlass} from './glass-reflections.js';
 import {surveyMaps} from './surface23.js';
+import {facadeUV,facadeRelief,facadeLustre} from './facade-finish.js';
 import {ground} from './simulation.js';
 import {foundation} from './building-foundations.js';
 const types=['stone','concrete','brick','metal','steel','wood','matte','turf','pavers','busway','glass','darkglass','warmglass','poolglass','light','sign','skyglass','plaza','court','pond','maple','boxwood','gardenTile','courtTile'];
@@ -86,8 +87,9 @@ function wallScans(skins,site){
   if(scans.length<3&&(skins.has(3)||skins.has(4)))add('metal',2.5,4.5,1.39,.25,.31,.32);
   return scans;
 }
-function bindWalls(shader,scans,slots){
+function bindWalls(shader,scans,slots,site){
   if(!scans.length)return '';
+  const prepare=facadeUV(shader,scans,site);
   let dispatch='';
   // Generic walls share three slots. Inactive slots alias an existing
   // texture and an empty interval. Bespoke shaders only bind used slots.
@@ -107,7 +109,7 @@ function bindWalls(shader,scans,slots){
       uniform vec4 ${unit}Mix;
       `+shader.fragmentShader;
     dispatch+=`
-      if(skin>${unit}Range.x&&skin<${unit}Range.y){
+      if(skin>${unit}Range.x&&skin<${unit}Range.y&&!rolledMetal){
         vec4 response=${unit}Mix;
         vec2 uv=coordinates*response.x, dx=du*response.x, dy=dv*response.x;
         vec3 pigment=textureGrad(${unit}Color,uv,dx,dy).rgb*${unit}Gain;
@@ -119,6 +121,7 @@ function bindWalls(shader,scans,slots){
         pigment=mix(vec3(value),pigment,.27);
         diffuseColor.rgb*=mix(vec3(1.),clamp(pigment,vec3(.24),vec3(2.10)),response.y*weight);
         vec2 slope=(info.rg*2.-1.)*(response.z*weight);
+        ${facadeRelief}
         normal=normalize(normal+mat3(viewMatrix)*(slope.x*tx+slope.y*ty));
         roughnessFactor=mix(roughnessFactor,clamp(info.b,.19,.965),response.w*weight);
       }`;
@@ -134,7 +137,9 @@ function bindWalls(shader,scans,slots){
       vec2 du=dFdx(coordinates),dv=dFdy(coordinates);
       float visibility=1.-smoothstep(66.,155.,length(vViewPosition));
       if(visibility>.0&&skin<5.5){
+        ${prepare}
         ${dispatch}
+        ${facadeLustre}
       }
     }`;
 }
@@ -328,7 +333,7 @@ function finish(key,labels,site,skins,fixtures){
         roughnessFactor=.46;
       }
     `;
-    code+=bindWalls(shader,scans,slots);
+    code+=bindWalls(shader,scans,slots,site);
     if(street&&key==='wall'){
       code+=`
         // UV.y below zero marks a tread/riser joint. Give each joint a
