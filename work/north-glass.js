@@ -9,13 +9,15 @@ import profiles from './tree-profiles.json';
 let panorama;
 export function gardenElevations(){
   if(panorama)return panorama;
+  const pixelsPerMetre=globalThis.__ubcMobile?2.5:5;
   const canvas=document.createElement('canvas');
-  canvas.width=1760;canvas.height=1440;
+  canvas.width=352*pixelsPerMetre;canvas.height=6*48*pixelsPerMetre;
   const ctx=canvas.getContext('2d');
   const [ox,oz]=site.origin,[c,s]=site.axis;
   let seed=437;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  const place=(row,v,y)=>ctx.setTransform(5,0,0,-5,(v+358)*5,1440-(48*row+y-83)*5);
+  const place=(row,v,y)=>ctx.setTransform(pixelsPerMetre,0,0,-pixelsPerMetre,
+    (v+358)*pixelsPerMetre,canvas.height-(48*row+y-83)*pixelsPerMetre);
   const block=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h);};
   const circle=(x,y,r,color)=>{
     ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
@@ -87,8 +89,9 @@ export function gardenElevations(){
 let interior;
 export function readingRooms(){
   if(interior)return interior;
-  const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=512;
-  const ctx=canvas.getContext('2d');
+  const scale=globalThis.__ubcMobile?.5:1;
+  const canvas=document.createElement('canvas');canvas.width=1024*scale;canvas.height=512*scale;
+  const ctx=canvas.getContext('2d');ctx.scale(scale,scale);
   const box=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h);};
   let seed=114;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);

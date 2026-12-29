@@ -43,6 +43,7 @@ import {updateStreetShadow} from './local-street-light.js';
 import {observeLightingFrame,lightingBudget,updateFinishQuality} from './lighting-budget.js';
 import {isPhone,qualityControl} from './quality.mjs';
 import {framePace} from './frame-pace.js';
+import {phoneSurface} from './phone-surface.js';
 import {thumbstick,walkAxes} from './play-input.mjs';
 import {sunlight,nightUniform} from './sun.js';
 import {addJunction} from './junction.js';
@@ -425,7 +426,12 @@ function stopInput(){
   arena.drop();
   held.clear();pointers.clear();stick.end();mapTouches.clear();mapGesture=null;
 }
-resize();window.addEventListener('resize',()=>{stopInput();resize()});
+const pocket=display.stats.mobile?phoneSurface(display.source,stopInput):null;
+resize();window.addEventListener('resize',()=>{
+  stopInput();
+  if(pocket)pocket.request(performance.now());
+  else resize();
+});
 function leaveGame(){mouse.release();stopInput()}
 window.addEventListener('blur',leaveGame);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)leaveGame()});
@@ -710,6 +716,16 @@ const renderCampus=campusRenderer(renderer,scene,camera,display,quality,fraction
   if(percent>warmPercent)stage(warmPercent=percent,ui.lighting);
 });
 function frame(now){
+  if(pocket){
+    if(pocket.lost||document.hidden){
+      // Preserve the room heartbeat while the browser restores WebGL.
+      if(!firstCampusFrame&&!document.hidden)room.poll(now);
+      lastFrame=now;
+      requestAnimationFrame(frame);
+      return;
+    }
+    pocket.flush(now,resize);
+  }
   if(!pace.due(now,!firstCampusFrame&&!loadingQuality&&!mapMode&&!interiors.room&&!document.hidden)){
     requestAnimationFrame(frame);return;
   }

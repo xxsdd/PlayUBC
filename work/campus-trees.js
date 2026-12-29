@@ -823,7 +823,7 @@ export function campusTrees(scene,plants){
     if(map||(tier===lastTier&&(eye.x-lastX)**2+(eye.z-lastZ)**2<(economy?81:36)))return;
     lastTier=tier;lastX=eye.x;lastZ=eye.z;
     const cx=Math.floor(eye.x/100),cz=Math.floor(eye.z/100);
-    const reach=globalThis.__ubcMobile?320:480,span=Math.ceil(reach/100);
+    const reach=globalThis.__ubcMobile?235:480,span=Math.ceil(reach/100);
     near.length=0;
     for(let x=cx-span;x<=cx+span;x++)for(let z=cz-span;z<=cz+span;z++)for(const t of cells.get(x*1024+z)??empty){
       const d=(eye.x-t.x)**2+(eye.z-t.z)**2;if(d<reach*reach){t.ds=d;near.push(t);}
@@ -832,7 +832,7 @@ export function campusTrees(scene,plants){
     budgetCounts.fill(0);
     const localWinter=!leafOn&&Math.hypot(eye.x-junction.center[0],eye.z-junction.center[1])<355;
     // Preserve the skyline and thin the costly middle bands first.
-    const scale=1-.1*pressure,fineRange=(economy?34:62)*scale,midRange=(globalThis.__ubcMobile?72:economy?98:155)*scale;
+    const scale=1-.1*pressure,fineRange=(economy?34:62)*scale,midRange=(globalThis.__ubcMobile?42:economy?98:155)*scale;
     for(const t of near){
       const ds=t.ds;
       if((localWinter&&t.localDeciduous)||t.grove&&ds<180**2)continue;

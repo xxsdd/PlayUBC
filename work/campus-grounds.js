@@ -95,6 +95,7 @@ export function campusGroundShader(shader){
     const corridor=loader.load(corridorURI,t=>{
       const c=document.createElement('canvas');c.width=t.image.width;c.height=t.image.height;
       const ctx=c.getContext('2d');ctx.drawImage(t.image,0,0);coverPixels=ctx.getImageData(0,0,c.width,c.height);bindPavingRaster(coverPixels);
+      c.width=c.height=1;
     });
     corridor.anisotropy=8;
     const contact=loader.load(occlusionURI,t=>fillGroundLights(t,world.terrain,world.trees));

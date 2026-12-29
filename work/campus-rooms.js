@@ -5,7 +5,8 @@ import * as T from 'three';
 let rooms,grain;
 export function roomAtlas(){
   if(rooms)return rooms;
-  const canvas=document.createElement('canvas');canvas.width=1536;canvas.height=1536;
+  const scale=globalThis.__ubcMobile?.5:1;
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=1536*scale;
   const d=canvas.getContext('2d');
   let seed=1065;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -27,7 +28,7 @@ export function roomAtlas(){
     box(x,y,38,21,'#242b30');box(x+16,y+20,5,5,'#414548');
   }
   for(let role=0;role<6;role++)for(let j=0;j<8;j++){
-    d.setTransform(1,0,0,1,j*192,role*128);
+    d.setTransform(scale,0,0,scale,j*192*scale,role*128*scale);
     const warm=role===1||role===4;
     const left=j%2===0,off=left?18:103;
     box(0,0,192,128,warm?'#beaa8a':'#a2a7a7');

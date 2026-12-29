@@ -7,7 +7,7 @@ import {updateSurfaceTile,pavingWindow} from './site-surfaces.js';
 
 // A metre-aligned near-field tile retains sub-metre joints without a giant
 // campus texture. Red encodes surface, green edge/joint, blue wear or paint.
-const span=192,pixels=1344,cell=96,grid=new Map();
+const span=192,pixels=globalThis.__ubcMobile?672:1344,cell=96,grid=new Map();
 const blank=document.createElement('canvas');blank.width=blank.height=pixels;
 const tex=new T.CanvasTexture(blank);tex.colorSpace=T.NoColorSpace;tex.anisotropy=8;
 export const roadTile={value:tex},tileFrame={value:new T.Vector3(0,0,span)};

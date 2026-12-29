@@ -4,6 +4,8 @@ import {roomLayout,roomsGLSL,porchWash,wallGradeUV} from './west-finish.js';
 import {boxwoodMaterial,leafUV} from './rose-leaves.js';
 import {mapleMaterial} from './garden-leaves.js';
 import {stageTrim} from './atlas-stream.js';
+import {compactMobileAttributes,mobileBoxFaces} from './mobile-attributes.js';
+import {signAtlas} from './sign-atlas.js';
 import {cladMaterial,measureEdges} from './cladding27.js';
 // Static, face-indexed geometry, grouped by material family rather than by
 // component. World-space metres keep the aggregate continuous across panels.
@@ -143,7 +145,7 @@ function finish(key,labels,site,skins,fixtures){
   if(key==='gardenTile'||key==='courtTile')return gardenTile(key==='courtTile');
   if(key==='boxwood')return boxwood??=boxwoodMaterial();
   if(key==='maple')return maple??=mapleMaterial();
-  const scans=key==='wall'?wallScans(skins,site):[];
+  const scans=key==='wall'&&!globalThis.__ubcMobile?wallScans(skins,site):[];
   const slots=customWalls.has(site)?scans.length:3;
   const brickScan=scans.some(scan=>scan.id==='brick');
   const lamps=key==='light',clear=key==='clear',pond=key==='pond',pane=key==='window',logo=key==='sign';
@@ -339,7 +341,7 @@ function finish(key,labels,site,skins,fixtures){
         float ceiling=exp(-1.6*abs(mod(level,3.13)-2.48));
         float inside=smoothstep(-740.,-737.,local.x)*(1.-smoothstep(-673.,-670.,local.x));
         totalEmissiveRadiance+=terminalNight*diffuseColor.rgb*vec3(.49,.43,.35)*inside*ceiling;`;
-      code+=`
+      if(!globalThis.__ubcMobile)code+=`
         // Broader washes below parapets and at vertical returns complement
         // the short bevel pass. Leave trim and horizontal paving alone.
         if(skin<2.5&&N.y<.25&&range>0.){
@@ -596,7 +598,9 @@ function finish(key,labels,site,skins,fixtures){
     m.customProgramCacheKey=()=>distinct;
   }
   if(pane||clear||pond)reflectiveGlass(m,pond?'1.16':clear?'.93':entrances.has(site)?'.76':'1.09');
-  return cladMaterial(m,pane?'window':key==='wall'?'mixed':null);
+  // Street window shaders also use these edge measurements to divide
+  // rooms. Only opaque walls can drop the four-component bevel attribute.
+  return cladMaterial(m,pane?'window':key==='wall'&&!globalThis.__ubcMobile?'mixed':null);
 }
 
 // Builders append many small quads. Keep temporary streams in typed arrays
@@ -651,6 +655,7 @@ function finishShape(geometry){
 export function exchangeBuilder(scene,building){
   const batches=new Map(),colors=new Map(),signs=[],skins=new Set();
   const street=streetSite(building[6]),fixtures=[];
+  const handheld=!!globalThis.__ubcMobile;
   let hidden=false;
   function face(points,col,finish='stone',st=null){
     const type=types.indexOf(finish);
@@ -684,7 +689,8 @@ export function exchangeBuilder(scene,building){
     b.index.push(n,n+1,n+2);
     if(points.length===4)b.index.push(n,n+2,n+3);
   }
-  function block(center,x,y,z,col,kind){
+  function block(center,x,y,z,col,kind,faceMask=7){
+    if(!faceMask)return;
     const corners=[];
     for(let i=0;i<8;i++){
       const u=i&1?.5:-.5,v=i&2?.5:-.5,w=i&4?.5:-.5;
@@ -692,14 +698,16 @@ export function exchangeBuilder(scene,building){
         center[1]+x[1]*u+y[1]*v+z[1]*w,center[2]+x[2]*u+y[2]*v+z[2]*w]);
     }
     const [a,b,c,d,e,f,g,h]=corners;
-    for(const poly of [[e,f,h,g],[b,a,c,d],[f,b,d,h],[a,e,g,c],[g,h,d,c],[a,b,f,e]])face(poly,col,kind);
+    if(faceMask&4){face([e,f,h,g],col,kind);face([b,a,c,d],col,kind)}
+    if(faceMask&1){face([f,b,d,h],col,kind);face([a,e,g,c],col,kind)}
+    if(faceMask&2){face([g,h,d,c],col,kind);face([a,b,f,e],col,kind)}
   }
   function box(p,[w,h,d],col,kind='stone',yaw=0){
     if(street&&kind==='light'&&fixtures.length<12&&building[6]!=='VBL10284'&&w>.35&&w<4)
       fixtures.push([...p,1/((w>1?5.1:4.35)**2)]);
     const c=Math.cos(yaw),s=Math.sin(yaw);
     hidden=Math.max(w,h,d)<1.7||Math.max(w*h,w*d,d*h)<.20;
-    block(p,[w*c,0,-w*s],[0,h,0],[d*s,0,d*c],col,kind);hidden=false;
+    block(p,[w*c,0,-w*s],[0,h,0],[d*s,0,d*c],col,kind,handheld?mobileBoxFaces(w,h,d,kind):7);hidden=false;
   }
   function beam(a,b,w,d,col,kind='steel'){
     const y=new T.Vector3().fromArray(b).sub(new T.Vector3().fromArray(a));
@@ -708,7 +716,7 @@ export function exchangeBuilder(scene,building){
     x.normalize().multiplyScalar(w);
     const z=new T.Vector3().crossVectors(x,y).normalize().multiplyScalar(d);
     hidden=y.length()*Math.max(w,d)<.4;
-    block(a.map((t,i)=>(t+b[i])*.5),x.toArray(),y.toArray(),z.toArray(),col,kind);hidden=false;
+    block(a.map((t,i)=>(t+b[i])*.5),x.toArray(),y.toArray(),z.toArray(),col,kind,handheld?mobileBoxFaces(w,y.length(),d,kind):7);hidden=false;
   }
   function sign(text,p,width,height,yaw,fg='#fff',bg='#152c4c'){
     signs.push({text,p,width,height,yaw,fg,bg});
@@ -716,16 +724,18 @@ export function exchangeBuilder(scene,building){
   function install(){
     let labels;
     if(signs.length){
-      const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
-      const rows=Math.ceil(signs.length/4);canvas.width=2048;canvas.height=rows*112;
+      const canvas=document.createElement('canvas');
+      const atlas=signAtlas(signs.length,globalThis.__ubcMobile);
+      canvas.width=atlas.width;canvas.height=atlas.height;
+      const ctx=canvas.getContext('2d');
+      ctx.scale(atlas.scale,atlas.scale);
       ctx.textBaseline='middle';ctx.textAlign='center';
       signs.forEach(({text,p,width,height,yaw,fg,bg},j)=>{
-        const x=j%4*512,y=Math.floor(j/4)*112;
+        const {x,y,u,v,U,V}=atlas.tile(j);
         ctx.fillStyle=bg;ctx.fillRect(x,y,512,112);ctx.fillStyle=fg;
         ctx.font='bold '+Math.min(86,688/Math.max(1,width/height))+'px Arial';
         ctx.fillText(text,x+256,y+58,478);
         const pt=(u,v)=>[p[0]+u*width*Math.cos(yaw),p[1]+v*height,p[2]-u*width*Math.sin(yaw)];
-        const u=(x+3)/canvas.width,v=1-(y+109)/canvas.height,U=(x+509)/canvas.width,V=1-(y+3)/canvas.height;
         face([pt(-.5,-.5),pt(.5,-.5),pt(.5,.5),pt(-.5,.5)],'#fff','sign',[u,v,U,v,U,V,u,V]);
       });
       labels=new T.CanvasTexture(canvas);labels.colorSpace=T.SRGBColorSpace;labels.anisotropy=4;
@@ -753,7 +763,8 @@ export function exchangeBuilder(scene,building){
       attr('position',b.p,3);attr('color',b.c,3);attr('uv',b.uv,2);attr('finishType',b.type,1);
       if(b.rooms.length)geometry.setAttribute('roomData',new T.Float32BufferAttribute(b.rooms,2));
       geometry.setIndex(b.index);finishShape(geometry);
-      if(b.key==='wall'||b.key==='window')measureEdges(geometry);
+      if(b.key==='window'||(!handheld&&b.key==='wall'))measureEdges(geometry);
+      if(handheld)compactMobileAttributes(geometry);
       if(!shared.has(b.key))shared.set(b.key,finish(b.key,labels,building[6],skins,fixtures));
       const mesh=new T.Mesh(geometry,shared.get(b.key));
       // Facade vertices are baked in campus coordinates.
