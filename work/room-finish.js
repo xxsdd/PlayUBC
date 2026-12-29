@@ -146,9 +146,14 @@ void main(){
   float ao=mix(contact(p,n),1.,discontinuity);
   float floorMask=(1.-smoothstep(.018,.32,abs(world.y)))*smoothstep(.45,.97,wn.y);
   vec2 uv=(world.xz-area.xy)*area.zw;
+  // The indoor bake stops at the shell. Clamping it across the gardens
+  // stretches a single mullion shadow all the way to the next building.
+  vec2 border=min(uv,1.-uv)/area.zw;
+  float indoors=smoothstep(.0,.64,min(border.x,border.y));
+  floorMask*=indoors;
   #ifdef HAS_VOLUME
     vec3 fill=bounce(world,wn);
-    c*=mix(vec3(.65,.626,.61)+fill*.80,vec3(1.),.8*discontinuity);
+    c*=mix(vec3(1.),vec3(.65,.626,.61)+fill*.80,indoors*(1.-.8*discontinuity));
     #ifdef RECITAL
       // Fixed lighting bars over the recital platform. Compute the footprint
       // here rather than adding a bank of dynamic lights to every material.
@@ -160,16 +165,16 @@ void main(){
     #endif
     #ifdef RUNNER
       // Broad diffuse fill across the reading desks from the clerestory.
-      c*=1.+vec3(.44,.46,.5)*(1.-smoothstep(1.35,5.4,world.y));
+      c*=1.+vec3(.44,.46,.5)*(1.-smoothstep(1.35,5.4,world.y))*indoors;
     #endif
   #endif
   #ifdef HAS_BAKE
     vec3 mask=texture2D(visibility,clamp(uv,0.,1.)).rgb;
-    float nearBase=1.-smoothstep(.013,.57,abs(world.y));
+    float nearBase=indoors*(1.-smoothstep(.013,.57,abs(world.y)));
     float shade=1.-.81*mask.r*nearBase;
     vec3 direct=floorMask*mask.g*vec3(1.66,1.34,.89);
     #ifdef DAYLIGHT
-      float sunlight=throughGlass(world,wn)*(1.-discontinuity);
+      float sunlight=indoors*throughGlass(world,wn)*(1.-discontinuity);
       direct=max(direct,sunlight*vec3(2.24,1.87,1.35));
     #endif
     c*=shade*(1.+floorMask*mask.b*.47+direct);

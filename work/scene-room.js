@@ -8,6 +8,7 @@ import {bakeIndex,roomFinish,roomPacing,roomTier,roomVolume} from './room-finish
 import {addRoomDetails} from './room-details.js';
 import {addRoomSurfaces} from './room-surfaces.js';
 import {roomLife} from './room-life.js';
+import {roomFlight} from './room-flight.js';
 
 const scaledCanvases=new WeakSet();
 async function shrink(texture){
@@ -123,14 +124,15 @@ async function loadModel(info,signal,mobile,detailed){
     texture.generateMipmaps=false;
     texture.colorSpace=T.NoColorSpace;
   }
-  return {model:scene,bake,probes:texture?{texture,height:spec.height}:null};
+  const glazed=parser.json.materials?.some(m=>/^window glass$/i.test(m.name));
+  return {model:scene,bake,glazed,probes:texture?{texture,height:spec.height}:null};
 }
 
 export async function createRoom(info,signal){
   const mobile=!!globalThis.__ubcMobile||(typeof matchMedia==='function'&&isPhone());
   const pace=roomPacing();
   const detailed=roomTier(mobile,lightingBudget,true)===2;
-  const {model,bake,probes}=await loadModel(info,signal,mobile,detailed);
+  const {model,bake,glazed,probes}=await loadModel(info,signal,mobile,detailed);
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.06,320);
   scene.background=new T.Color(0xdbeafa);scene.add(model);
   const at=info.spawn.slice(0,2);
@@ -145,6 +147,20 @@ export async function createRoom(info,signal){
   key.shadow.autoUpdate=false;key.shadow.needsUpdate=true;
   scene.add(new T.HemisphereLight(0xfffaff,0xd6bca7,1.21),key,key.target);
   const geometries=new Set(),materials=new Set(),textures=new Set(),depths=new Map();
+  // A distant daylight dome makes high glazing and roof lights readable.
+  // Keep it outside the model so it cannot catch shadows or block flight.
+  if(glazed&&!mobile){
+    const shell=new T.SphereGeometry(218,32,20);
+    const colors=[],sky=new T.Color(),haze=new T.Color(0xe2ecf1),blue=new T.Color(0x5594cf);
+    for(let i=0;i<shell.attributes.position.count;i++){
+      const altitude=shell.attributes.position.getY(i)/218;
+      sky.copy(haze).lerp(blue,Math.sqrt(Math.max(0,altitude)));
+      colors.push(sky.r,sky.g,sky.b);
+    }
+    shell.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    const skyMat=new T.MeshBasicMaterial({vertexColors:true,side:T.BackSide,name:'Exterior sky'});
+    geometries.add(shell);materials.add(skyMat);scene.add(new T.Mesh(shell,skyMat));
+  }
   if(detailed&&!signal?.aborted){
     addRoomSurfaces(model,textures);
     addRoomDetails(info,model);
@@ -152,8 +168,12 @@ export async function createRoom(info,signal){
   model.traverse(o=>{
     if(!o.isMesh)return;
     geometries.add(o.geometry);
-    o.receiveShadow=true;
-    o.castShadow=o.geometry.boundingSphere?.radius<3&&!o.material.isMeshBasicMaterial&&
+    o.receiveShadow=!/^(Outdoor|Exterior) /i.test(o.material.name);
+    if(/^window glass$/i.test(o.material.name)){
+      Object.assign(o.material,{transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
+        roughness:.085,metalness:0,opacity:Math.min(.16,o.material.opacity),envMapIntensity:1.45});
+    }
+    o.castShadow=o.receiveShadow&&o.geometry.boundingSphere?.radius<3&&!o.material.isMeshBasicMaterial&&
       (!o.material.transparent||o.material.alphaTest>0);
     // The renderer reuses its default shadow material across scenes. Its
     // uniforms must not retain a room bitmap after we close it on exit.
@@ -191,7 +211,7 @@ export async function createRoom(info,signal){
     key.shadow.dispose();key.shadow.map=key.shadow.mapPass=null;
     key.shadow.needsUpdate=true;
   }
-  function render(renderer,aspect,yaw,pitch,bob=0){
+  function render(renderer,aspect,yaw,pitch,bob=0,fov){
     if(disposed||renderer.getContext().isContextLost())return;
     if(!canvas){
       canvas=renderer.domElement;
@@ -219,7 +239,7 @@ export async function createRoom(info,signal){
         generator.dispose();
       }
     }
-    camera.aspect=aspect;camera.fov=2*Math.atan(1.04/Math.max(1.14,aspect))*180/Math.PI;camera.updateProjectionMatrix();
+    camera.aspect=aspect;camera.fov=fov??2*Math.atan(1.04/Math.max(1.14,aspect))*180/Math.PI;camera.updateProjectionMatrix();
     camera.position.set(at[0],1.63+bob,at[1]);camera.rotation.set(pitch,yaw-Math.PI,0,'YXZ');
     const tier=pace(performance.now(),roomTier(mobile,lightingBudget,renderer.extensions.has('EXT_color_buffer_float')));
     if(finish&&finish.tier!==tier){finish.dispose();finish=null}
@@ -246,5 +266,10 @@ export async function createRoom(info,signal){
     scene.clear();
   }
   if(signal?.aborted){dispose();signal.throwIfAborted()}
-  return {info,at,render,dispose,move:(x,z)=>move(info,at,x,z)};
+  let flight;
+  function fly(...args){
+    flight??=roomFlight(model,info,at);
+    return flight(...args);
+  }
+  return {info,at,render,dispose,scene,fly,move:(x,z)=>move(info,at,x,z)};
 }

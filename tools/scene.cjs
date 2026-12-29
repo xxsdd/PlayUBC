@@ -67,14 +67,14 @@ async function submit(pack){
 }
 async function main(){
   if(cmd==='list'){
-    const rooms=catalog();
+    const rooms=catalog(false,'main',true);
     for(const s of sites)console.log(s,'·',rooms.find(r=>r.site===s)?.id??'no room in checkout');
     return;
   }
   if(!slug(id))throw Error('Use npm run scene -- list, or new|claim|check|preview|campus|submit <lowercase-id>');
   if(cmd==='new'||cmd==='claim'){
     if(!sites.includes(site))throw Error('Pass the quoted building name from list after the id.');
-    const existing=catalog().find(r=>r.site===site||r.id===id);
+    const existing=catalog(false,'main',true).find(r=>r.site===site||r.id===id);
     if(existing)throw Error('Existing room: '+existing.id+'. Edit it or choose another location.');
     if(cmd==='claim'){
       confirmed();
@@ -92,7 +92,7 @@ async function main(){
   }
   const pack=read(id);
   console.log(id,pack.stats,pack.model.length,'bytes');
-  if(cmd==='check'){catalog();return}
+  if(cmd==='check'){catalog(false,'main',true);return}
   if(cmd==='preview'){
     const result=preview(id,output);
     fs.writeFileSync(path.join(output,id+'.sha256'),result.stamp);
@@ -102,7 +102,7 @@ async function main(){
     execFileSync(process.execPath,['work/build.cjs'],{cwd:root,stdio:'inherit'});
     console.log(pathToFileURL(path.join(root,'outputs/UBC Simulator/index.html')).href+'?door='+id);return;
   }
-  if(cmd==='submit'){catalog();return submit(pack)}
+  if(cmd==='submit'){catalog(false,'main',true);return submit(pack)}
   throw Error('Unknown scene command.');
 }
 main().catch(error=>{console.error((error.stderr||error.message).slice(0,500));process.exitCode=1});

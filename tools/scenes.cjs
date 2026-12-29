@@ -39,8 +39,9 @@ function read(id,embed=false,revision='main'){
   const stats=inspectGLB(model),sha256=hash(model);
   return {room:{...r,revision,sha256,...(embed?{embedded:model.toString('base64')}:{})},model,manifest,stats,stamp:hash(Buffer.concat([manifest,model]))};
 }
-function catalog(embed=false,revision='main'){
-  const rooms=fs.readdirSync(dir).sort().map(id=>read(id,embed,revision).room);
+function catalog(embed=false,revision='main',archive=false){
+  const ids=archive?fs.readdirSync(dir).sort():require('./tour-rooms.json');
+  const rooms=ids.map(id=>read(id,embed,revision).room);
   if(new Set(rooms.map(r=>r.site)).size!==rooms.length)throw Error('A building already has a scene. Update its existing folder instead.');
   return rooms;
 }
@@ -62,7 +63,7 @@ if(require.main===module){
   // In pull_request jobs HEAD is the test merge. Compare to its base parent.
   const diff=process.argv.includes('--changed')?require('node:child_process')
     .execFileSync('git',['diff','--name-only','HEAD^1','HEAD'],{cwd:root,encoding:'utf8'}).split('\n'):null;
-  for(const room of catalog()){
+  for(const room of catalog(false,'main',true)){
     if(diff&&!diff.some(f=>f.startsWith('scenes/'+room.id+'/')||/^work\/scene-/.test(f)))continue;
     console.log(room.id,read(room.id).stats);
     if(process.argv[2])preview(room.id,process.argv[2]);

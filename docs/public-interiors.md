@@ -1,16 +1,20 @@
 # Walkable public rooms in PlayUBC
 
+The live catalog is limited to the 16 public spaces in [tour-rooms.json](../tools/tour-rooms.json). The reference lists below also document archived rooms. Their source files remain available for editing.
+
+On a desktop, press **J** while on foot to launch a drone. Move with WASD, steer with the mouse, climb with Space, descend with Q and hold Shift for speed. Approach a marked doorway near eye level, fly through the opening and turn around to fly back out. E also returns to the entrance. Press J again to recover the original walking position. Try `?door=rec-north&drone=1&quality=high` to start facing the gym entrance.
+
 Select the room name on the campus map, then walk straight ahead through the entrance. Press E or use Exit to return to the same doorway. A link to a room skips the outdoor approach. Replace `?scene=` with `?door=` to start outside.
 
 Each doorway leads to one playable public area. Upper levels, stair scenery and distant seats may be visible without being walkable. Dimensions, finishes and movable furniture are estimates. These are original interpretations for a game. Use current UBC visitor maps for navigation.
 
-The links below identify the public references used for each scene. Design drawings can differ from the completed building, especially the two Brock concepts from 2019. Photo studies have no verified floor plan. Individual model credits and scope are in each scene manifest. The existing Nest counter keeps its geometry and receives the new lighting pass.
+The links below identify the public references used for each scene. Design drawings can differ from the completed building, especially the two Brock concepts from 2019. Photo studies have no verified floor plan. Individual model credits and scope are in each scene manifest.
 
 ## Matching a room to photographs
 
 Use the visitor plan to check the entrance and the accessible route. Compare photos at seated and standing height before placing the windows, roof structure and fixed furniture. For example, the [Chapman refurbishment photo on page 5](https://lc2023.sites.olt.ubc.ca/files/2022/08/Impact-Report-2019-20-V2.pdf#page=5) shows the tiled centre aisle, two rows of pendants, and separate computer and reading areas. The [Forestry atrium photos on pages 9–10](https://livinglabs.ubc.ca/sites/default/files/2022-08/UBC%20Mass%20Timber%20Building%20Profiles%20C%20to%20O.pdf#page=9) show the gallery walls, bolted timber joints and hanging canopy.
 
-Some finishes and illustrative views through the glass use CC0 material from Poly Haven, including [Oak Veneer 02](https://polyhaven.com/a/oak_veneer_02) and [Sunny Vondelpark](https://polyhaven.com/a/sunny_vondelpark). The trees visible through those windows are scenery and do not identify the building's actual surroundings.
+The entrance connects two local coordinate systems with a live view through the doorway. Window panes use transparent geometry, with simplified surroundings built in the room model. Views through windows can differ from the main campus. The enclosed Chan Shun concert hall retains solid walls. Some finishes and legacy room views use CC0 material from Poly Haven, including [Oak Veneer 02](https://polyhaven.com/a/oak_veneer_02) and [Sunny Vondelpark](https://polyhaven.com/a/sunny_vondelpark).
 
 ## Optional floor lighting
 
@@ -124,4 +128,4 @@ Hennings Building | [Hennings Group Lecture Theatre](https://playubc.com/?scene=
 
 ## Local verification
 
-Use Node 24 and install dependencies in `work`. Run `node --test tools/interiors.test.mjs` from the repository root to check entry and movement. `node tools/scenes.cjs` validates the models and exit routes. The public site requests a model only on entry and checks its digest against the release manifest. The standalone offline build includes all models. See [the scene guide](scenes.md) for the editing workflow.
+Use Node 24 and install dependencies in `work`. Run `node --test tools/interiors.test.mjs work/tour-flight.test.mjs` from the repository root to check entry, movement and glazing. `node tools/scenes.cjs` validates the published models and exit routes. The public site requests a model at entry or during a drone approach and checks its digest against the release manifest. The standalone offline build embeds the 16 published models. See [the scene guide](scenes.md) for the editing workflow.

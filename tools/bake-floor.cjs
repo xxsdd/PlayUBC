@@ -15,10 +15,10 @@ function geometry(model,count,bounds){
   const v=new T.Vector3(),matrix=new T.Matrix4();
   model.updateMatrixWorld(true);
   model.traverse(o=>{
-    if(!o.isMesh)return;
+    if(!o.isMesh||/^(Outdoor|Exterior) /i.test(o.material.name))return;
     const {index,attributes:{position}}=o.geometry;
     const count=index?.count??position.count;
-    const glass=/^(outside|skyglass|sky|skylight|north glazing|tempered curtain wall|window light|panorama|window view)$/i.test(o.material.name)||
+    const glass=/^(outside|window glass|skyglass|sky|skylight|north glazing|tempered curtain wall|window light|panorama|window view)$/i.test(o.material.name)||
       (o.material.transparent&&o.material.opacity<=.2&&o.geometry.boundingBox?.getSize(v).y>2.5);
     for(let n=0;n<(o.isInstancedMesh?o.count:1);n++){
       if(o.isInstancedMesh){o.getMatrixAt(n,matrix);matrix.premultiply(o.matrixWorld)}
@@ -30,8 +30,8 @@ function geometry(model,count,bounds){
       }
     }
   });
-  if(p!==data.length)throw Error('Unexpected mesh topology');
-  return data;
+  if(p<=4||p>data.length||(p-4)%10)throw Error('Unexpected mesh topology');
+  return data.subarray(0,p);
 }
 function pack(bytes,jpg){
   const end=20+bytes.readUInt32LE(12);

@@ -30,7 +30,7 @@ if(prod){
   const active=head.id?await restore(await api('source/'+head.id),base):base.sources;
   // Generated modules have no editable Studio source equivalent. Refresh them
   // only for changes to their inputs, including a scene-only merge.
-  const sceneChange=git(['diff','--name-only',before,'HEAD','--','../scenes','../tools/scenes.cjs']).trim();
+  const sceneChange=git(['diff','--name-only',before,'HEAD','--','../scenes','../tools/scenes.cjs','../tools/tour-rooms.json']).trim();
   const generated=new Set();
   if(sceneChange||changed.includes('scene-registry.js'))generated.add('scene-registry.js');
   if(changed.includes('scene-loader.js'))generated.add('scene-loader.js');

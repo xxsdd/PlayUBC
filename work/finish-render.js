@@ -435,10 +435,11 @@ export function campusRenderer(renderer,scene,camera,display,quality,progress){
   scene.traverse(o=>{if(o.material?.userData?.finishWater)water.add(o.material)});
   const scope=viewScope(renderer,scene,camera);
   let started=false,prior=-1,priorHigh=false,usingHDR=false;
-  return (active,night,seconds,sky,prepare=false,speed=0)=>{
+  return (active,night,seconds,sky,prepare=false,speed=0,doorway=false)=>{
     const map=active!==camera;
     streamTrim(camera.position,map,seconds);
     const rank=levels[quality.active];
+    if(doorway)return scope(rank?hdr:null,()=>renderer.render(scene,camera));
     if(rank&&!map)local.update(camera.position);
     u.encodeEye.value=display?.stats.backend==='webgpu'?1:0;
     const swapTarget=!map&&!!rank!==usingHDR;

@@ -34,10 +34,14 @@ const player={mode:'walk',p:[0,0]};
 const entrances=api.sceneDoors(player,()=>{},()=>{});
 
 test('public indoor catalog has verified assets and no embedded models at startup',()=>{
-  const buildings=new Set(rooms.map(r=>r.site));
+  const stored=catalog(false,'fixture',true);
+  assert.equal(rooms.length,16);
+  assert.equal(rooms.some(r=>r.id==='nest-pizza'),false);
+  assert.ok(stored.some(r=>r.id==='nest-pizza'));
+  const buildings=new Set(stored.map(r=>r.site));
   for(const name of Object.keys(api.thresholds)){
     assert.ok(buildings.has(name),name);
-    const r=rooms.find(r=>r.site===name);
+    const r=stored.find(r=>r.site===name);
     assert.match(r.credits,/https:\/\//,r.id);
     assert.notEqual(r.site,r.title,r.id);
   }
@@ -97,4 +101,39 @@ test('rapid cancellation cannot replace the next loaded room',async()=>{
   await Promise.resolve();
   assert.equal(doors.state().active,b.room.id);
   assert.ok(doors.leave());
+});
+
+test('a hidden room link cannot load a shelved model',()=>{
+  for(const key of ['scene','door']){
+    const actor={mode:'walk',p:[1,2]};
+    const doors=build('?'+key+'=nest-pizza').sceneDoors(actor,()=>{},()=>{});
+    assert.deepEqual(actor.p,[1,2]);
+    assert.equal(doors.busy,false);
+  }
+});
+
+test('a low crossing reuses the live preview, preserving the off-centre camera in both directions',async()=>{
+  for(const {room:r,from,yaw} of entrances.doors){
+    const actor={mode:'walk',p:from.slice(),yaw:yaw+.18,pitch:.12};
+    const drone={active:true,height:1.91,settle(){}};
+    const doors=api.sceneDoors(actor,()=>{},()=>{},drone);
+    const s=Math.sin(yaw),c=Math.cos(yaw);
+    actor.p[0]+=.6*c;actor.p[1]-=.6*s;
+    doors.prepare();await Promise.resolve();
+    const before=doors.preview.model;
+    assert.equal(doors.step(.56*s,.56*c),true,r.id);
+    assert.equal(doors.room,before);
+    const h=r.spawn[2];
+    assert.ok(Math.abs(actor.yaw-h-.18)<1e-6,r.id);
+    const back=()=>doors.reverse(-.08*Math.sin(h),-.08*Math.cos(h));
+    drone.height=4;assert.equal(back(),false);
+    drone.height=1.91;assert.equal(back(),true);
+    assert.equal(doors.busy,false);
+    assert.ok(Math.abs((actor.p[0]-from[0])*c-(actor.p[1]-from[1])*s-.6)<1e-6,r.id);
+    assert.ok(Math.abs(actor.yaw-yaw-.18)<1e-6,r.id);
+    assert.equal(actor.pitch,.12);
+    assert.equal(doors.preview.model,before);
+    drone.active=false;doors.prepare();
+    assert.equal(doors.preview,null);
+  }
 });

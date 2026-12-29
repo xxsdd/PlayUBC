@@ -13,7 +13,8 @@ function geometry(scene,triangles){
   scene.traverse(o=>{
     if(!o.isMesh)return;
     const {index,attributes:a}=o.geometry,m=o.material;
-    const window=/^(outside|sky|skyglass|skylight|north glazing|inset daylight|tempered curtain wall|window light|panorama|lead|window view)$/i.test(m.name);
+    if(/^(Outdoor|Exterior) /i.test(m.name))return;
+    const window=/^(outside|window glass|sky|skyglass|skylight|north glazing|inset daylight|tempered curtain wall|window light|panorama|lead|window view)$/i.test(m.name);
     const light=/^(light|shade|luminaire|lighting|ceiling lights?|lamp|wallwash.*)$/i.test(m.name);
     const emission=window?2:light?1:(m.emissive?.r||0)>.48?1:0;
     if(!emission&&m.transparent&&m.opacity<.35)return;

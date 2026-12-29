@@ -3,15 +3,16 @@ import * as T from 'three';
 // Use the floor baker's sun vector. Interior models can have continuous
 // exterior shells behind their glazing. Start each ray at the pane, then
 // find the first solid *inside* the room, including mullions and furniture.
-const glazing=/^(outside|lead|skyglass|sky|skylight|north glazing|tempered curtain wall|window light|panorama|window view)$/i;
+const glazing=/^(outside|window glass|lead|skyglass|sky|skylight|north glazing|tempered curtain wall|window light|panorama|window view)$/i;
 const sun=new T.Vector3(-1.23,1,.46).normalize();
 
 export function projectDaylight(scene,renderer){
-  const parts=[],bounds=new T.Box3(),box=new T.Box3(),size=new T.Vector3();
+  const parts=[],outside=[],bounds=new T.Box3(),box=new T.Box3(),size=new T.Vector3();
   let windows=0;
   scene.updateMatrixWorld();
   scene.traverseVisible(o=>{
     if(!o.isMesh)return;
+    if(/^(Outdoor|Exterior) /i.test(o.material.name)){outside.push(o);return}
     box.setFromObject(o);
     bounds.union(box);
     const m=o.material;
@@ -58,6 +59,7 @@ export function projectDaylight(scene,renderer){
   const background=scene.background,old=renderer.getRenderTarget(),shadows=renderer.shadowMap.enabled;
   try{
     renderer.shadowMap.enabled=false;
+    for(const obj of outside)obj.visible=false;
     scene.background=new T.Color(0);
     for(const [o,,clear] of parts)o.material=clear?pane:skip;
     renderer.setRenderTarget(opening);
@@ -69,6 +71,7 @@ export function projectDaylight(scene,renderer){
     opening.dispose();target.dispose();throw error;
   }finally{
     for(const [o,m] of parts)o.material=m;
+    for(const obj of outside)obj.visible=true;
     scene.background=background;
     renderer.shadowMap.enabled=shadows;
     renderer.setRenderTarget(old);

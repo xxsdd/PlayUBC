@@ -1,0 +1,150 @@
+import * as T from 'three';
+
+// Inside depth from the crossing plane to the existing facade, frame finish,
+// secondary finish, and existing lintel signs that the new reveal conceals.
+// The field house, forest centre and Life Building have a covered setback.
+const elevations={
+  'allard-law':[.72,0x203942,0xacbfbd,'ALLARD HALL'],
+  'asian-library':[.81,0x3c352d,0xbd9162,'1871 West Mall'],
+  'beaty-museum':[.61,0x3c5057,0xb7bdbb],
+  'chan-shun':[.93,0x59473c,0xc4a577],
+  'esb-atrium':[.69,0x39423e,0xbd8958],
+  'fsc-atrium':[3.92,0x554132,0xd09b68],
+  'ikb-chapman':[.81,0x57331f,0xc39c66],
+  'koerner-library':[.65,0x3c444a,0xa9b5bd],
+  'life-commons':[3.78,0x293331,0xb4ab91],
+  'lsc-concourse':[.98,0x384646,0xbec8c4],
+  'moa-hall':[.83,0x453b34,0x9d8d77],
+  'old-aud':[.83,0x4b2724,0xb08a58],
+  'pharm-atrium':[.65,0x343941,0xbcc3bb,'Pharmaceutical Sciences'],
+  'rec-north':[.99,0x252d35,0xdeae44,'REC NORTH'],
+  'sauder-atrium':[.92,0x203847,0xafc1c2],
+  'ubc-aquatic':[2.82,0x355665,0xb1ced3]
+};
+
+// Build each finish in one indexed batch. Vertex shades distinguish the
+// machined edge, recessed underside and brushed faces without a texture.
+function batch(cube){
+  const p=[],n=[],c=[],ix=[],tint=new T.Color();
+  function part(x,y,z,w,h,d,color,yaw=0){
+    const {position:a,normal:b}=cube.attributes,off=p.length/3;
+    const u=Math.sin(yaw),v=Math.cos(yaw);
+    tint.set(color);
+    for(let i=0;i<a.count;i++){
+      const X=a.getX(i)*w,Z=a.getZ(i)*d,nx=b.getX(i),nz=b.getZ(i);
+      p.push(x+X*v+Z*u,y+a.getY(i)*h,z-X*u+Z*v);
+      n.push(nx*v+nz*u,b.getY(i),nz*v-nx*u);
+      const shade=(a.getY(i)<0?.82:1)*(b.getY(i)<0?.8:1);
+      c.push(tint.r*shade,tint.g*shade,tint.b*shade);
+    }
+    for(const i of cube.index.array)ix.push(i+off);
+  }
+  function finish(material){
+    const g=new T.BufferGeometry();
+    for(const [key,list] of [['position',p],['normal',n],['color',c]])
+      g.setAttribute(key,new T.Float32BufferAttribute(list,3));
+    g.setIndex(ix);
+    return new T.Mesh(g,material);
+  }
+  return {part,finish};
+}
+
+function lintel(title){
+  const canvas=document.createElement('canvas');
+  canvas.width=512;canvas.height=64;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#172a33';ctx.fillRect(0,0,512,64);
+  ctx.fillStyle='#fff8de';ctx.font='bold 39px Arial';ctx.textAlign='center';
+  ctx.fillText(title,256,46,470);
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+  const m=new T.Mesh(new T.PlaneGeometry(2.58,.31),new T.MeshBasicMaterial({map}));
+  m.position.set(0,3.272,-.18);m.rotation.y=Math.PI;
+  return m;
+}
+
+function portico(cube,id,mats){
+  const [depth,frame,edge,title]=elevations[id];
+  const group=new T.Group(),solid=batch(cube),panes=batch(cube),lights=batch(cube);
+  const box=solid.part,glass=panes.part,lamp=lights.part;
+  const dark=0x152325,bright=0xcbd5d0,gasket=0x151c1e;
+  const period=id==='ikb-chapman'||id==='old-aud'||id==='asian-library';
+  const deep=depth>2,level=title?3.45:3.28;
+  // +Z runs into the building. Leave the 2.6 x 3.1 centre clear for
+  // the perspective view. The post legs continue below sloping paving.
+  for(const s of [-1,1]){
+    const x=s*1.408;
+    box(x,1.35,-.025,.207,3.5,.224,frame);
+    box(x,1.35,-.149,.159,3.5,.028,edge);
+    box(x,1.35,-.166,.088,3.5,.012,frame);
+    box(x,.004,-.03,.215,.47,.29,dark);
+    box(x,.226,-.03,.22,.041,.302,edge);
+    // The reveal meets the original outer skin even below a deep canopy.
+    const panels=Math.ceil(depth/1.25);
+    for(let i=0;i<panels;i++){
+      const span=depth/panels,mid=(i+.5)*span;
+      if(deep){
+        glass(x,1.54,mid,.04,3.11,span,0x799eb0);
+        box(x,1.35,(i+1)*span,.13,3.54,.063,frame);
+        for(const y of [.28,1.04,2.82])box(x,y,mid,.116,.054,span,edge);
+      }else box(x,1.35,mid,.167,3.49,span,frame);
+      box(x,.01,mid,.165,.43,span,frame);
+    }
+    // A pair of full-height glazed leaves held open at 104 degrees.
+    // Their leading edges and both pull handles sit outside the walk line.
+    const a=s*(period?.145:.285),sin=Math.sin(a),cos=Math.cos(a);
+    const leaf=(draw,u,y,t,w,h,d,col)=>draw(s*1.425+u*cos+t*sin,y,-.172+u*sin-t*cos,w,h,d,col,-a);
+    const stile=(...args)=>leaf(box,...args);
+    leaf(glass,0,1.57,.68,.023,2.67,1.14,0x90b7c2);
+    for(const t of [.07,1.29]){
+      stile(0,1.57,t,.079,2.89,.098,frame);
+      stile(-s*.042,1.57,t,.011,2.88,.031,edge);
+    }
+    for(const y of [.175,1.055,2.961])stile(0,y,.68,.082,y===.175?.146:.09,1.29,frame);
+    stile(-s*.045,.19,.68,.015,.118,1.15,edge);
+    for(const y of [1.349,1.386])leaf(glass,0,y,.68,.027,.021,1.13,0xf8f7ed);
+    for(const y of [.61,1.56,2.62])stile(0,y,.026,.104,.139,.086,bright);
+    for(const y of [.79,1.41])stile(-s*.064,y,1.198,.132,.034,.039,bright);
+    stile(-s*.119,1.1,1.198,.034,.802,.036,period?edge:bright);
+    if(period)for(const y of [.72,2.37])stile(0,y,.68,.061,.045,1.17,frame);
+    box(x,1.163,-.196,.091,.191,.049,gasket);
+    lamp(x,1.215,-.222,.059,.016,.006,0xa1f0db);
+  }
+  box(0,(level+3.10)/2,(depth-.17)/2,3.025,level-3.1,depth+.17,frame);
+  box(0,level+.024,(depth-.274)/2,3.169,.05,depth+.274,edge);
+  box(0,level+.064,-.179,3.212,.034,.24,dark);
+  box(0,3.108,-.265,3.12,.015,.219,edge);
+  lamp(0,3.103,-.284,2.51,.006,.091,0xffedcf);
+  if(deep)for(let z=.54;z<depth;z+=.72){
+    box(0,3.112,z,2.858,.023,.15,edge);
+    lamp(0,3.102,z,1.69,.004,.045,0xffedd7);
+  }
+  group.add(solid.finish(mats.solid),panes.finish(mats.glass),lights.finish(mats.strip));
+  if(title&&typeof document!=='undefined')group.add(lintel(title));
+  group.name='Entry / '+id;
+  return group;
+}
+
+export function addEntryPortals(scene,doors,footHeight){
+  const cube=new T.BoxGeometry();
+  const mats={
+    solid:new T.MeshLambertMaterial({vertexColors:true}),
+    glass:new T.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.34,depthWrite:false,shininess:70}),
+    strip:new T.MeshBasicMaterial({vertexColors:true})
+  };
+  const sites=doors.filter(d=>Object.hasOwn(elevations,d.room.id)).map(({room,from,yaw})=>({
+    id:room.id,x:from[0]+.52*Math.sin(yaw),z:from[1]+.52*Math.cos(yaw),yaw,model:null
+  }));
+  return eye=>{
+    for(const site of sites){
+      const {x,z,yaw}=site,dx=x-eye.x,dz=z-eye.z;
+      const near=dx*dx+dz*dz<84*84;
+      if(near&&!site.model){
+        const door=site.model=portico(cube,site.id,mats);
+        door.position.set(x,footHeight(x,z),z);
+        door.rotation.y=yaw;door.updateMatrix();door.matrixAutoUpdate=false;
+        scene.add(door);
+      }
+      if(site.model)site.model.visible=near;
+    }
+  };
+}
