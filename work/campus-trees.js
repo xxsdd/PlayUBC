@@ -1,5 +1,6 @@
 import {planters} from './court-layout.js';
 import {xy,reservedStreet} from './boulevard-plan.js';
+import {trees19} from './trees19.js'
 import {forestTrees} from './rose-woodland.js';
 import {gardenSite,at,verge} from './rose-levels.js';
 import {lightingBudget} from './lighting-budget.js';
@@ -690,7 +691,7 @@ export function campusTrees(scene,plants){
     const p=at(u,v);
     cedars.push([...p,h,kind,w,verge(u,v,ground)]);
   }
-  for(const [x,z,h,kind,spread,level] of woodland.concat(garden,nitobeTrees,coastGrove,courtTrees,cedars,courtMaples)){
+  for(const [x,z,h,kind,spread,level] of woodland.concat(garden,nitobeTrees,coastGrove,courtTrees,cedars,courtMaples,trees19)){
     const cell=Math.floor(x/100)*1024+Math.floor(z/100);
     if(!cells.has(cell))cells.set(cell,[]);
     // The woodland pack contains estimated positions. Blend silhouette shapes

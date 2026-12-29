@@ -13,6 +13,8 @@ function indexRuns(){
   const cells=new Map();
   function add(a,b){
     const x=(a.x+b.x)*.5,z=(a.z+b.z)*.5;
+    const u=.88294759*x-.46947156*z,v=.46947156*x+.88294759*z
+    if(u> -399.1&&u< -268.88&&v>76.1&&v<102.15)return
     const key=cellKey(Math.floor(x/cellSize),Math.floor(z/cellSize));
     if(!cells.has(key))cells.set(key,[]);
     cells.get(key).push({x,z,a,b});

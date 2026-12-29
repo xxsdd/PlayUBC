@@ -2,7 +2,7 @@
 // need a DOM or to load the image payload. No runtime calls to a CDN.
 import * as T from 'three';
 const data=globalThis.__ubcSurfaces23||{};
-const tier=new URLSearchParams(globalThis.location?.search||'').get('quality')==='ultra'?2048:512;
+const tier=new URLSearchParams(globalThis.location?.search||'').get('quality')==='ultra'&&data.grass?.[2048]?2048:512;
 const cache=new Map(),decoded=new Set(),failed=new Set(),uploaded=new Set(),composited=new Set();
 let pending=0;
 export function trackSurvey(job){

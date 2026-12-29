@@ -38,8 +38,9 @@ export function nitobeObstacles(b){
   if(segment(b)!=='gate')return rings;
   for(const r of site.blocked)rings.push(r.map(p=>spot(...p)));
   const rect=(l,r,t,h)=>rings.push([spot(l,t),spot(r,t),spot(r,h),spot(l,h)]);
-  rect(-774.19,-773.81,-334,-301.11);
-  rect(-774.19,-773.81,-298.87,-296.57);
+  rect(-774.19,-773.81,-341,-301.11);
+  rect(-774.19,-773.81,-298.87,-245.22);
+  for(const z of [-341,-245.22])rect(-789.4,-774,z-.195,z+.195);
   for(const [u,v] of lampSites)rect(u-.25,u+.25,v-.25,v+.25);
   rect(-829.59,-828.55,-296.33,-295.31);
   return rings;
@@ -163,23 +164,61 @@ export function nitobe(g,b){
  const gateZ=-299.99,G=grade(-774,gateZ);
  house(-769.99,-303.11,G,2.1,3.69,2.39);
  hip(-770.19,G+2.56,-303.61,3.26,4.97,.81,0x636750);
+ // Match each return to the same centreline as the gate posts. Split the
+ // stone base by course and add a dark tiled ridge above the white plaster.
  function wall(z0,z1){
-   const n=Math.ceil((z1-z0)/2.2),d=(z1-z0)/n;
-   for(let i=0;i<n;i++){
-     const v=z0+(i+.5)*d,h=grade(-774,v);
-     box(-774,h+.23,v,.36,1.079,d,0x756f66,'stone');
-     box(-774,h+1.394,v,.235,1.248,d,paper,'matte');
-     box(-774,h+2.057,v,.362,.135,d,charcoal);
-     box(-774,h+1.48,v-d/2,.29,1.33,.134,wood);
-     for(const side of [-1,1]){
-       const at=(f,j)=>[-774+side*f,h+2.24-.34*f,v+j];
-       Q(at(0,-d/2),at(.419,-d/2),at(.419,d/2),at(0,d/2),0x535857,'metal');
-       for(let k=0;k<7;k++)beam(at(.01,(k/7-.5)*d),at(.416,(k/7-.5)*d),.045,.059,0x717773,'metal');
-     }
-     if(i>1&&v< -306)azalea(-773.19,v,.84);
+  const count=Math.ceil((z1-z0)/2.42),d=(z1-z0)/count
+  for(let i=0;i<count;i++){
+   const a=z0+d*i,b=a+d,v=(a+b)/2,u=-774
+   const ht=t=>grade(u,t)
+   const P=(t,o,h)=>[u+o,ht(t)+h,t]
+   const plank=(x,H,w,k,c,m)=>beam(P(a,x,H),P(b,x,H),w,k,c,m)
+   box(u,ht(v)+1.37,v,.228,1.39,d+.013,paper,'matte')
+   box(u,ht(v)+.223,v,.371,1.065,d+.012,0x5c5952,'stone')
+   box(u,ht(a)+1.29,a,.282,1.514,.122,wood)
+   plank(0,.742,.393,.059,0x9c9381,'stone')
+   plank(0,1.98,.352,.131,charcoal,'wood')
+   plank(0,2.187,.142,.138,0x4c504f,'metal')
+   for(const side of [-1,1]){
+    // Sloped stonework with irregular vertical joints.
+    const face=(t,h)=>P(t,side*(.221-h*.03),h)
+    const joints=(r,j)=>a+d*Math.max(0,Math.min(1,(j+(r%2)*.39+.11*Math.sin((r*31+j*7+i)*1.78))/4))
+    for(let r=0;r<2;r++)for(let j=-1;j<=4;j++){
+     const h0=r? .34:-.21,h1=r?.716:.331
+     const aa=joints(r,j),bb=joints(r,j+1),cc=joints(r+1,j),dd=joints(r+1,j+1)
+     if(Math.max(bb-aa,dd-cc)<.042)continue
+     Q(face(aa+.007,h0),face(cc+.007,h1),face(dd-.007,h1),face(bb-.007,h0),stone[(i*13+j+9*r+2)%stone.length],'stone')
+    }
+    Q(P(a,0,2.192),P(a,side*.405,2.04),P(b,side*.405,2.04),P(b,0,2.192),0x555755,'metal')
+    plank(side*.376,2.014,.086,.091,0x414440,'metal')
+    for(let k=0;k<9;k++){
+     const t=a+k*d/9
+     beam(P(t,.029*side,2.204),P(t,.414*side,2.043),.057,.057,0x787978,'metal')
+    }
    }
+  }
  }
- wall(-333.65,gateZ-1.13);wall(gateZ+1.13,-296.6);
+ wall(-341,gateZ-1.13);wall(gateZ+1.13,-245.22)
+ // Low clipped pines along Lower Mall. Keep the opening and ticket path clear.
+ for(const z of [-328,-322,-318,-315,-312,-309,-295,-292.4,-289.6,-283,-280.7,-278.1,-275.5,-272.9,-263.5,-260.9,-258.2,-255.4,-250.4]){
+  const u=-771.76+.27*Math.sin(z*2),y=grade(u,z)
+  beam([u,y,z],[u+.08,y+.9,z-.09],.077,.078,wood)
+  for(let j=0;j<5;j++){
+   const a=1.97*j,r=j===4?.08:.74,h=.48+j*.129
+   const x=u+Math.sin(a)*r,v=z+Math.cos(a)*r
+   beam([u,y+.263,z],[x,y+h,v],.052,.053,wood)
+   mound(x,y+h-.04,v,.515,.299,.59,moss[(j+3)%moss.length],'turf',9)
+  }
+ }
+ // Both short returns follow the garden edge, out of the paths.
+ for(const v of [-341,-245.22])for(let i=0;i<7;i++){
+  const u=-775.1-i*2.2,h=grade(u,v)
+  box(u,h+.27,v,2.23,1.03,.399,0x777267,'stone')
+  box(u,h+1.36,v,2.23,1.31,.22,paper,'matte')
+  box(u+1.1,h+1.35,v,.137,1.47,.28,wood)
+  box(u,h+2.05,v,2.26,.15,.73,shingle,'metal')
+  box(u,h+2.156,v,2.26,.098,.143,charcoal)
+ }
  for(const t of [-1,1]){
    const v=gateZ+1.13*t;
    box(-774,G+1.26,v,.238,2.58,.227,wood);box(-774,G+.145,v,.319,.29,.308,0x514f4c,'stone');

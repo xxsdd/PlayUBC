@@ -16,6 +16,7 @@ const virtues=[
   ['智','Wisdom',-8.36,2.52,1.84,1.32,1.19,-.09,[[-.45,0],[-.5,.44],[-.28,.91],[-.1,1],[.29,.95],[.52,.48],[.45,.08],[.12,-.07]]]
 ];
 const bell=[-13.25,-4.17];
+export const bellSite={pos:site(...bell),angle:yaw+.04};
 const guards=[entrance-2.37,entrance+2.37];
 export function choiObstacles(){
   const rings=[];
@@ -30,7 +31,7 @@ export function choiObstacles(){
   box(entrance,3.96,3.78,.62);
   return rings;
 }
-const zinc='#d6d9d8',trim='#ecede5',brick='#995443',dark='#354043',granite='#898776',light='#fff3ca';
+const zinc='#d6d9d8',trim='#ecede5',brick='#8e594f',dark='#354043',granite='#898776',light='#fff3ca';
 function frame(g,x0,z0,y0,a=0){
   const C=Math.cos(a),S=Math.sin(a);
   const to=(x,z)=>site(x0+x*C+z*S,z0+z*C-x*S);
@@ -132,7 +133,7 @@ function monument(g){
   }
   for(let i=0;i<16;i++){
     const a=i*Math.PI/8;
-    for(const h of [1.25,1.82])oval(.427*Math.sin(a),h,.427*Math.cos(a),.035,.044,.035,'#748979',6,'metal');
+    for(const h of [1.82])oval(.427*Math.sin(a),h,.427*Math.cos(a),.035,.044,.035,'#748979',6,'metal');
   }
 }
 // Stone guardians, one with a cub and one with a brocade ball.
@@ -225,35 +226,66 @@ function portal(g){
   guards.forEach((x,i)=>lion(g,x,2*i-1));
 }
 
-// Continuous standing seams over five concave scoops. The centre of each
-// crest is below its two tips. A narrower glazed stack sits below the lip.
+// Extruded, asymmetrical sheet-metal light wells. The long side rises to
+// campus north. The piers and the clerestory both follow the soffit curve.
 function scoop(f){
-  const {box,beam,poly}=f;
-  const roof=(u,t,r=0)=>[u*3.872,12.14+2.11*t+1.37*u*u+r,-9.36+10.53*t];
-  for(let i=0;i<28;i++){
-    const u=i/14-1,v=(i+1)/14-1;
-    poly([roof(u,0),roof(u,1),roof(v,1),roof(v,0)],zinc,'metal');
-    poly([roof(u,1),roof(u,1,-.217),roof(v,1,-.217),roof(v,1)],trim,'metal');
-    poly([roof(u,1,-.217),roof(u,0,-.217),roof(v,0,-.217),roof(v,1,-.217)],'#b2b4ab','metal');
-    beam(roof(u,0,.024),roof(u,1,.024),.032,.045,'#a9adae','metal');
-    const at=(u,y)=>[u*3.872,y,.38];
-    if(i>=6&&i<22){
-      poly([at(u,10.97),at(v,10.97),at(v,roof(v,1)[1]-.32),at(u,roof(u,1)[1]-.32)],'#6c8791','glass');
-      if((i-6)%4===0)beam(at(u,10.97),at(u,roof(u,1)[1]-.27),.084,.11,trim,'metal');
-    }
+ const {box,beam,poly}=f,lo=-3.93,hi=3.98,z0=-8.88,z1=1.27,cap='#eef0ec'
+ const y=(x,z)=>12.71+.073*(x+1.42)**2+.0026*(x+1.42)**3+.132*(z-.48)
+ const p=(x,z,v=0)=>[x,y(x,z)+v,z],plane=(x,a,b,z,c,low=10.72)=>{
+  const t=x=>p(x,z,-.215)
+  poly([[a,low,z],[b,low,z],t(b),t(a)],c,x)
+ }
+ const cols=[lo,-3.045,-2.085,2.085,3.045,hi]
+ for(let j=0;j<5;j++){
+  const n=[4,5,16,5,4][j]
+  for(let i=0;i<n;i++){
+   const x=cols[j]+(cols[j+1]-cols[j])*i/n,X=cols[j]+(cols[j+1]-cols[j])*(i+1)/n
+   poly([p(x,z0),p(x,z1),p(X,z1),p(X,z0)],'#b8bec0','metal')
+   poly([p(x,z1,-.216),p(x,z0,-.216),p(X,z0,-.216),p(X,z1,-.216)],'#9c9f9b','metal')
+   for(const z of [z1,z0])poly([p(x,z),p(x,z,-.218),p(X,z,-.218),p(X,z)],cap,'metal')
+   beam(p(x,z0,.022),p(x,z1,.022),.038,.045,'#959da1','metal')
+   beam(p(x,z1,.017),p(X,z1,.017),.054,.055,cap,'metal')
+   if(j>0&&j<4){
+    plane(j===2?'glass':'brick',x,X,j===2?.395:.514,j===2?'#7f9ba4':brick)
+    plane('metal',x,X,z0+.22,'#879193',10.67)
+   }
   }
-  for(const d of [-1,1]){
-    beam(roof(d,0),roof(d,1),.149,.215,zinc,'metal');
-    const x=d*2.57;
-    box(x,7.018,-.558,.87,14.609,2.07,brick,'brick');
-    box(x,13.51,-4.39,.52,.22,8.26,zinc);
-    const e=d*2.135;
-    poly([[e,11,-9.36],[e,11,.38],[e,14.27,.38],[e,12.33,-9.36]],'#909999','metal');
+ }
+ for(const x of [lo,hi])beam(p(x,z0,-.11),p(x,z1,-.11),.112,.22,cap,'metal')
+ for(let s of [-1,1]){
+  const x=2.565*s
+  box(x,5.17,-.31,.959,11.85,1.648,brick,'brick')
+  // Close the stepped returns of the brick mullion at the sloping edge.
+  for(const X of [s*3.045,s*2.085])poly([[X,10.78,-1.15],[X,10.78,.514],p(X,.514,-.212),p(X,-1.15,-.212)],brick,'brick')
+  poly([[3.045*s,10.72,-1.15],[2.085*s,10.72,-1.15],p(2.085*s,-1.15,-.22),p(3.045*s,-1.15,-.22)],brick,'brick')
+  // Side glazing and high-level louvres to the north.
+  const X=s*2.711
+  poly([[X,10.88,-8.66],[X,10.88,-1.15],p(X,-1.15,-.218),p(X,-8.66,-.218)],s>0?'#5a7883':'#969d9c',s>0?'darkglass':'metal')
+  for(let i=0;i<=6;i++){
+   const z=-8.64+7.49*i/6
+   beam([X,10.96,z],p(X,z,-.214),.11,.109,edgeRoof,'metal')
   }
-  box(0,12.12,.402,4.36,.105,.105,trim);
-  box(0,11.49,.394,4.36,1.13,.068,'#5e7b83','glass');
-  box(0,11.02,.408,4.33,.137,.14,trim);
-  box(0,11.5,-9.31,4.28,1.74,.14,'#7c9093','metal');
+  if(s>0)for(let i=0;i<6;i++)beam(p(X+.06,-8.6,-.37-i*.13),p(X+.06,-1.18,-.37-i*.13),.138,.07,trim,'metal')
+ }
+ box(0,10.73,.397,4.21,.28,.162,'#c6c7bb')
+ for(const y0 of [10.87,11.46])box(0,y0,.452,4.25,.098,.12,trim)
+ for(let x of [-2.055,-.69,.69,2.055])beam([x,10.82,.454],p(x,.454,-.214),.078,.105,trim,'metal')
+ for(let i=0;i<18;i++){
+  const x=-2.1+4.2*i/18
+  beam(p(x,.433,-.26),p(x+4.2/18,.433,-.26),.092,.111,trim,'metal')
+ }
+}
+const edgeRoof='#bec5c4'
+function balcony(f,l,r){
+ const w=r-l,mid=(l+r)/2
+ if(w<1.9)return
+ const h=3.5+f.ground(mid,0)*.625
+ f.box(mid,h,.455,w,.255,1.05,'#c5c3b6','concrete')
+ f.box(mid,h+.14,.968,w,.086,.093,trim)
+ f.box(mid,h+1.191,.968,w,.071,.071,trim)
+ for(let x of [l+.038,r-.038])f.box(x,h+1.19,.494,.065,.067,.972,trim)
+ const n=Math.ceil(w/.278)
+ for(let i=0;i<=n;i++)f.box(l+.035+(w-.07)*i/n,h+.648,.967,i%5?.036:.061,1.09,.051,trim)
 }
 function windows(f,x,w,tall,seed){
   const {box,ground}=f;
@@ -311,12 +343,19 @@ function exterior(g,b){
       let last=0;
       for(const centre of peaks){
         const X=centre-start,offset=X-3.02;
-        if(offset-last>2.76)windows(wall,(last+offset)/2,Math.min(4.26,offset-last-1.2),false,j);
+        if(offset-last>2.76){
+          const gap=offset-last,n=gap>6.27?2:1
+          for(let i=0;i<n;i++)windows(wall,last+gap*(i+.5)/n,Math.min(gap/n-1.01,3.14),false,j+i)
+          balcony(wall,last+.06,offset-.06)
+        }
         const xx=x+X*Math.cos(angle),zz=z-X*Math.sin(angle);
         scoop(frame(g,xx,zz,base,angle));windows(wall,X,4.17,true,Math.round(X));
         last=X+3.02;
       }
-      if(length-last>2.7)windows(wall,(last+length)/2,Math.min(4.4,length-last-1.3),false,5);
+      if(length-last>2.7){
+        const end=length-last
+        windows(wall,(last+length)*.5,Math.min(3.43,end-1.18),false,5);balcony(wall,last+.067,length-.15)
+      }
     }else if(j===22){
       windows(wall,3.35,4.59,false,5);windows(wall,16.74,2.43,false,1);
     }else if(!concrete&&length>6){

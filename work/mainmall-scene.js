@@ -1,3 +1,4 @@
+import {insetWing} from './irving19.js'
 import {applySurvey} from './surface23.js';
 import {ripples,installJets} from './piper-water.js';
 import * as T from 'three';
@@ -77,6 +78,7 @@ function finishSite(mat,name,kind){
 }
 // Keep other surveyed wings and all their original buffer offsets.
 const replacedShells=new Set([
+  'Biological Sciences - north',
   'Buchanan A','Buchanan B','Buchanan D',
   'Scarfe - 0','Scarfe - 1','Scarfe - 2','Scarfe - 3','Scarfe - 4','Scarfe - 5','Scarfe - east entry',
   'Henry Angus Building -115',
@@ -130,12 +132,17 @@ export function loadSiteModel(root,model,lit,chooseMaterial,scanSite=false){
       }
       if(!keep.length)continue
       ix=new Uint32Array(keep)
+      // Transform the perimeter into the same survey frame as the new walls.
+      const angle=28*Math.PI/180,a=angle-root.rotation.y,C=Math.cos(a),S=Math.sin(a)
+      const u=root.position.x*Math.cos(angle)-root.position.z*Math.sin(angle),v=root.position.x*Math.sin(angle)+root.position.z*Math.cos(angle)
       pos=pos.slice()
       for(let k=0;k<pos.length;k+=3){
         let x=pos[k],z=pos[k+2]
         if(x>125.49&&x<126.28&&Math.abs(z+263.4)<16.52)x+=6.23
         if(kind==='slate'&&x<133.49)x=133.49
-        pos[k]=x
+        if(x>172.86)x=172.86+.071*(x-172.86)
+        const [p,q]=insetWing(u+C*x-S*z,v+S*x+C*z)
+        pos[k]=C*(p-u)+S*(q-v);pos[k+2]=C*(q-v)-S*(p-u)
       }
     }
     const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setIndex(new T.BufferAttribute(ix,1));geo.computeVertexNormals();

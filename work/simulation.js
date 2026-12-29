@@ -1,3 +1,5 @@
+import {insetWing} from './irving19.js'
+import {xy as sitePoint,uv as siteUV} from './boulevard-plan.js'
 import {walks} from './boulevard-buildings.js';
 import {westSchedule} from './campus-timetable.js';
 import {streetObstacles,landingRise} from './boulevard-plan.js';
@@ -125,7 +127,10 @@ for(const b of world.buildings){
     for(const ring of obstacles(b))indexBuilding([ring]);
     continue;
   }
-  if(b[6]==='VBL10186')for(const ring of walks.obstacles(b))indexBuilding([ring]);
+  if(b[6]==='VBL10186'||b[6]==='VBL10080'||b[6]==='VBL10409')for(const ring of walks.obstacles(b))indexBuilding([ring]);
+  if(b[6]==='VBL10080'){
+    indexBuilding(b[3].map(r=>r.map(p=>sitePoint(...insetWing(...siteUV(p))))));continue
+  }
   if(openCanopy(b)||buchananBuilding(b))continue;
   const obstacles=surveyObstacles[b[6]];
   if(obstacles&&surveyedFootprint(b)){
