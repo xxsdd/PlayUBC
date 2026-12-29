@@ -8,6 +8,7 @@ import {bakeIndex,roomFinish,roomPacing,roomTier,roomVolume} from './room-finish
 import {addRoomDetails} from './room-details.js';
 import {addRoomSurfaces} from './room-surfaces.js';
 import {roomLife} from './room-life.js';
+import {flightVestibule} from './entry-portals.js';
 import {roomFlight} from './room-flight.js';
 
 const scaledCanvases=new WeakSet();
@@ -266,10 +267,19 @@ export async function createRoom(info,signal){
     scene.clear();
   }
   if(signal?.aborted){dispose();signal.throwIfAborted()}
-  let flight;
+  let flight,vestibule;
+  function enableFlight(){
+    if(vestibule||disposed)return;
+    vestibule=flightVestibule(info);
+    if(!vestibule)return;
+    for(const m of vestibule.children){
+      geometries.add(m.geometry);materials.add(m.material);
+    }
+    model.add(vestibule);
+  }
   function fly(...args){
     flight??=roomFlight(model,info,at);
     return flight(...args);
   }
-  return {info,at,render,dispose,scene,fly,move:(x,z)=>move(info,at,x,z)};
+  return {info,at,render,dispose,scene,enableFlight,fly,move:(x,z)=>move(info,at,x,z)};
 }

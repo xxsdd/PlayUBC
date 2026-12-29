@@ -699,6 +699,7 @@ const doorway=doorView(renderer,scene,ground,phone);
 function switchFlight(){
   stopInput();land();overviewPosition=null;
   if(drone.active){doorway.hide();interiors.leave()}
+  else interiors.room?.enableFlight();
   walkChase=drone.toggle(walkChase);
   wake();
 }

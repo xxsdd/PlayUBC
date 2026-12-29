@@ -124,6 +124,60 @@ function portico(cube,id,mats){
   return group;
 }
 
+// Depths from the two jambs back to the interior wall. Doorways near
+// corners need asymmetric returns, including the gym and pool deck.
+const reveals={
+  'allard-law':[1.61,1.91],'asian-library':[1.44,1.37],
+  'beaty-museum':[3.34,1.51],'chan-shun':[3.14,1.62],
+  'esb-atrium':[2.76,2.93],'fsc-atrium':[2.67,2.51],
+  'ikb-chapman':[3.22,3.22],'koerner-library':[2.82,2.76],
+  'life-commons':[2.54,2.93],'lsc-concourse':[1.66,4.04],
+  'moa-hall':[2.21,3.33],'old-aud':[5.27,5.27],
+  'pharm-atrium':[3.12,3.12],'rec-north':[4.48,3.98],
+  'sauder-atrium':[2.43,2.23],'ubc-aquatic':[2.93,4.96]
+};
+export function flightVestibule({id,spawn}){
+  if(!Object.hasOwn(reveals,id))return;
+  const cube=new T.BoxGeometry(),group=new T.Group();
+  const solid=batch(cube),clear=batch(cube),lighting=batch(cube);
+  const box=solid.part,[,frame,trim]=elevations[id],depths=reveals[id];
+  const theatre=id==='chan-shun'||id==='old-aud';
+  const warm=theatre||['ikb-chapman','fsc-atrium','asian-library','moa-hall'].includes(id);
+  const finish=warm?0x926343:0xafb6b6;
+  for(const s of [-1,1]){
+    const depth=depths[s<0?0:1],count=Math.ceil(depth/1.22),span=depth/count;
+    const x=s*1.396;
+    box(x,1.56,0,.19,3.12,.17,frame);
+    box(x,1.6,-.093,.082,2.87,.016,trim);
+    box(x,.12,0,.2,.24,.2,0x263131);
+    for(let i=0;i<count;i++){
+      const z=(i+.5)*span;
+      box(x,1.56,z+span*.5,.089,3.12,.066,frame);
+      box(x,.166,z,.129,.33,span,frame);
+      box(x,2.967,z,.131,.302,span,frame);
+      if(theatre)box(x,1.57,z,.081,2.62,span-.023,finish);
+      else clear.part(x,1.57,z,.018,2.62,span-.023,0x9bb6b5);
+      for(const y of [.36,1.02,2.77])box(x,y,z,.087,.055,span,trim);
+    }
+    // Padded panels face the court below the basketball rig.
+    if(id==='rec-north')box(x,1.24,depth/2,.155,1.81,depth,0x343c44);
+  }
+  const depth=Math.max(...depths);
+  box(0,3.19,(depth-.21)/2,3.04,.186,depth+.21,frame);
+  box(0,3.19,-.222,2.98,.035,.033,trim);
+  box(0,.012,depth/2,2.63,.024,depth,0x374141);
+  box(0,.012,0,2.63,.017,.066,0x989790);
+  for(let i=0;i<12;i++)box((i-5.5)*.219,3.092,depth/2,.192,.019,depth,finish);
+  lighting.part(0,3.088,-.1,2.32,.013,.053,0xffedce);
+  group.add(solid.finish(new T.MeshLambertMaterial({vertexColors:true})),
+    lighting.finish(new T.MeshBasicMaterial({vertexColors:true})));
+  if(!theatre)group.add(clear.finish(new T.MeshPhongMaterial({vertexColors:true,
+    transparent:true,opacity:.21,depthWrite:false,shininess:75})));
+  cube.dispose();
+  group.position.set(spawn[0],0,spawn[1]);group.rotation.y=spawn[2]+Math.PI;
+  return group;
+}
+
 export function addEntryPortals(scene,doors,footHeight){
   const cube=new T.BoxGeometry();
   const mats={

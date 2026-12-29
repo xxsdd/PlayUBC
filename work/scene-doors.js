@@ -83,6 +83,7 @@ export function sceneDoors(player,stop,notice,drone){
     pending=null;room=result;
     const [x,z,h,pitch]=d.room.spawn;
     if(drone?.active){
+      room.enableFlight?.();
       arrival=[x,z,h];
       transfer(d.from,d.yaw,room.at,h,.055);
       drone.settle();

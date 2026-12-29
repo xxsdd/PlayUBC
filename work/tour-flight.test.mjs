@@ -4,6 +4,8 @@ import * as T from 'three';
 import {catalog,read} from '../tools/scenes.cjs';
 import {roomFlight} from './room-flight.js';
 import {tourFlight} from './tour-flight.js';
+import {flightVestibule} from './entry-portals.js';
+import {doorView} from './door-view.js';
 import {GLTFLoader} from './scene-loader.js';
 
 test('the drone keeps the network body at launch and checks doors even during a fast frame',()=>{
@@ -47,6 +49,40 @@ test('a flying camera clears furniture but cannot tunnel through glass or the ce
   assert.equal(fly(3.6,0,.3,0),3.6);
 });
 
+test('the doorway swaps sides without losing the camera, shadow budget or target',()=>{
+  const outside=new T.Scene(),inside=new T.Scene();
+  const camera=new T.PerspectiveCamera(64,16/9,.13,200);
+  const drone={active:true,height:1.7},actor={p:[0,.5],yaw:0,pitch:0};
+  const d={from:[0,0],yaw:0,room:{id:'test',spawn:[0,0,0]}};
+  const doors={preview:{d,model:{scene:inside}}};
+  let target=null,visits=0;
+  const renderer={
+    shadowMap:{autoUpdate:true,needsUpdate:false},
+    getRenderTarget:()=>target,setRenderTarget:t=>{target=t},
+    render(scene,eye){
+      assert.equal(scene,inside);
+      assert.ok(target?.isWebGLRenderTarget);
+      assert.equal(eye.position.y,drone.height);visits++;
+    }
+  };
+  const view=doorView(renderer,outside,()=>14,false);
+  view.paint(doors,drone,actor,camera,0);
+  assert.ok(outside.children[0].position.z-actor.p[1]>camera.near);
+  doors.room={at:[0,1],scene:inside};doors.activeDoor=d;actor.yaw=Math.PI;
+  view.paint(doors,drone,actor,camera,100,eye=>{
+    assert.equal(eye.position.y,14+drone.height);
+    assert.equal(renderer.shadowMap.autoUpdate,false);visits++;
+  });
+  assert.equal(visits,2);
+  assert.equal(camera.position.y,0);
+  assert.equal(target,null);
+  assert.equal(renderer.shadowMap.autoUpdate,true);
+  assert.equal(outside.children.length,0);
+  assert.equal(inside.children.length,1);
+  view.hide();
+  assert.equal(inside.children.length,0);
+});
+
 test('published models have unobstructed arrivals and real transparent panes where glazed',async t=>{
   globalThis.self=globalThis;
   globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});
@@ -63,6 +99,9 @@ test('published models have unobstructed arrivals and real transparent panes whe
     });
     if(info.id!=='chan-shun')assert.ok(glass,info.id);
     const [x,z,yaw]=info.spawn,at=[x,z];
+    const entrance=flightVestibule(info);
+    assert.ok(entrance,info.id);
+    scene.add(entrance);
     const fly=roomFlight(scene,info,at);
     for(let i=0;i<20;i++)fly(1.65,.07*Math.sin(yaw),0,.07*Math.cos(yaw));
     assert.ok(Math.hypot(at[0]-x,at[1]-z)>1.2,info.id);

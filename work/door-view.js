@@ -18,14 +18,9 @@ export function doorView(renderer,outside,ground,phone){
       }`
   }));
   surface.name='Doorway view';surface.renderOrder=1;
-  const surround=new T.Group(),trim=new T.MeshStandardMaterial({color:0x37464b,roughness:.48,metalness:.35});
-  for(const s of [-1,0,1]){
-    const bar=new T.Mesh(new T.BoxGeometry(s?.105:2.82,s?3.12:.11,.13),trim);
-    bar.position.set(1.35*s,s?1.55:3.15,0);surround.add(bar);
-  }
   let target,oldKey='',last=0;
   function hide(){
-    surface.removeFromParent();surround.removeFromParent();
+    surface.removeFromParent();
     target?.dispose();target=null;surface.material.uniforms.picture.value=null;oldKey='';
   }
   function paint(doors,drone,player,camera,now,renderCampus){
@@ -42,12 +37,10 @@ export function doorView(renderer,outside,ground,phone){
     const dx=tx+Math.cos(turn)*side+Math.sin(turn)*depth;
     const dz=tz-Math.sin(turn)*side+Math.cos(turn)*depth;
     if(surface.parent!==src){
-      surface.removeFromParent();surround.removeFromParent();src.add(surface);
-      if(room)src.add(surround);
+      surface.removeFromParent();src.add(surface);
       oldKey='';
     }
-    surround.position.set(sx,room?0:base,sz);surround.rotation.y=angle;
-    surface.position.copy(surround.position);surface.position.y+=1.55;
+    surface.position.set(sx,(room?0:base)+1.55,sz);
     // Leave the jamb in place. Only the screen-projected image has to
     // clear the lens while the eye is crossing the last few centimetres.
     const clearance=Math.max(0,.16+depth);
