@@ -18,9 +18,10 @@ export function bookstoreObstacles(b){
   // The GIS polygon follows the cantilever. The ground-level fronts are
   // behind the two edges. Preserve the original NCE loading and stair bays.
   const r=b[3][0];
-  const wall=[...r.slice(0,10),xy(0,E),xy(front,E),xy(front,front),xy(N,front),xy(N,0),...r.slice(11)];
+  const wall=[...r.slice(0,10),xy(0,E),xy(front,E),xy(front,front),xy(N,front),xy(N,0),...r.slice(11,16),xy(44.06,1.84),xy(44.06,27.28),xy(50.04,27.28),...r.slice(19)];
   const outline=[[-1.05,-.28],[0,-.43],[1.05,-.28],[1.05,.28],[0,.43],[-1.05,.28]];
-  return [wall,...patio.map(p=>outline.map(q=>xy(...patioPoint(p,...q))))];
+  const support=(u,v,w,l)=>[[u-w,v-l],[u+w,v-l],[u+w,v+l],[u-w,v+l]].map(q=>xy(...q))
+  return [wall,support(52.36,-6,.485,6.51),...[.84,8.91,16.25,23.9].map(z=>support(51.85,z,.356,.385)),...patio.map(p=>outline.map(q=>xy(...patioPoint(p,...q))))];
 }
 
 export function bookstore(g,b){
@@ -192,7 +193,7 @@ export function bookstore(g,b){
   const green='#064a38',espresso='#362a23';
   north.beam(10.72,2.987,3.24,6.15,.51,.16,green,'matte');
   north.sign('S T A R B U C K S',10.72,2.987,3.142,4.72,.46,white,green);
-  east.sign('STARBUCKS',5.16,2.97,3.31,2.86,.42,white,green);
+
   north.panel(6.8,19.8,0,3.42,6.87,espresso,'wood');
   block(7.14,16.62,.08,1.104,5.41,6.12,green,'matte');
   block(7.05,16.71,1.104,1.19,5.33,6.18,'#b28b60','wood');
@@ -274,23 +275,21 @@ export function bookstore(g,b){
     north.panel(x,x+1.414,.936,3.213,.132,'#8c938f','warmglass');
     north.beam(x,2.04,.094,.089,2.432,.131,alum);
   }
-  block(26.42,27.01,-.31,.939,0,.265,grey);
-  block(29.14,33.49,-.31,.939,0,.265,grey);
-  doors(north,27.01,29.14,.057,2);
+  block(26.42,26.79,-.31,.939,0,.265,grey);
+  block(28.09,33.49,-.31,.939,0,.265,grey);
+  doors(north,26.79,28.09,.057,1);
   east.sign('6200',26.15,3.28,-.024,.854,.258,white,charcoal);
-  east.sign('ubc bookstore',19.93,2.263,-.034,2.956,.396,'#ffffff','#c7c1b6');
+  east.sign('ubc bookstore',19.93,2.263,-.034,2.956,.396,'#ffffff','transparent');
   for(const z of [18.19,21.3,24.49,27.14])east.beam(z,3.55,-.018,.018,6.87,.019,'#c6c3b9');
   // Existing store. Broad, recessed windows and precast bands, with the
   // taller laboratory block set back from both street frontages.
   const sand='#a99c8c',dark='#4a4943';
-  block(7.07,47.2,-.92,6.71,6.855,27.28,grey);
+  block(7.07,44.05,-.92,6.71,6.855,27.28,grey);
   block(7.18,42.59,6.71,7.16,6.89,26.41,sand);
   block(28.31,46.93,7.16,14.02,6.92,26.41,sand);
   block(11.57,46.93,7.16,13.87,12.69,26.41,sand);
   block(2.765,50.04,-.59,13.87,27.28,52.85,sand);
   block(2.705,47.01,-.6,13.87,52.84,57.3,sand);
-  block(47.03,51.93,-.65,10.48,1.79,16.48,grey);
-  block(47.04,50.01,-.68,10.19,16.47,27.29,grey);
   block(47.02,52.5,.065,12.70,39.62,53.09,sand);
   block(39.57,43.94,-.42,11.8,.077,7.1,'#aca49c');
   block(39.66,44.12,11.8,11.93,.012,7.2,zinc,'metal');
@@ -350,24 +349,71 @@ export function bookstore(g,b){
     }
     box(x,y+1.28,z+(n-1)*.284,.27,.13,n*.587,charcoal);
   }
-  // The steel and glass west exit canopy and the recessed service doors.
-  block(41.96,43.01,1.19,3.63,-.06,.06,charcoal,'metal');
-  block(42.05,42.92,1.24,3.55,-.12,-.06,sky,'darkglass');
-  block(42.07,42.96,2.24,2.34,-.23,-.17,alum,'metal');
-  block(39.13,43.8,3.88,3.99,-1.73,.1,zinc,'metal');
-  block(39.25,43.65,3.83,3.878,-1.65,.034,amber,'light');
-  for(const x of [39.42,43.61])link([x,3.97,-1.51],[x,5.08,.02],.042,.042,zinc);
-  // The footprint pinches back against Biological Sciences at the west end.
-  for(let i=0;i<6;i++){
-    const a=17.41+i*3.48;
-    box(50.055,5.52,a,.121,6.93,.25,'#c4b6a4','concrete');
-    box(50.066,4.39,a+.87,.093,2.19,1.43,'#424d50','darkglass');
+  // A recessed stair glass slit and the solid stair tower to the east of the passage.
+  block(39.57,43.94,11.93,14.28,.077,7.1,'#aeaa9f')
+  north.panel(39.87,41.29,.67,12.74,-.014,'#445760','glass')
+  for(const t of [39.9,40.59,41.26])north.beam(t,6.687,-.068,.071,12.07,.11,charcoal)
+  for(let i=0;i<6;i++)north.beam(40.58,1.44+i*2.05,-.082,1.48,.081,.12,charcoal)
+  // The laboratories bridge the cut. Keep the corridor beneath entirely open.
+  block(43.92,52.98,5.531,13.29,.79,27.31,'#aaa396')
+  block(43.84,52.99,13.27,13.42,.71,27.3,zinc,'metal')
+  block(43.82,53.08,5.12,6.49,-.28,1.82,'#807e74')
+  block(43.92,52.86,5.038,5.178,.55,27.27,'#625e54')
+  for(const z of [.84,8.91,16.25,23.90]){
+    block(51.48,52.21,-.26,5.48,z-.384,z+.384,'#9a9689')
+    block(44,52.39,4.94,5.48,z-.176,z+.176,'#79766b')
+    box(48.16,4.973,z+2.71,1.56,.056,.179,amber,'light')
+  }
+  for(const y of [6.63,10.39]){
+    north.beam(48.39,y+1.12,.73,8.87,2.11,.17,'#443f3c')
+    for(let j=0;j<9;j++){
+      const a=44+j*.979
+      north.panel(a+.03,a+.962,y+.207,y+2.07,.592,'#55656b',j%5===4?'warmglass':'glass')
+      north.beam(a,y+1.14,.566,.061,2.01,.115,charcoal)
+    }
+    north.beam(48.39,y+1.63,.553,8.85,.065,.123,charcoal)
+    north.beam(48.39,y+.075,.457,8.89,.162,.592,'#989081')
+  }
+  north.sign('Biological Sciences',51.22,6.031,-.303,2.34,.295,white,'#0f2f60')
+  north.sign('West Wing   →',51.22,5.742,-.304,2.34,.291,white,'#0f2f60')
+  // Staggered white shop lettering is on the dark U Boulevard window.
+  block(28.08,31.43,.412,3.212,-.033,.061,'#242429','metal')
+  // Dark lettering panel, then the display case and narrow right-hand light.
+  for(const a of [26.77,28.07,31.43,32.91,33.425])north.beam(a,1.882,-.006,.083,2.844,.173,alum)
+  north.panel(31.46,32.87,.67,3.212,.057,'#303e48','darkglass')
+  for(const [u,v,w,h,col] of [[31.94,1.295,.692,1.08,'#258897'],[32.44,1.62,.46,.451,'#a8d7bb'],[32.49,2.37,.507,.73,'#f4ebde'],[32.53,1.04,.478,.395,'#d0b761']]){
+    north.beam(u,v,.036,w,h,.032,col,'matte')
+    for(let k=0;k<3;k++)north.beam(u,v+.109-k*.082,.012,w*.694,.025,.026,'#e3e5d7')
+  }
+  for(const [i,word,w] of [[0,'THE',1.24],[1,'CORNER',2.33],[2,'STORE',1.91]])
+    north.sign(word,28.831+i*.779,2.812-i*.649,-.073,w*1.019,.655,white,'transparent')
+  for(const x of [34.65,35.72]){
+    const y=grade(x,-.57)
+    box(x,y+.48,-.57,.5,.966,.435,lime,'matte')
+    box(x,y+.904,-.802,.362,.106,.037,charcoal)
+  }
+  east.sign('UBC',10.58,1.364,3.352,2.213,.962,white,'transparent')
+  east.sign('bookstore',6.87,1.364,3.351,5.269,.962,white,'transparent')
+  // Two outdoor parasols and a handrail follow the café seating.
+  for(const [x,z] of [[16.39,-2.57],[23.04,-2.76]]){
+    const y=grade(x,z)
+    box(x,y+1.23,z,.054,2.45,.054,charcoal)
+    const q=i=>P(x+1.575*Math.cos(i*Math.PI/5),y+2.215,z+1.575*Math.sin(i*Math.PI/5))
+    for(let j=0;j<10;j++){
+      g.tri([q(j),q(j+1),P(x,y+2.667,z)],j%2?'#076545':'#145639','matte')
+      g.beam(q(j),q(j+1),.035,.095,'#114933','matte')
+    }
+  }
+  for(const x of [25.49,36.41]){
+    const at=(z,h)=>[x,grade(x,z)+h,z]
+    for(let z of [-6.27,-3.41,-.55])link(at(z,.01),at(z,.926),.05,.05,zinc)
+    link(at(-6.27,.923),at(-.55,.923),.058,.058,zinc)
   }
 
   // Folded-steel terrace furniture. Keep the tabletops level and sample
   // each foot independently so the crossed frames rest on the sloped walk.
   for(const [j,p] of patio.entries()){
-    const yellow=j%3===1?'#a88932':'#b19640';
+    const yellow=j%3===1?'#abb943':'#c3cf48';
     const loc=(u,v)=>patioPoint(p,u,v);
     const pos=(u,v,h)=>{const [x,z]=loc(u,v);return P(x,h,z);};
     const base=(u,v)=>grade(...loc(u,v));

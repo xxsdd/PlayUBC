@@ -27,7 +27,7 @@ export const commonsSites={
   VBL10282:[chan,chanObstacles,false],
   VBL10235:[moa,moaObstacles,true],
   VBL10119:[forest,forestObstacles,true],
-  VBL10227:[asian,asianObstacles,false],
+  VBL10227:[(g,b)=>{asian(g,b);walks.asianWall(g)},b=>[...asianObstacles(),...walks.obstacles(b)],false],
   VBL10104:[law,lawObstacles,false],
   VBL10065:[bookstore,bookstoreObstacles,false],
   VBL10051:[heritage,heritageObstacles,true],

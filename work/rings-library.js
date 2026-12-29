@@ -1,7 +1,9 @@
-import {westCourt,westMasonry} from './barber-west.js';
+import {westCourt} from './barber-court.js';
+import {westMasonry} from './barber-front.js';
 // Additional street-level relief for the existing Library Garden scene.
 // X runs to the right as one faces the entrance, Z points out of the wall.
 // Bind the ornament to the same frames as model-library.py and ladner-clock.
+import {walks} from './boulevard-buildings.js';
 import site from './library-site.json';
 import {world} from './simulation.js';
 import {foundation} from './building-foundations.js';
@@ -432,7 +434,7 @@ function ladner(m){
   }
 }
 export function libraryDetails(m){
-  barber(m);
+  barber(m);walks.irving(m);
   koerner(m);
   ladner(m);
 }

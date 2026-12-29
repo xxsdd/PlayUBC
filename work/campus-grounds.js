@@ -239,6 +239,8 @@ export function campusGroundShader(shader){
     ${districtGround}
     // More pronounced dark and pale blades in the long lawns on Main Mall.
     vec2 south=vec2(dot(turfXZ,vec2(.882948,-.469472)),dot(turfXZ,vec2(.469472,.882948)));
+    // Cut the plaza itself away, including the top of the B1 vestibule.
+    if(south.x> -286.57&&south.x< -276.595&&south.y> -121.64&&south.y< -111.33)discard;
     float lawnStrip=(1.-smoothstep(17.,25.,abs(south.x+448.)))*smoothstep(-35.,-18.,south.y)*(1.-smoothstep(542.,562.,south.y));
     if(lawnStrip>.001){
       float bladeTone=texture2D(turfBlades,turfXZ*.91).g;
@@ -257,6 +259,10 @@ export function campusGroundShader(shader){
     float mapWeight=min(1.,amount);
     float bitumenArea=clamp(mix(max(motor,parking)*(1.-mapWeight)+cover.b,driveMask,district),0.,1.);
     float footArea=clamp(mix(max(walkway,patio)*(1.-mapWeight)+cover.g,walkMask,district),0.,1.-bitumenArea);
+    bool along20=south.x> -399.04&&south.x< -268.99&&south.y>75.37&&south.y<102.05;
+    bool garden20=along20&&south.y>85.57&&south.y<94.25&&abs(south.x+386.-1.16*(south.y-90.))>2.08;
+    bool turf20=south.x> -398.98&&south.x< -323.68&&south.y>=102.05&&south.y<115.72;
+    if(along20||turf20){bitumenArea=0.;footArea=(garden20||turf20)?0.:1.;}
     float mineralArea=bitumenArea+footArea;
     float darkWet=clamp(mineralArea*groveDamp,0.,1.);
     float darkMargin=clamp(edge*ink*(1.-mapWeight) + district*max(0.,localPlan.r+localPlan.b-wider.r-wider.b)
