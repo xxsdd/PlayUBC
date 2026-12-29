@@ -16,6 +16,8 @@ Some finishes and illustrative views through the glass use CC0 material from Pol
 
 The standard viewer accepts a GLB without a lighting bake. On desktop, the high preset adds contact shadows and a cropped reflection for polished floors. Phones skip the extra texture decode and full-screen passes. The bake stores near-field obstruction, direct light visibility and diffuse window exposure in the RGB channels of a single 1024 px JPEG. It uses the room bounds with a one metre margin and the walking surface at y = 0. Rebuild it after editing a model or its bounds.
 
+For a baked room on high quality, the renderer also projects daylight through the model's window openings. Name exterior panes `outside`, `skyglass` or `skylight`. Give window mullions, interior partitions and structural members separate opaque materials. The first capture records each pane and the next finds the nearest solid surface behind it. This lets light reach a desk or a beam even if the exterior wall is a continuous shell behind the window. The two maps are static for the visit. The lighting direction matches the floor bake and does not simulate the sun at the current hour. Rooms without recognized glazing keep their existing lighting.
+
 Run the following in PowerShell from the repository root with the Visual Studio C++ developer environment active and the regular work dependencies installed. The compiler and canvas module are for offline authoring only.
 
 ```powershell

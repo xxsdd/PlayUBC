@@ -74,3 +74,29 @@ test('leaving during decode cancels queued work and closes in-flight images',asy
   assert.ok(counters.images.every(i=>i.closes===1));
   await assert.rejects(createRoom({...room,embedded:'bad'},abort.signal),{name:'AbortError'});
 });
+
+test('WebKit resize fallback retains the small surface through context loss, releasing it on exit',async t=>{
+  const counters=fakePhone(t);
+  const decode=globalThis.createImageBitmap,canvases=[];
+  globalThis.createImageBitmap=source=>decode(source,{});
+  globalThis.document={createElement(tag){
+    assert.equal(tag,'canvas');
+    const surface={getContext:()=>({drawImage(source,x,y,w,h){
+      assert.equal(source.closes,0);
+      assert.deepEqual([w,h],[512,128]);
+    }})};
+    canvases.push(surface);
+    return surface;
+  }};
+  t.after(()=>{delete globalThis.document});
+  const active=await createRoom(room);
+  assert.ok(canvases.length>0);
+  assert.ok(counters.images.every(i=>i.closes===1));
+  const canvas=new EventTarget();
+  active.render({domElement:canvas,getContext:()=>({isContextLost:()=>false}),
+    extensions:{has:()=>false},setRenderTarget(){},render(){}},1,0,0);
+  canvas.dispatchEvent(new Event('webglcontextlost'));
+  assert.ok(canvases.every(c=>c.width===512&&c.height===128));
+  active.dispose();
+  assert.ok(canvases.every(c=>c.width===1&&c.height===1));
+});

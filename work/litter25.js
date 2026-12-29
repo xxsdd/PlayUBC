@@ -3,6 +3,7 @@ import {ground,world} from './simulation.js';
 import site from './library-site.json';
 import runs from './quad-edging.json';
 import {plantingMask} from './campus-grounds.js';
+import {northFlags,MULCH,PAVED,LEAF_GRASS} from './north-mask.js';
 import {groveUniforms} from './parkade-grove.js';
 import {libraryOaks} from './library-oaks.js';
 import {lightingBudget} from './lighting-budget.js';
@@ -78,10 +79,9 @@ function scatter(mask,winter,soilDepth){
   const obj=new T.Object3D(),normal=new T.Vector3(),shade=new T.Color();
   function place(u,v,edge){
     if(u< -39||u>37||v> -17||v< -308)return;
-    const pix=4*(Math.floor((v+525)*5)*mask.width+Math.floor((u+86)*5)),d=mask.data;
-    const bed=d[pix+3]<58&&d[pix]+d[pix+1]+d[pix+2]<23;
-    const paved=d[pix+1]>200;
-    if(!bed&&!paved&&d[pix]<205)return;
+    const flags=northFlags(mask,Math.floor((u+86)*5),Math.floor((v+525)*5));
+    const bed=!!(flags&MULCH),paved=!!(flags&PAVED);
+    if(!bed&&!paved&&!(flags&LEAF_GRASS))return;
     const key=Math.floor(u*7)*10000+Math.floor(v*7);
     if(occupied.has(key))return;
     const pick=random(),kind=pick<.83?0:pick<.89?1:2;

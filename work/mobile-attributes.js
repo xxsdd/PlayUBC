@@ -38,6 +38,15 @@ export function compactMobileAttributes(geometry,surface){
   pack(geometry,'uv',2,Uint8Array,1);
 }
 
+// Static GLB rooms can share a geometry between hundreds of instances.
+// Keep authored positions, wrapped UVs and index order intact. Use 16-bit
+// normals even on matte objects since a mesh may have a glossy variant.
+export function compactRoomAttributes(geometry){
+  pack(geometry,'normal',3,Int16Array,32767);
+  pack(geometry,'uv',2,Uint16Array,65535);
+  pack(geometry,'color',3,Uint16Array,65535);
+}
+
 // Each bit keeps one pair of opposite faces, perpendicular to the X/Y/Z
 // axis of a local box. Cull before creating vertices. Geometry for collision,
 // paths, signs, windows, lights, hero sculptures and gameplay is independent.

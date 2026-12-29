@@ -17,6 +17,7 @@ import {aggregateTexture} from './thunderbird-pavement.js';
 import {studyPavement} from './parkade-surface.js';
 import {groveUniforms} from './parkade-grove.js';
 import {campusGroundShader,corridorGrassAt,plantingMask} from './campus-grounds.js';
+import {northFlags,MULCH} from './north-mask.js';
 import library from './library-site.json';
 import exchange from './exchange-edges.json';
 import {siteClass} from './site-surfaces.js';
@@ -263,8 +264,7 @@ function plantedAt(x,z){
     const mask=plantingMask();
     if(!mask)return false;
     const p=Math.floor((u+86)*5),q=Math.floor((v+525)*5);
-    const i=(q*mask.width+p)*4,d=mask.data;
-    return d[i+3]<58&&d[i]+d[i+1]+d[i+2]<23;
+    return !!(northFlags(mask,p,q)&MULCH);
   }
   return siteClass(x,z)===3;
 }

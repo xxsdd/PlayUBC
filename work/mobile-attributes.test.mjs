@@ -1,7 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {compactMobileAttributes,mobileBoxFaces} from './mobile-attributes.js';
+import {compactMobileAttributes,compactRoomAttributes,mobileBoxFaces} from './mobile-attributes.js';
+
+test('room packing preserves axes and tiled UVs, limits shading error and retains buffers for context restoration',()=>{
+  const g=new T.BufferGeometry();
+  const original={
+    position:new T.Float32BufferAttribute([-70,1.2502,1.25,0,1,1],3),
+    normal:new T.Float32BufferAttribute([-.532,0,.847,1,-1,.12],3),
+    color:new T.BufferAttribute(new Uint8Array([32,102,20,0,0,255]),3,true),
+    uv:new T.Float32BufferAttribute([0,.23,1,3.75],2)
+  };
+  for(const [k,a] of Object.entries(original))g.setAttribute(k,a);
+  compactRoomAttributes(g);
+  const n=g.attributes.normal;
+  assert.ok(n.normalized&&n.array instanceof Int16Array);
+  assert.equal(n.array.byteLength,original.normal.array.byteLength/2);
+  for(let v=0;v<n.count;v++)for(let k=0;k<3;k++)
+    assert.ok(Math.abs(n.getComponent(v,k)-original.normal.getComponent(v,k))<=.5/32767);
+  for(const key of ['position','color','uv'])assert.equal(g.attributes[key],original[key]);
+  g.setAttribute('uv',new T.Float32BufferAttribute([0,.23,1,.6],2));
+  compactRoomAttributes(g);
+  g.dispose();
+  assert.equal(g.attributes.normal,n);
+  assert.ok(g.attributes.uv.normalized&&g.attributes.uv.array instanceof Uint16Array);
+  assert.ok(Math.abs(g.attributes.uv.getY(0)-.23)<.00001);
+});
 
 test('phone trim preserves broad faces, rails, structural pieces and emissive details',()=>{
   assert.equal(mobileBoxFaces(.07,.24,.05,'steel'),0);

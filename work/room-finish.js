@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {projectDaylight} from './room-daylight.js';
 
 // A floor bake belongs to a particular, static GLB. Its image is an optional
 // scene extra so third-party rooms, mobile and the glTF viewer stay usable.
@@ -52,6 +53,27 @@ uniform vec3 eye;
 uniform mat3 basis;
 uniform vec2 pixel,invScale,clip;
 uniform float gloss;
+#ifdef DAYLIGHT
+  uniform sampler2D sunMask;
+  uniform highp sampler2DShadow sunDepth;
+  uniform mat4 sunProjection;
+  uniform vec3 sunDir;
+  uniform vec2 sunStep;
+  float throughGlass(vec3 world, vec3 normal){
+    float facing=dot(normal,sunDir);
+    if(facing<=.04)return 0.;
+    vec3 bias=normal*sunStep.y*1.27+sunDir*.006;
+    vec3 q=(sunProjection*vec4(world+bias,1.)).xyz*.5+.5;
+    vec2 stepUV=sunStep.x*vec2(.64,.29);
+    float light=0.;
+    for(int i=0;i<4;i++){
+      vec2 at=q.xy+stepUV;
+      light+=step(texture2D(sunMask,at).r,q.z)*texture(sunDepth,vec3(at,q.z));
+      stepUV=vec2(-stepUV.y,stepUV.x);
+    }
+    return light*.25*facing;
+  }
+#endif
 vec3 positionAt(vec2 uv){
   float raw=texture2D(depthMap,uv).r;
   float z=clip.x/(clip.y-raw);
@@ -98,7 +120,12 @@ void main(){
     vec3 mask=texture2D(visibility,clamp(uv,0.,1.)).rgb;
     float nearBase=1.-smoothstep(.013,.57,abs(world.y));
     float shade=1.-.81*mask.r*nearBase;
-    c*=shade*(1.+floorMask*(mask.b*.47+mask.g*vec3(1.66,1.34,.89)));
+    vec3 direct=floorMask*mask.g*vec3(1.66,1.34,.89);
+    #ifdef DAYLIGHT
+      float sunlight=throughGlass(world,wn)*(1.-discontinuity);
+      direct=max(direct,sunlight*vec3(2.24,1.87,1.35));
+    #endif
+    c*=shade*(1.+floorMask*mask.b*.47+direct);
     ao=mix(ao,sqrt(ao),floorMask);
   #endif
   c*=ao;
@@ -145,7 +172,7 @@ function mirrorCamera(source,camera){
   return true;
 }
 
-export function roomFinish(info,bake,tier,renderer){
+export function roomFinish(info,bake,tier,renderer,room){
   const [x,z,right,back]=info.bounds;
   const size=new T.Vector2(),view=new T.WebGLRenderTarget(1,1,{
     type:T.HalfFloatType,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)
@@ -158,6 +185,11 @@ export function roomFinish(info,bake,tier,renderer){
     area:new T.Vector4(x-1,z-1,1/(right-x+2),1/(back-z+2)),clip:new T.Vector2(),
     gloss:info.id==='ikb-chapman'?.38:info.id==='thunderbird-arena'?.235:.13};
   const defines={};
+  const daylight=tier===2&&bake&&room?projectDaylight(room,renderer):null;
+  if(daylight){
+    defines.DAYLIGHT=1;
+    Object.assign(values,daylight.uniforms);
+  }
   if(bake)defines.HAS_BAKE=1;
   if(mirror)defines.HAS_MIRROR=1;
   if(info.id==='ikb-chapman')defines.RUNNER=1;
@@ -200,6 +232,7 @@ export function roomFinish(info,bake,tier,renderer){
     renderer.setRenderTarget(null);
     renderer.render(quad,camera);
   },dispose(){
+    daylight?.dispose();
     mirror?.dispose();view.dispose();geometry.dispose();material.dispose();
   }};
 }

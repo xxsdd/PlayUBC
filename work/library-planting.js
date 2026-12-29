@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {ground} from './simulation.js';
 import {plantingMask} from './campus-grounds.js';
+import {northFlags,BED} from './north-mask.js';
 import {lightingBudget} from './lighting-budget.js';
 import leaves from './parkade-leaf-spray.png';
 import {surveyMaps} from './surface23.js';
@@ -185,10 +186,7 @@ export function gardenBeds(root){
   if(chips&&fallen)Promise.all([chips.ready,fallen.ready]).then(ok=>{soilReady=ok.every(Boolean);});
   return position=>{
     const mask=plantingMask();if(!mask)return;
-    const inBed=(x,y)=>{
-      const k=(y*mask.width+x)*4,d=mask.data;
-      return d[k+3]<108&&d[k]+d[k+1]+d[k+2]<48;
-    };
+    const inBed=(x,y)=>!!(northFlags(mask,x,y)&BED);
     if(soilReady&&!soilDrawn){
       soilDrawn=true;root.updateMatrixWorld(true);
       dressBeds(root,inBed,cells,bedSurface(chips,fallen));

@@ -13,7 +13,9 @@ export const waveGLSL=`
 // Signed metres from the zero-wave contour, for shoaling and foam. Generate
 // a narrow band around each clipped triangle, not a full distance search.
 export function tideField(t){
-  const n=8,dx=t.step/n,w=(t.nx-1)*n+1,h=(t.nz-1)*n+1;
+  // Only relax the decorative shore-distance grid. Recompute its texel
+  // centres in metres below, leaving the physical walking contour alone.
+  const n=globalThis.__ubcMobile?4:8,dx=t.step/n,w=(t.nx-1)*n+1,h=(t.nz-1)*n+1;
   const bytes=new Uint8Array(w*h).fill(255);
   const radius=18,edge=Math.ceil(radius/dx);
   function stamp(a,b){

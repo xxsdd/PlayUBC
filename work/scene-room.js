@@ -3,19 +3,33 @@ import {GLTFLoader,RoomEnvironment} from './scene-loader.js';
 import {inspectGLB,move,maxBytes} from './scene-format.mjs';
 import {handheldHDR,lightingBudget} from './lighting-budget.js';
 import {isPhone} from './quality.mjs';
+import {compactRoomAttributes} from './mobile-attributes.js';
 import {bakeIndex,roomFinish,roomPacing,roomTier} from './room-finish.js';
 
+const scaledCanvases=new WeakSet();
 async function shrink(texture){
   const image=texture.image;
   const scale=512/Math.max(image.width,image.height);
-  if(scale>=1||typeof createImageBitmap!=='function')return;
+  if(scale>=1)return;
   const width=Math.max(1,Math.round(image.width*scale)),height=Math.max(1,Math.round(image.height*scale));
   let small;
-  try{
-    small=await createImageBitmap(image,{resizeWidth:width,resizeHeight:height,
-      colorSpaceConversion:'none',premultiplyAlpha:'none'});
-  }catch{return} // Some browsers do not accept an ImageBitmap as input.
-  if(small.width!==width||small.height!==height){small.close();return}
+  if(typeof createImageBitmap==='function'){
+    try{
+      small=await createImageBitmap(image,{resizeWidth:width,resizeHeight:height,
+        colorSpaceConversion:'none',premultiplyAlpha:'none'});
+    }catch{} // Some WebKit versions reject bitmap input or ignore resize.
+  }
+  if(small?.width!==width||small?.height!==height){
+    if(small!==image)small?.close?.();
+    if(typeof document==='undefined')return;
+    small=document.createElement('canvas');
+    small.width=width;small.height=height;
+    const ctx=small.getContext('2d');
+    if(!ctx)return;
+    try{ctx.drawImage(image,0,0,width,height)}
+    catch{small.width=small.height=1;return}
+    scaledCanvases.add(small);
+  }
   texture.image=small;
   image.close?.();
 }
@@ -39,6 +53,27 @@ function phoneTextures(parser,signal){
     decoders.push(job.then(()=>{},()=>{}));
     return job;
   }};
+}
+
+// inspectGLB has already checked the single embedded BIN, view bounds and
+// static accessors. Pass Three the JSON so it doesn't first copy the whole BIN.
+function parsePhoneModel(loader,data,signal){
+  const view=new DataView(data.buffer,data.byteOffset,data.byteLength);
+  const end=20+view.getUint32(12,true);
+  const json=JSON.parse(new TextDecoder().decode(data.subarray(20,end)));
+  const images=new Set((json.images||[]).map(image=>image.bufferView));
+  for(const accessor of json.accessors)images.delete(accessor.bufferView);
+  loader.register(parser=>phoneTextures(parser,signal));
+  loader.register(()=>({name:'PlayUBCPhoneViews',loadBufferView(index){
+    const {byteOffset=0,byteLength}=json.bufferViews[index];
+    const start=end+8+byteOffset;
+    // Three immediately wraps image views in a Blob. Geometry needs its own
+    // zero-based ArrayBuffer so the live mesh cannot keep the entire pack.
+    if(images.has(index))return Promise.resolve(data.subarray(start,start+byteLength));
+    const offset=data.byteOffset+start;
+    return Promise.resolve(data.buffer.slice(offset,offset+byteLength));
+  }}));
+  return loader.parseAsync(json,'');
 }
 
 // Return only the scene. Retaining the GLTF parser also retains the raw GLB,
@@ -69,8 +104,7 @@ async function loadModel(info,signal,mobile){
   // Three revokes successful blob loads but the error path still owns a URL.
   manager.onError=url=>{if(url.startsWith('blob:'))URL.revokeObjectURL(url)};
   const loader=new GLTFLoader(manager);
-  if(mobile)loader.register(parser=>phoneTextures(parser,signal));
-  const {scene,parser}=await loader.parseAsync(data.buffer,'');
+  const {scene,parser}=await (mobile?parsePhoneModel(loader,data,signal):loader.parseAsync(data.buffer,''));
   const index=bakeIndex(parser.json);
   const bake=!mobile&&!signal?.aborted&&index!==undefined?await parser.getDependency('texture',index):null;
   if(bake){
@@ -119,6 +153,7 @@ export async function createRoom(info,signal){
       materials.add(m);for(const k of Object.values(m))if(k?.isTexture)textures.add(k);
     }
   });
+  if(mobile)for(const geometry of geometries)compactRoomAttributes(geometry);
   if(bake)textures.add(bake);
   if(!mobile)for(const texture of textures)texture.anisotropy=4;
   let reflection,canvas,finish,disposed=false;
@@ -159,7 +194,7 @@ export async function createRoom(info,signal){
     const tier=pace(performance.now(),roomTier(mobile,lightingBudget,renderer.extensions.has('EXT_color_buffer_float')));
     if(finish&&finish.tier!==tier){finish.dispose();finish=null}
     if(tier){
-      finish??=roomFinish(info,bake,tier,renderer);
+      finish??=roomFinish(info,bake,tier,renderer,scene);
       finish.render(scene,camera);
     }else{
       renderer.setRenderTarget(null);renderer.render(scene,camera);
@@ -171,7 +206,10 @@ export async function createRoom(info,signal){
     canvas?.removeEventListener('webglcontextlost',releaseGraphics);
     releaseGraphics();
     const images=new Set(Array.from(textures,t=>t.image));
-    for(const image of images)image?.close?.();
+    for(const image of images){
+      if(scaledCanvases.has(image))image.width=image.height=1;
+      else image?.close?.();
+    }
     scene.clear();
   }
   if(signal?.aborted){dispose();signal.throwIfAborted()}

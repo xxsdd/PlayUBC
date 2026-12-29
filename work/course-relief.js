@@ -1,4 +1,5 @@
 import {roadIron} from './asphalt-fixtures.js';
+import {northFlags,SLAB} from './north-mask.js';
 // Physical paving at wheel height. The original, continuous ground supplies
 // both the recessed joints and the distance LOD. Reuse its exact UVs and
 // material so light, photographic wear and mapping never change at the seam.
@@ -190,8 +191,7 @@ export function movePaving(eye,map,frame,land,road){
   function classAt(u,v){
     if(u> -65&&u<134&&v> -336&&v<8){
       if(!north||v> -19)return 0; // Piper uses its own raised stone geometry.
-      const i=4*(Math.floor((v+525)*5)*north.width+Math.floor((u+86)*5));
-      if(north.data[i+1]<241||north.data[i+3]<228)return 0;
+      if(!(northFlags(north,Math.floor((u+86)*5),Math.floor((v+525)*5))&SLAB))return 0;
       if(v>=-310&&v<=-207&&u>=-42&&u<=15)return 1;
       const lane=Math.abs(u+.14-.0018*(v+70));
       if(lane>6.42&&lane<13.11&&v>=-174&&v<=-18.82)return 2;
