@@ -622,7 +622,8 @@ const fireworks=campusFireworks(scene,sound);
 const room=campusRoom(scene,bikes,()=>{
   const body=drone.body;
   return {x:body.p[0],y:support(...body.p)+player.jumpHeight,z:body.p[1],
-    yaw:body.yaw,pitch:body.pitch,mode:body.mode};
+    yaw:body.yaw,pitch:body.pitch,mode:body.mode,
+    rear:body.mode==='horse'?Math.round(bikes.horse.lift*100):undefined};
 },fireworks,offset=>{
   if(offset===null){network=false;return;}
   clockOffset=!network||Math.abs(offset-clockOffset)>1?offset:clockOffset+(offset-clockOffset)*.18;

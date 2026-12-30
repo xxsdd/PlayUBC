@@ -4,6 +4,8 @@ import {motorModel} from './motor-models.js';
 import {powered} from './motor-motion.js';
 import {playerLabel} from './player-label.js';
 import {cleanText} from './cloudflare/social.mjs';
+import {remoteHorse} from './remote-horse.js';
+import {support} from './finish-contact.js';
 
 // One id for each open game, including multiple windows on the same machine.
 export function campusRoom(scene,bikes,readPose,fireworks,onClock,arena){
@@ -101,7 +103,7 @@ export function campusRoom(scene,bikes,readPose,fireworks,onClock,arena){
       if(d>1){
         self.sprite.position.set(p.x,0,p.z);
         self.update(nickname,ownBubble?.until>now?ownBubble.text:'',d,viewHeight,camera,p.mode==='bike');
-        self.sprite.position.y+=p.y;
+        self.sprite.position.y+=p.y+(p.mode==='horse'?.86+.005*(p.rear||0):0);
       }
     }
     const blend=1-Math.exp(-16*dt);
@@ -122,12 +124,13 @@ export function campusRoom(scene,bikes,readPose,fireworks,onClock,arena){
       const turn=p.yaw-root.rotation.y;
       root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(jump?1:blend);
       const eye=camera.position;
-      const motor=powered(p.mode),bike=p.mode==='bike',range2=pos.distanceToSquared(eye);
+      const motor=powered(p.mode),bike=p.mode==='bike',horse=p.mode==='horse',range2=pos.distanceToSquared(eye);
       const overlap=Math.hypot(pos.x-eye.x,pos.z-eye.z)<(p.mode==='ferrari'?2.25:.62)&&Math.abs(eye.y-pos.y-1)<1.25;
       // Shared spawn and teleport points can put two guests in the same seat.
-      const stacked=(motor||powered(own.mode))&&Math.abs(own.y-pos.y)<1.6&&
+      const stacked=(motor||horse||own.mode==='horse'||powered(own.mode))&&Math.abs(own.y-pos.y)<1.6&&
         Math.hypot(pos.x-own.x,pos.z-own.z)<(own.mode==='ferrari'||p.mode==='ferrari'?1.17:.5);
-      root.visible=range2<(fighter?190*190:160*160)&&!overlap&&!stacked&&!fighter?.respawn;
+      const range=horse?(globalThis.__ubcMobile?42:84):fighter?190:160;
+      root.visible=range2<range*range&&!overlap&&!stacked&&!fighter?.respawn;
       if(!root.visible)continue;
       const far=motor&&range2>((globalThis.__ubcMobile?30:55)+(peer.far?0:7))**2;
       if(peer.mode!==p.mode||peer.far!==far){
@@ -140,6 +143,10 @@ export function campusRoom(scene,bikes,readPose,fireworks,onClock,arena){
           const key=far?p.mode+'Far':p.mode;
           peer.motor=peer[key]??=motorModel(p.mode,false,far);
           root.add(peer.motor.root);
+        }else if(horse){
+          peer.mount??=remoteHorse(support,student(true));
+          peer.mount.reset();
+          root.add(peer.mount.root);
         }else{
           peer.avatar=bike?(peer.cyclist??=student(true)):(peer.walker??=student());
           root.add(peer.avatar.group);
@@ -152,12 +159,17 @@ export function campusRoom(scene,bikes,readPose,fireworks,onClock,arena){
       }
       peer.phase+=travel*(bike?1.15:3.6);
       if(bike)peer.cycle.spin(peer.phase);
-      if(motor&&!far){
+      if(horse){
+        peer.mount.step(pos,root.rotation.y,dt,p.rear||0,jump);
+      }else if(motor&&!far){
         const distance=travel*Math.sign((p.x-pos.x)*Math.sin(p.yaw)+(p.z-pos.z)*Math.cos(p.yaw));
         peer.motor.animate(distance,T.MathUtils.clamp(Math.sin(turn)*5,-1,1),distance/Math.max(.001,dt),false,false,dt);
       }else if(!motor)peer.avatar.step(peer.phase,p.mode==='bus'?0:Math.min(1,travel/Math.max(.01,dt)),false,dt,arena?.pose(key));
       if(fighter&&arena.active)peer.label.sprite.visible=false;
-      else peer.label.update(p.nickname,peer.bubble?.until>now?peer.bubble.text:'',pos.distanceTo(eye),viewHeight,camera,bike);
+      else {
+        peer.label.update(p.nickname,peer.bubble?.until>now?peer.bubble.text:'',pos.distanceTo(eye),viewHeight,camera,bike);
+        if(horse&&peer.label.sprite.visible)peer.label.sprite.position.y+=.86+.005*(p.rear||0);
+      }
     }
   }
   function receive(data,at){

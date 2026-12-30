@@ -12,7 +12,7 @@ export class Presence {
       if(!this.poses.delete(id))return;
     }else{
       if(old&&old.x===pose.x&&old.y===pose.y&&old.z===pose.z&&
-         old.yaw===pose.yaw&&old.mode===pose.mode&&old.nickname===pose.nickname)return;
+         old.yaw===pose.yaw&&old.mode===pose.mode&&old.rear===pose.rear&&old.nickname===pose.nickname)return;
       this.poses.set(id,pose);
     }
     this.changes[this.version%this.changes.length]=id;
