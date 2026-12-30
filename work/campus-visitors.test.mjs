@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Group,Matrix4,Vector3} from 'three';
 import {readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {buildSync} from 'esbuild';
 import {visitor,seatedVisitor} from './campus-visitors.js';
 import {installPeople,peopleReady,anatomy,bindings,LOOKS,BONES} from './campus-people.js';
 
@@ -11,6 +13,9 @@ test('tools without the figure pack keep the small sculpted people',()=>{
   step(0,0,1);
   assert.ok(group.geometry.index.count<1800*3);
   assert.equal(group.geometry.attributes.uv,undefined);
+  // A code preview runs on packaged files that may not have the pack yet.
+  for(const missing of [undefined,new Uint8Array()])installPeople(missing);
+  assert.equal(peopleReady(),false);
   installPeople(readFileSync(new URL('./campus-people.bin',import.meta.url)));
   assert.equal(peopleReady(),true);
 });
@@ -117,4 +122,22 @@ test('coffee and book poses remain grounded throughout the action',()=>{
   book.step(3,0,1);
   assert.ok(book.group.skeleton.bones[2].rotation.x>.4);
   assert.ok(Math.abs(bounds(book.group).min.y)<.013);
+});
+
+test('players keep the original student until the packaged people files arrive',async()=>{
+  // The avatar imports JSON, so it is bundled the way the game is.
+  const {outputFiles}=buildSync({bundle:true,write:false,format:'esm',logLevel:'error',stdin:{
+    resolveDir:fileURLToPath(new URL('.',import.meta.url)),
+    contents:`export {student} from './campus-avatar.js';export {installPeople as install} from './campus-people.js';`}});
+  const {student,install}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
+  install(undefined);
+  for(const cycling of [false,true]){
+    const person=student(cycling,3);
+    person.step(.4,1,false,.016);person.transfer(1,.5,.4,0);person.equestrian(0,0,0,.5,0);person.motorcycle();
+    person.group.updateMatrixWorld(true);
+    person.group.traverse(o=>assert.ok(!o.isSkinnedMesh&&o.matrixWorld.elements.every(Number.isFinite)));
+  }
+  install(readFileSync(new URL('./campus-people.bin',import.meta.url)));
+  let skinned=0;student(false,3).group.traverse(o=>{skinned+=o.isSkinnedMesh?1:0});
+  assert.equal(skinned,1);
 });

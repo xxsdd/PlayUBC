@@ -8,8 +8,11 @@ export const LOOKS=['ma','fa','mb','fb','mc','fc'];
 export let BONES=[];
 let bytes,view,head,meta,pictures;
 // people-pack.js hands over the models. Tools that never load it, such as the
-// room preview, keep the small sculpted people of campus-visitors.js.
+// room preview, keep the small sculpted people of campus-visitors.js and the
+// original student of student-plain.js.
+// A code preview can run on packaged files from before the pack existed.
 export function installPeople(packed,colours,cutout){
+  if(!packed?.byteLength)return;
   bytes=packed instanceof Uint8Array?packed:new Uint8Array(packed);
   view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
   head=view.getUint32(0,true);meta=JSON.parse(new TextDecoder().decode(bytes.subarray(4,4+head)));

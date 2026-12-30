@@ -247,4 +247,4 @@ On a phone the host may provide `PlayUBCTouch.install`. This local input adapter
 
 ## Campus people
 
-`work/campus-people.js` draws walking people, riders and remote players as one skinned mesh each. `people-pack.js` must be the first import of the game and calls `installPeople(bin, colour, alpha)`. Without that call, as in Node tests and room previews, visitors use the small sculpted body. `student(cycling, outfit)` returns the same named joints as before, so motion code does not change. See `tools/people/README.md` to rebuild the pack.
+`work/campus-people.js` draws walking people, riders and remote players as one skinned mesh each. `people-pack.js` must be the first import of the game and calls `installPeople(bin, colour, alpha)`. Without that call, or when the three pack files are missing from the packaged assets, visitors use the small sculpted body and players use the original student in `student-plain.js`. Deploy the packaged assets before publishing the pack. `student(cycling, outfit)` returns the same named joints as before, so motion code does not change. See `tools/people/README.md` to rebuild the pack.

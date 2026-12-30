@@ -3,7 +3,8 @@ import daypack from './avatar-pack.json';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 import {studentMaterial,finish} from './student-surfaces.js';
-import {anatomy,bindings,dressed,skinned,surface} from './campus-people.js';
+import {anatomy,bindings,dressed,skinned,surface,peopleReady} from './campus-people.js';
+import {plainStudent} from './student-plain.js';
 const cloth=studentMaterial();
 const down=new T.Vector3(0,-1,0);
 const ink=0x18303b,hair=0x332422,skin=0xce8965,lip=0x8d473c;
@@ -220,6 +221,7 @@ function wear(index,capped){
 }
 
 export function student(cycling=false,outfit=0){
+  if(!peopleReady())return plainStudent(cycling);
   outfit=Math.abs(outfit|0)%outfits.length;
   // Each joint is a plain object posed below. One skinned body follows them,
   // and the pack and helmet ride on the torso and the head.
