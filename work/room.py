@@ -126,7 +126,11 @@ class Handler(BaseHTTPRequestHandler):
             info={k:float(p[k]) for k in ('x','y','z','yaw')}
             if any(not math.isfinite(v) or abs(v)>100000 for v in info.values()):raise ValueError()
             info['mode']=p.get('mode','walk')
-            if info['mode'] not in ('walk','bike','bus','moto','ferrari'):raise ValueError()
+            if info['mode'] not in ('walk','bike','bus','moto','ferrari','horse'):raise ValueError()
+            if info['mode']=='horse':
+                rear=p.get('rear',0)
+                if type(rear) is not int or not 0<=rear<=100:raise ValueError()
+                if rear:info['rear']=rear
             event=p.get('flare')
             if event is not None:
                 seq,pitch=event['seq'],event['pitch']

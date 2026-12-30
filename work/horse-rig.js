@@ -11,7 +11,18 @@ const pearl=0xf4f0e7,coat=0xe5e5e1,shade=0xc8cbd0,blue=0x8f99a4,slate=0x626977,
 function bone(parent,name,x=0,y=0,z=0){
   const b=new T.Bone();b.name=name;b.position.set(x,y,z);parent.add(b);return b;
 }
+// Each rig owns its transforms. Immutable anatomy and tack are shared by
+// all riders so a busy spawn does not rebuild the geometry for every guest.
+let anatomy,reinTemplate;
 function workshop(){
+  if(anatomy){
+    let index=0;
+    const skip=()=>{};
+    return {oval:skip,loft:skip,tube:skip,ring:skip,finish(b){
+      b.add(anatomy[index++].clone());return b;
+    }};
+  }
+  anatomy=[];
   const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.72,side:T.DoubleSide});
   let parts=[];
   function add(g,col,x=0,y=0,z=0){
@@ -26,7 +37,7 @@ function workshop(){
   function finish(b){
     const geom=mergeGeometries(parts);parts=[];
     const obj=new T.Mesh(geom,mat);
-    obj.castShadow=obj.receiveShadow=true;b.add(obj);return b;
+    obj.castShadow=obj.receiveShadow=true;anatomy.push(obj.clone());b.add(obj);return b;
   }
   function oval(col,x,y,z,w,h,d,tilt=0,bank=0){
     add(new T.SphereGeometry(1,14,10).scale(w,h,d).rotateX(tilt).rotateZ(bank),col,x,y,z);
@@ -157,7 +168,8 @@ export function horseRig(floor){
   }
   finish(tail);
   const legs=[],reins=[];
-  const line=()=>new T.Mesh(new T.CylinderGeometry(.008,.008,1,7),new T.MeshStandardMaterial({color:strap}));
+  reinTemplate??=new T.Mesh(new T.CylinderGeometry(.008,.008,1,7),new T.MeshStandardMaterial({color:strap}));
+  const line=()=>reinTemplate.clone();
   for(const side of [-1,1]){
     const rein=[line(),line()];reins.push(rein);root.add(...rein);
     for(const fore of [true,false]){

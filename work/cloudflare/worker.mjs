@@ -20,12 +20,17 @@ export function parsePose(raw){
   if(typeof raw!=='string'||raw.length>1500)return null;
   let p;
   try{p=JSON.parse(raw)}catch{return null}
-  if(!p||!['bike','walk','moto','ferrari'].includes(p.mode))return null;
+  if(!p||!['bike','walk','moto','ferrari','horse'].includes(p.mode))return null;
   const {x,y,z,yaw,mode,flare}=p;
   if(![x,y,z,yaw].every(n=>Number.isFinite(n)&&Math.abs(n)<100000))return null;
   if(flare!==undefined&&(!Number.isSafeInteger(flare?.seq)||flare.seq<1||
       !Number.isFinite(flare.pitch)||Math.abs(flare.pitch)>1.05))return null;
-  return {pose:{x,y,z,yaw,mode},arena:p.arena,flare,nickname:p.nickname,chat:p.chat,delta:p.delta===true,loading:p.loading===true};
+  const pose={x,y,z,yaw,mode};
+  if(mode==='horse'&&p.rear!==undefined){
+    if(!Number.isInteger(p.rear)||p.rear<0||p.rear>100)return null;
+    if(p.rear)pose.rear=p.rear;
+  }
+  return {pose,arena:p.arena,flare,nickname:p.nickname,chat:p.chat,delta:p.delta===true,loading:p.loading===true};
 }
 
 export class Campus extends DurableObject {
