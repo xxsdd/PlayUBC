@@ -69,9 +69,11 @@
 .console[data-pad] nav [data-id="arena-guard"],.console[data-pad] nav [data-id="camera"]{--rx:4.25;--ry:.79;--rim:#a9fff7;--bg:radial-gradient(ellipse at bottom,#1ea8ab,#0c3042 80%)}
 .console[data-pad] nav [data-id="arena-dodge"],.console[data-pad] nav [data-id="firework"]{--rx:4.02;--ry:2.02;--scale:.79}
 .console[data-pad] nav [data-id="interact"]{--rx:.57;--ry:2.23;--rim:#ffe09a}
-.console[data-pad]:is([data-travel="walk"],[data-travel="bike"]) nav [data-id="jump"],
+.console[data-pad]:is([data-travel="walk"],[data-travel="bike"],[data-travel="horse"]) nav [data-id="jump"],
 .console[data-pad] nav :is([data-id="ferrari"],[data-id="moto"],[data-id="boost"]){display:flex}
-.console[data-pad][data-travel="bike"] nav [data-id="boost"]{display:none}
+.console[data-pad] nav [data-id="horse"]{--rx:3.68;--ry:3.15;--scale:.97;--rim:#ffda99;display:flex}
+.console[data-pad] nav [data-id="horse"]:after{content:"Horse";position:absolute;bottom:-3px;color:#fff9e9;background:#09212fea;padding:1px 5px;font:600 10px/1.18 system-ui;border-radius:8px}
+.console[data-pad]:is([data-travel="bike"],[data-travel="horse"]) nav [data-id="boost"]{display:none}
 .console[data-pad] nav :is([data-id="settings"],[data-id="chat"],[data-id="map"],label,[data-id="arena-view"],[data-id="arena-score"],[data-id="arena-exit"]){
   --d:44px;top:calc(var(--bar,62px) - 22px);bottom:auto;right:calc(50% + var(--slot-x) * 47px);transform:translateX(50%);--bg:#09212fd9;
 }

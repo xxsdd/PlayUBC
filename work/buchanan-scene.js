@@ -2,7 +2,6 @@ import * as T from 'three';
 import model from './buchanan-model.bin';
 import eastModel from './east-model.bin';
 import {eastPlanting} from './east-planting.js';
-import {courtyardCanopies} from './east-canopy.js';
 import site from './buchanan-site.json';
 import {loadSiteModel,plaque} from './mainmall-scene.js';
 import tower from './tower-site.json';
@@ -147,7 +146,6 @@ export function buchananScene(scene){
   // looking across campus. Keep its tall canopy separate from the pebbles.
   eastPlanting(groundCover);
   garden.add(groundCover);
-  courtyardCanopies(garden);
   evergreenCores(garden);
   root.add(garden);
   const center=new T.Vector3(),extent=new T.Box3().setFromObject(garden);

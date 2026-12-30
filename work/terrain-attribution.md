@@ -1,3 +1,13 @@
+# Campus vegetation
+
+Contains UBC Vancouver Campus Trees from UBC Geodata, made available under
+the Public Domain Dedication and License v1.0.
+https://github.com/UBCGeodata/ubc-geospatial-opendata/tree/master/ubcv/landscape
+https://opendatacommons.org/licenses/pddl/1-0/
+
+PlayUBC's seasonal models, habitat assignments and inferred locations
+are simulations. They are not observations of current conditions at a plant.
+
 # Campus building references
 
 Contains information licensed under the Open Government Licence – Metro Vancouver.

@@ -1,3 +1,4 @@
+import {snowLevel,wetLevel} from './campus-weather.js';
 import * as T from 'three';
 import {local} from './rose-levels.js';
 
@@ -24,6 +25,16 @@ export function gardenTile(staggered=false){
   ctx.putImageData(im,0,0);
   const map=new T.CanvasTexture(c);
   map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=8;
-  return new T.MeshLambertMaterial({map,side:T.DoubleSide,vertexColors:true});
+  const mat=new T.MeshStandardMaterial({map,side:T.DoubleSide,vertexColors:true,roughness:.86});
+  mat.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,{snowLevel,wetLevel});
+    shader.fragmentShader='uniform float wetLevel,snowLevel;\n'+shader.fragmentShader.replace('#include <lights_physical_fragment>',`
+      float exposed=smoothstep(.83,.98,inverseTransformDirection(normal,viewMatrix).y);
+      diffuseColor.rgb*=1.-.31*wetLevel*exposed;
+      roughnessFactor=mix(.86,.24,wetLevel*exposed);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.76,.83,.87),snowLevel*exposed*.55);
+      #include <lights_physical_fragment>`);
+  };
+  return mat;
 }
 export const tileUV=(points,staggered=false)=>points.flatMap(([x,y,z])=>local(x,z).map((d,i)=>d/(staggered?(i?3.2:6.4):4)));

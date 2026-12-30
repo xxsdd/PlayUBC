@@ -1,3 +1,4 @@
+import {plants as flora,markPlant,plantAt,shrubAt,named} from './plants29.js'
 // Nitobe Memorial Garden. Local coordinates use the same survey axes as
 // Commons. The tea house and service buildings use UBC footprint outlines.
 // The smaller roofs, lanterns and bridges follow the illustrated guide.
@@ -95,11 +96,20 @@ export function nitobe(g,b){
  }
  function azalea(u,v,r,col=pick(moss)){
    const y=grade(u,v);
+   const foot=toWorld([u,y,v])
+   markPlant(g,flora.azalea,foot)
    mound(u,y,v,r,r*.84,r*.81,col,'turf',7);
    for(let i=0;i<5;i++){
     const a=i*tau/5;
     mound(u+Math.sin(a)*r*.68,y+r*.15,v+Math.cos(a)*r*.57,r*.49,r*(.36+.43*rand()),r*.52,col,'turf',5);
    }
+   g.cycle?.()
+   for(let j=0;j<11;j++){
+    const x=u+r*.58*Math.sin(j*2.4),z=v+r*.58*Math.cos(j*2.4),h=y+r*(.73+.11*Math.sin(4*j))
+    markPlant(g,flora.azalea,toWorld([x,h,z]),'flower',foot,false)
+    mound(x,h,z,.105,.082,.105,0xff9abc,'matte',5)
+   }
+   g.cycle?.()
  }
  function lantern(u,v,H){
    const h=grade(u,v)+.055,n=H<1?6:4,span=n===6?.60:.237;
@@ -332,6 +342,8 @@ export function nitobe(g,b){
  // campus crowns. The smaller canopies here are mirrored with the pavilion.
  function maple(x,z,h,r,col,lean){
    const y=grade(x,z),p=[x,y-.14,z],fork=[x+lean*.29,y+h*.27,z+.26];
+   const foot=toWorld(p),m=named.get('Acer palmatum')
+   plantAt(foot[0],foot[2],m,'Garden estimate','Japanese maple')
    beam(p,fork,.33,.32,0x503e33);
    for(let j=0;j<7;j++){
     const a=j*2.39,radius=r*(.47+.42*rand());
@@ -342,6 +354,7 @@ export function nitobe(g,b){
      const u=tip[0]+r*.34*Math.cos(k*2.4),v=tip[2]+r*.36*Math.sin(k*2.4),y0=tip[1]+r*(.17*rand()-.04);
      beam(tip,[u,y0,v],.042,.037,wood);
      const depth=r*(.142+.159*rand());
+     markPlant(g,m,toWorld([u,y0,v]),'leaf',foot,false)
      mound(u,y0,v,r*.30,depth,r*.292,pick(col),'maple',6);
      // Vary the opening and pitch of each twig. Two joined strips form
      // a shallow arc; the leaves hang down at the tips of outer twigs.
@@ -358,6 +371,7 @@ export function nitobe(g,b){
        const band=(s,e,colour)=>g.quad([at(s,-1),at(s,1),at(e,1),at(e,-1)].map(toWorld),colour,'maple',[0,s,1,s,1,e,0,e]);
        band(0,.5,tint);band(.5,1,tipTint);
      }
+     g.cycle?.()
     }
    }
  }

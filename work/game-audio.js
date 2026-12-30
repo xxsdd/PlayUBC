@@ -1,3 +1,4 @@
+import {weather as wx} from './campus-weather.js';
 import {vehicleAudio} from './vehicle-audio.js';
 import {bicycleAudio} from './bicycle-audio.js';
 import {shoePlayer} from './footsteps.js';
@@ -125,7 +126,28 @@ export function gameAudio(storage){
   function music(isNight){
     if(ctx?.state==='running'&&!muted&&!document.hidden&&!onMap)selectMusic(isNight);
   }
+  let rainGain,windGain
+  function weatherBand(type,hz){
+    const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain()
+    src.buffer=noise;src.loop=true;filter.type=type;filter.frequency.value=hz;gain.gain.value=0
+    src.connect(filter).connect(gain).connect(master);src.start()
+    return gain.gain
+  }
+  let lastAudio=-1
   function ambience(player,buses,night,people,inside){
+    if(ctx&&noise&&ctx.currentTime-lastAudio>.18){
+      lastAudio=ctx.currentTime
+      const outside=inside||muted||onMap||document.hidden?0:1
+      const wind=Math.min(1,Math.hypot(wx.wx,wx.wz)/13)
+      if(wx.rain>.005||rainGain){
+        rainGain??=weatherBand('bandpass',2350)
+        rainGain.setTargetAtTime(outside*wx.rain*.28,lastAudio,.3)
+      }
+      if(wind>.08||windGain){
+        windGain??=weatherBand('lowpass',380)
+        windGain.setTargetAtTime(outside*(wind*.23+wx.snow*.04),lastAudio,.6)
+      }
+    }
     environment?.(player,buses,night,people,inside||muted||document.hidden||onMap||ctx.state!=='running');
   }
   function combat(event,eye,yaw){

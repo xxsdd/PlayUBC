@@ -260,3 +260,36 @@ export function exitBus(player,b){
   if(!p)return false;
   player.p=p;player.ride=null;player.request=false;player.deck=1;return true;
 }
+
+// Test each edge of the existing polygons against an oriented box. This
+// catches even a thin post between corners during a yaw or a flying stride.
+export function rideRoom([x,z],s,c){
+  if(!canWalk([x,z]))return false;
+  function cuts(r){
+    if(!r.length)return false;
+    let [ax,az]=r[r.length-1];
+    for(const [bx,bz] of r){
+      if(Math.min(ax,bx)<=x+2.4&&Math.max(ax,bx)>=x-2.4&&
+          Math.min(az,bz)<=z+2.4&&Math.max(az,bz)>=z-2.4){
+        const u=(ax-x)*s+(az-z)*c-.484,v=(ax-x)*c-(az-z)*s;
+        const a=(bx-ax)*s+(bz-az)*c,b=(bx-ax)*c-(bz-az)*s;
+        if(Math.abs(u+.5*a)<=1.664+.5*Math.abs(a)&&Math.abs(v+.5*b)<=.455+.5*Math.abs(b)
+          &&Math.abs(u*b-v*a)<=1.664*Math.abs(b)+.455*Math.abs(a))return true;
+      }
+      ax=bx;az=bz;
+    }
+    return false;
+  }
+  if(cuts(world.boundary))return false;
+  for(const polygon of water)if(polygon.some(cuts))return false;
+  for(let i=Math.floor((x-2.4)/cellSize);i<=Math.floor((x+2.4)/cellSize);i++)
+    for(let j=Math.floor((z-2.4)/cellSize);j<=Math.floor((z+2.4)/cellSize);j++){
+      const near=grid.get(i+','+j);
+      if(near)for(const poly of near)if(poly.some(cuts))return false;
+    }
+  for(let i=-5;i<=9;i++)for(const l of [-.435,0,.435]){
+    const a=x+i*.232*s+l*c,b=z+i*.232*c-l*s;
+    if(inBarberRail(a,b,false)||inCrescentSeat(a,b)||ground(a,b)<.32)return false;
+  }
+  return true;
+}

@@ -1,3 +1,6 @@
+import {terracePlanting} from './terrace-planting.js'
+import {banks} from './terrace-flora.js'
+import {plants as flora,markPlant,plantAt,shrubAt,named} from './plants29.js'
 // Public art and stormwater terraces. Original geometry, no photographic textures.
 import * as T from 'three';
 import {uv,crossing,walkRise,pavilion,outbound,buses,line,gateway,post,xy,inlet,yaw,beds,donorColumns,racks} from './boulevard-plan.js';
@@ -6,7 +9,7 @@ const silver='#a2a8a6',stone='#b2ada1',dark='#393d3e',wood='#95623d';
 export function streetFurniture(g,addDetail=(_,point,draw)=>draw(g)){
   const h=(x,z)=>g.ground(...xy(x,z));
   const pt=(x,z,Y)=>{const [a,b]=xy(x,z);return [a,Y,b]};
-  let seed=2730;
+  let seed=1057109490; // Legacy state after reeds, preserving unrelated details.
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   // Paved gateway median and brushed steel bike hoops.
   for(const [u,v] of racks){
@@ -68,29 +71,10 @@ export function streetFurniture(g,addDetail=(_,point,draw)=>draw(g)){
         }
         cap(x,Math.min(x+w,center-1.62));cap(Math.max(x,center+1.62),x+w)
         K(0,-.1,2.58*s,w+.019,.23,.97,'#473f2f','matte')
-        const gap=j%6===2||Math.abs(m-post[0])<5
-        for(let q=0;q<60;q++){
-          const u=x+.018+rand()*(w-.036),depth=gap?1.81:.93+.41*Math.sin(u*.68+s)
-          const v=inlet(u)+s*(depth+rand()*(3.03-depth))
-          if(Math.abs(u-crossing(v))<2.37)continue
-          const height=(.62+rand()*.96)*(.89+.29*Math.sin(u*.54+s))
-          for(let k=0;k<6;k++){
-            const a=rand()*6.28,H=height*(.37+rand()*.66),A=Math.cos(a),D=Math.sin(a)
-            const root=pt(u,v,y+.006),tip=pt(u+A*.27,v+D*.27,y+H)
-            const mid=t=>pt(u+A*.089+t*D,v+D*.089-t*A,y+H*.62)
-            const a1=mid(.019),a2=mid(-.019)
-            g.tri([root,a1,a2],['#495732','#535d32','#666437'][q%3],'matte')
-            g.tri([a2,a1,tip],['#738245','#859139','#899655','#b4a453','#65763e','#667936'][(q+k)%6],'matte')
-            if(k===0&&q%9===0){
-              const base=pt(u+.07*A,v+D*.07,y+H)
-              g.beam(root,base,.016,.016,'#737137','matte')
-              g.beam(base,pt(u+.08*A,v+D*.08,y+H+.15),.032,.032,'#73512b','wood')
-            }
-          }
-        }
+        terracePlanting(g,x,w,j,s,y)
       }
     }
-    // Keep the same seed order and wall shader, but cull the reeds and
+    // Use independent planting seeds per terrace. Cull the planting and
     // seat walls by 32 m stretches rather than by the whole boulevard.
     for(let start=0;start<n;start+=8){
       const u=l+start*w
@@ -117,7 +101,7 @@ export function streetFurniture(g,addDetail=(_,point,draw)=>draw(g)){
       const z=a+.24,span=Math.abs(x-crossing(z))-2.26
       for(let j=.36;j<span;j+=.82){
         const u=crossing(z)+s*(2.26+j)
-        hedge(g,u,z,.34+.15*rand(),.27+.49*rand(),13+k+Math.floor(j*5))
+        hedge(g,u,z,.34+.15*rand(),.27+.49*rand(),13+k+Math.floor(j*5),undefined,banks[k%2?5:2])
       }
     }
   }
@@ -380,6 +364,7 @@ export function installBoulevard(scene,ground){
 function leafMound(g,u,v,y,r,height,rand){
   const tip=(a,d,h)=>{const [x,z]=xy(u+d*Math.cos(a),v+d*Math.sin(a));return [x,y+h,z]}
   const q=tip(0,0,height)
+  markPlant(g,flora.ivy,tip(0,0,0))
   const tone=['#47632d','#587034','#57742c','#6d8134','#637934']
   for(let i=0;i<7;i++){
     const a=i*2*Math.PI/7,b=(i+1)*2*Math.PI/7
@@ -387,6 +372,7 @@ function leafMound(g,u,v,y,r,height,rand){
     g.quad([low(a),mid(a),mid(b),low(b)],tone[~~(rand()*3)],'matte')
     g.tri([mid(a),q,mid(b)],tone[~~(rand()*5)],'matte')
   }
+  g.cycle?.()
 }
 function cedarHouse(g){
   const r=line([pavilion,90],[pavilion+1,90]),Y=g.ground(...r.at(0))+.14

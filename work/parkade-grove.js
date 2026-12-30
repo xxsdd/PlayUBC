@@ -1,3 +1,5 @@
+import {cycle} from './phenology28.js'
+import {weather} from './campus-weather.js';
 import * as T from 'three';
 
 // Local U follows Thunderbird eastwards, V follows Wesbrook southwards.
@@ -18,11 +20,11 @@ export const groveUniforms={
   groveDamp:{value:0}, groveDay:{value:0}
 };
 export function updateGrove(solar,date,cover,map){
-  const month=date.getUTCMonth();
+  
   const y=Math.max(.33,solar.y);
   groveUniforms.groveSun.value.set((.874*solar.x-.486*solar.z)/y,(.486*solar.x+.874*solar.z)/y);
-  groveUniforms.groveSeason.value=month>=3&&month<=9?1:0;
+  groveUniforms.groveSeason.value=cycle.leaf;
   groveUniforms.groveDay.value=map?0:T.MathUtils.smoothstep(solar.elevation,-6,12);
   groveUniforms.groveDirect.value=groveUniforms.groveDay.value*(1-cover*.94);
-  groveUniforms.groveDamp.value=0;
+  groveUniforms.groveDamp.value=map?0:weather.wet;
 }

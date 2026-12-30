@@ -1,3 +1,4 @@
+import {snowLevel} from './campus-weather.js';
 import * as T from 'three';
 import {fitPhoneTexture} from './phone-textures.js';
 import {readNorthMask,northFlags,NO_GRASS,LAWN} from './north-mask.js';
@@ -111,10 +112,10 @@ export function campusGroundShader(shader){
       wallOcclusion:{value:contact},walkGlow:groundLights.strength,walkPacked:groundLights.packed,...cycleLamp,
       corridorFrame:{value:new T.Vector4(originX,originZ,axisX,axisZ)}};
   }
-  Object.assign(shader.uniforms,maps,groveUniforms,{roadTile,siteTile,tileFrame,buchananBasin:{value:new T.Vector4(...artsSite.basinBounds)}});
+  Object.assign(shader.uniforms,maps,groveUniforms,{snowLevel,roadTile,siteTile,tileFrame,buchananBasin:{value:new T.Vector4(...artsSite.basinBounds)}});
   shader.fragmentShader=`
     uniform sampler2D landUse,canopyLayers,roadTile,corridorCover;uniform vec3 tileFrame;uniform vec4 turfBounds,corridorFrame,buchananBasin;
-    uniform vec2 groveSun;uniform float groveSeason,groveDirect,groveDay,groveDamp;
+    uniform float snowLevel;uniform vec2 groveSun;uniform float groveSeason,groveDirect,groveDay,groveDamp;
     uniform float walkGlow,walkPacked,groundQuality;
     uniform sampler2D wallOcclusion,siteTile;uniform vec4 beamPose;uniform vec2 beamRange;
     ${maps.mineralAtlas?`
@@ -456,6 +457,12 @@ export function campusGroundShader(shader){
       outgoingLight*=1.+(grainMix-.57)*pavingWeight*closeRange*.135;
     }
     outgoingLight=mix(outgoingLight,vec3(.36,.40,.45),clamp(wetRock*groveDay*grazing*(.14+.17*treads),0.,.32));
+    if(snowLevel>.001){
+      float blanket=smoothstep(.02,.68,snowLevel+.27*(stain-.5))*min(1.,snowLevel*3.);
+      blanket*=mix(.96,.42,clamp(mineralArea,0.,1.))*(1.-.48*canopyCover);
+      vec3 snowLight=vec3(.72,.81,.91)*(.09+.68*groveDay)*(.78+.3*stain);
+      outgoingLight=mix(outgoingLight,snowLight+.26*outgoingLight,blanket);
+    }
     #include <opaque_fragment>
     if(wetRock>.05&&pavingWeight>.03)gl_FragColor.a=-min(.41,wetRock*pavingWeight*(.13+.39*grazing));`);
   if(maps.mineralAtlas){

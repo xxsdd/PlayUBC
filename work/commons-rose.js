@@ -1,3 +1,5 @@
+import {plants as flora,markPlant,plantAt,shrubAt,named} from './plants29.js'
+import {roseSites} from './beds28.js'
 import {courtObstacles,buildCourt} from './rose-court.js';
 // UBC Rose Garden. The 1994 garage is underground. Its surveyed volume
 // must not replace either the garden or the open flag plaza above it.
@@ -213,6 +215,7 @@ export function rose(g){
   // The texture supplies individual leaves at walking distance. Stagger
   // the shoulders and add small shoots along the sunlit hedge silhouette.
   function hedge(x,z,y,w,d,h,c='#61783d'){
+    markPlant(g,flora.box,pt([x,y,z]))
     const path=rect(x,z,w,d);
     const bevel=Math.min(.093,h*.24,w*.17,d*.17);
     let prev;
@@ -233,8 +236,10 @@ export function rose(g){
         T([u-r,v-.018,t-r],[u+r,v-.017,t+r],[u+r,v+rise,t-r],tint,'boxwood');
       }
     }
+    g.cycle?.()
   }
   function roseHead(x,y,z,r,id){
+    g.cycle?.('rose',pt([x,y,z]),6*Math.sin(9*x+13*z));
     const pal=flowers[id],a=random()*6.28,f=.45+.48*random(),s=Math.sin(a),c=Math.cos(a);
     const R=(angle,d,h)=>{const v=Math.cos(angle)*d,t=Math.sin(angle)*d;
       return [x+r*(v*c-t*s*f+h*s),y+r*(t*(1-f)+h*f),z+r*(v*s+t*c*f-h*c)];};
@@ -248,6 +253,7 @@ export function rose(g){
         Q(C,B,A,core,pal[1+j%2]);
       }
       T(R(0,.53,.32),R(.94,.45,.67),R(2.12,.48,.33),pal[3]);
+      g.cycle?.();
       return;
     }
     for(let j=0;j<6;j++){
@@ -255,13 +261,28 @@ export function rose(g){
       Q(A,B,C,under,pal[j%2]);Q(C,B,A,core,pal[1+j%2]);
       if(j%2===0)T(R(t,.53,.32),R(t+.94,.45,.67),R(t+2.12,.48,.33),pal[j===0?3:2]);
     }
+    g.cycle?.();
   }
   // Five irregular sides from the original eight radial samples. Zero
   // means that the preceding face spans this sample as well.
   const phoneSpans=[2,0,1,2,0,1,2,0];
-  function bush(x,y,z,r,h,id,count=4){
+  function bush(x,y,z,r,h,id,count=4,vine=null){
     const n=8,hue=pick(shades),phase=random()*6.28;
     const around=(i,l,d)=>[x+r*Math.cos(i*6.283/n+phase)*l,y+d*h,z+r*Math.sin(i*6.283/n+phase)*l];
+    // Bare woody scaffold remains after leaf drop.
+    if(g.cycle){
+      const root=pt([x,y+.08,z])
+      if(!vine)roseSites.push(root)
+      plantAt(root[0],root[2],vine||flora.rose,'Garden estimate')
+      for(let i=0;i<4;i++){
+        const a=phase+i*1.57,u=Math.cos(a)*r,v=Math.sin(a)*r
+        const foot=[x,y,z],joint=[x+u*.29,y+h*.44,z+v*.29]
+        beam(foot,joint,.022,.022,'#604132','wood')
+        beam(joint,[x+u*.68,y+h*.86,z+v*.68],.014,.015,'#74573d','wood')
+        beam(joint,[x+u*.29-v*.25,y+h*.72,z+v*.29+u*.25],.012,.012,'#856442','wood')
+      }
+      markPlant(g,vine||flora.rose,pt([x,y,z]),'leaf',root,false)
+    }
     // Two rounded shoulders with small outward-facing leaf sprays.
     const rim=Array.from({length:n},(_,j)=>around(j,.9+.18*random(),.4+.25*random()));
     const top=Array.from({length:n},(_,j)=>around(j,.48+.24*random(),.78+.18*random()));
@@ -278,6 +299,7 @@ export function rose(g){
       const a=top[j],b=around(j+.2,.8,lift);
       Q(lerp(a,rim[j],.56),around(j-.29,.74,.91),b,around(j+.44,.72,.95),tint,'boxwood');
     }
+    g.cycle?.()
     for(let i=0;i<count;i++){
       const a=random()*Math.PI*2,d=random()*.85;
       const m=id===-1?pick([0,0,1,2,2,3]):id;
@@ -390,7 +412,23 @@ export function rose(g){
     for(let j=0;j<19;j++)B(s*(13.16+j*.399),deck+2.919,Z,.108,.164,3.56,'#938a76','wood');
     for(let i=0;i<48;i++){
       const x=s*(20.78+random()*.51),z=-24.5+random()*19.94;
-      bush(x,deck+2.818,z,.32+random()*.28,.22+random()*.24,3,i%3);
+      const m=s<0?flora.wisteria:flora.climber
+      const base=pt([x,deck+2.818,z])
+      bush(x,deck+2.818,z,.32+random()*.28,.22+random()*.24,3,0,m)
+      // The old rose-head draws are replaced by species-specific blooms.
+      // Keep the established random sequence for every subsequent plant.
+      for(let q=0;q<6*(i%3);q++)random()
+      // Hanging racemes over the west arbour and climbing roses on the east.
+      for(let j=0;j<3;j++){
+        const u=x+.34*Math.sin(j*2+i),v=z+.25*Math.cos(i*j),y=deck+2.825
+        markPlant(g,m,pt([u,y,v]),'flower',base,false)
+        for(let k=0;k<(s<0?10:6);k++){
+          const a=k*2.4+i,t=s<0?y-.047*k:y-.065*Math.cos(k),r=s<0?.086-.005*k:.091
+          const U=u+r*Math.cos(a),V=v+r*Math.sin(a)
+          T([u,t+.042,v],[U,t-r,V],[U-r*Math.sin(a),t-.058,V+r*Math.cos(a)],k%2?'#'+m.petal:s<0?'#9562ce':'#d93966','matte')
+        }
+        g.cycle?.()
+      }
     }
   }
 
@@ -399,7 +437,7 @@ export function rose(g){
   band(rear,deck+1.65,.1,.63,coping,'stone',.21);
   band(rear,deck+.03,.59,.38,leaf,'boxwood',-.19);
   ribbon(rear,.42,4.87,deck+1.61,leaf,'boxwood');
-  band(rear,deck+1.64,.41,1.15,'#94413b','boxwood',1.1);
+  band(rear,deck+1.64,.41,1.15,'#584635','boxwood',1.1);
   band(rear,deck+1.62,.76,1.37,leaf,'boxwood',2.38);
   band(rear,deck+1.65,.69,1.44,'#456333','boxwood',3.75);
   for(let i=0;i<196;i++){
@@ -423,7 +461,7 @@ export function rose(g){
   g.sign('UBC   ROSE GARDEN',pt([0,balcony+.96,lip(0)+.089]),1.11,.22,angle,'#f5e1ad','#735833');
   B(0,balcony+.397,11.38,8.85,.81,2.04,grey,'stone');
   B(0,balcony+.834,11.38,8.98,.095,2.13,coping);
-  B(0,balcony+.957,11.38,8.61,.191,1.79,'#813051','boxwood');
+  B(0,balcony+.957,11.38,8.61,.191,1.79,'#554531','boxwood');
   for(let i=0;i<119;i++)bush((random()-.5)*8.29,balcony+1,10.66+random()*1.39,.195,.151,3,i%3);
   for(const s of signs){
     // The planting and the curved seating stop on the garden side of the

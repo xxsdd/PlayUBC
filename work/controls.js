@@ -1,5 +1,6 @@
 import ui from './en-CA.cjs';
 const icons={
+  horse:'M4 21c1-6 3-9 7-11l-3 5 2 2 4-2 5 2 2-3-4-6-1-5-3 2C8 4 4 8 3 13m11-4h.2M8 21h12l-4-5',
   bike:'M9 16a4 4 0 1 1-8 0 4 4 0 0 1 8 0m14 0a4 4 0 1 1-8 0 4 4 0 0 1 8 0M5 16l4-8h7l-5 8-4-11H5m14 11L15 4h-2',
   camera:'M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
   interact:'M5 19V6q0-3 7-3t7 3v13H5zm0-7h14M8 16h1m6 0h1M7 19v2m10-2v2',
@@ -85,10 +86,10 @@ export function controls(nav,buttons,select,settingsIds){
       const hidden=inSettings!==settingsOpen||redundant||(id==='interact'&&mode==='walk'&&!inside)||(id==='chat'&&!online);
       if(b.hidden!==hidden)b.hidden=hidden;
       const hint=b.querySelector('kbd');
-      const noKey=!hint.textContent||(!inSettings&&width<1250&&id!=='chat'&&id!=='settings');
+      const noKey=!hint.textContent||(!inSettings&&width<1250&&!(id==='horse'&&width>=630)&&id!=='chat'&&id!=='settings');
       if(hint.hidden!==noKey)hint.hidden=noKey;
     }
-    for(const [id,on] of [['bike',mode==='bike'],['moto',mode==='moto'],['ferrari',mode==='ferrari'],['map',mapMode],['boost',boost],
+    for(const [id,on] of [['bike',mode==='bike'],['horse',mode==='horse'],['moto',mode==='moto'],['ferrari',mode==='ferrari'],['map',mapMode],['boost',boost],
       ['eco',tier==='eco'],['balanced',tier==='balanced'],['high',tier==='high'],['sound',audio]]){
       const b=buttons.get(id);if(b&&b.getAttribute('aria-pressed')!==String(on))b.setAttribute('aria-pressed',String(on));
     }

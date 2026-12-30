@@ -1,3 +1,4 @@
+import {plants as flora,markPlant,plantAt,shrubAt,named} from './plants29.js'
 // Chan Centre for the Performing Arts, VBL10282. Survey metres in the campus
 // frame. The high oval and the lower curved foyer are independent footprints.
 // The two fitted radii of the west and north drums agree to within 2 cm.
@@ -343,6 +344,7 @@ function foliage(g,around,grade){
       const a=start+i*step,b=a+step;
       const u=around(a,rad+.085),v=around(b,rad+.085);
       const ya=grade(u)-.07,yb=grade(v)-.07;
+      markPlant(g,flora.ivy,P(u,ya),'leaf',P(u,ya),i%4===0)
       g.quad([P(u,ya),P(v,yb),P(v,rise(b)),P(u,rise(a))],green[i%3],'turf');
       const amount=side===1?36:22;
       for(let j=0;j<amount;j++){
@@ -351,6 +353,7 @@ function foliage(g,around,grade){
         const colour=green[Math.floor(rand()*green.length)];
         g.quad([P(around(t-dx,r),y),P(around(t+.006,r+.1),y-h),P(around(t+dx,r),y+.06),P(around(t,r+.01),y+.86*h)],colour,'turf');
       }
+      g.cycle?.()
     }
   }
 }

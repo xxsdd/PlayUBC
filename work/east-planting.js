@@ -1,3 +1,5 @@
+import {plants as flora,markPlant,plantAt,shrubAt,named} from './plants29.js'
+import {bindInstances} from './beds28.js'
 import * as T from 'three';
 import site from './east-site.json';
 import {ground,inside} from './simulation.js';
@@ -47,6 +49,7 @@ export function eastPlanting(root){
       mesh.setMatrixAt(i,transform.matrix);if(col)mesh.setColorAt(i,col);
     });
     mesh.castShadow=shade;mesh.receiveShadow=true;root.add(mesh);
+    if(objects!==stones)bindInstances(mesh,(i,u,v)=>[objects===rushes?flora.rush:flora.grass,ox+c*u+s*v,oz-s*u+c*v,'leaf',i%9===0])
   }
   const stones=[],rushes=[];
   for(let i=0;i<1600;i++){

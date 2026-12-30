@@ -1,3 +1,5 @@
+import {isDaytime,offsetHours} from './campus-sun.js'
+import {solarPanel} from './solar-panel.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {transitRiders,passengerCabin} from './transit-riders.js'
 
@@ -164,63 +166,30 @@ export function serviceEngine(data){
  return {load,active,focus,dates,frame,xy,stops,code,waiting,get now(){return now},get board(){return board},get runs(){return runs}}
 }
 
-// The campus takes its time from the wall clock, never from the timetable's
-// frame increments. Only a deliberate lighting preview may override it.
-export function timetableClock(dates,preset=null,read=()=>new Date()){
+export function timetableClock(dates,read=()=>new Date()){
  const day=86400000,first=Date.parse(dates[0])/day
- let previewShift=0,manual=false,last=null,skySeconds
- const clock={speed:1,tick,set,setSpeed,switchDay}
- function tick(ms,hidden=false){
-  const base=preset||read()
-  const date=clock.date=previewShift?new Date(base.getTime()+previewShift):base
-  // Match sun.js in browsers with older Canadian timezone data.
-  const offset=date.getTime()>=Date.UTC(2026,2,8,10)?7:
-   Number(new Intl.DateTimeFormat('en',{timeZone:'America/Vancouver',timeZoneName:'shortOffset'}).formatToParts(date).find(p=>p.type==='timeZoneName').value.slice(4))
-  const local=date.getTime()-offset*3600000,midnight=Math.floor(local/day)
-  skySeconds=(local-midnight*day)/1000
-  clock.night=skySeconds<21600||skySeconds>=64800
-  if(!manual){
-   let i=midnight-first
-   // Beyond the static GTFS coverage, replay a matching weekday with
-   // adjacent service days for overnight trips. Never pin the sky date.
-   if(i<0)i=7+(i%7+7)%7
-   if(i>=dates.length)i=dates.length-14+(i-dates.length)%7
-   clock.index=i;clock.now=skySeconds
-   // Evening ride presets lock the sky but their buses should keep moving.
-   if(preset)manual=true
-  }else if(last!==null&&!hidden){
-   set(clock.index,clock.now+Math.min(Math.max((ms-last)/1000,0),5)*clock.speed)
-  }
-  last=ms
+ const clock={tick}
+ function tick(){
+  const date=clock.date=read()
+  const local=+date-offsetHours(+date)*3600000,midnight=Math.floor(local/day)
+  clock.night=!isDaytime(date)
+  let i=midnight-first
+  // Outside GTFS coverage, match the weekday without changing the campus date.
+  if(i<0)i=7+(i%7+7)%7
+  if(i>=dates.length)i=dates.length-14+(i-dates.length)%7
+  clock.index=i;clock.now=(local-midnight*day)/1000
  }
- function set(i,t){
-  manual=true;last=null
-  i+=Math.floor(t/86400)
-  clock.index=Math.max(0,Math.min(dates.length-1,i))
-  clock.now=i<0?0:i>=dates.length?86399:(t%86400+86400)%86400
-  if(i!==clock.index)clock.speed=0
- }
- function setSpeed(v){
-  clock.speed=v;last=null;manual=v!==1
-  if(!manual)tick(null)
- }
- function switchDay(){
-  previewShift=previewShift?0:Math.round(((clock.night?41400:81900)-skySeconds)*1000)
-  if(preset&&clock.speed===1)manual=false
-  tick(null)
- }
- tick(null)
+ tick()
  return clock
 }
 
-export function campusBoard(nav,toggle,data,engine,preset,visit){
- const dates=engine.dates,clock=timetableClock(dates,preset)
+export function campusBoard(nav,data,engine,visit){
+ const clock=timetableClock(engine.dates)
  let prev=-1,shown='',events=[]
  const wrap=document.createElement('div'),css=document.createElement('style')
  wrap.id='nextBus'
  css.textContent=`
- #marine-trial{overflow:visible;max-width:calc(100vw - 18px)}
- #nextBus{position:absolute;top:calc(100% + 7px);right:0;z-index:6;color:#eff9f8;font:13px/1.32 system-ui,sans-serif;letter-spacing:0;white-space:normal;text-align:left}
+ #nextBus{margin-top:12px;color:#eff9f8;font:13px/1.32 system-ui,sans-serif;letter-spacing:0;white-space:normal;text-align:left}
  #nextBus *{box-sizing:border-box}
  #nextBus button{color:inherit;border:0;min-height:30px;padding:6px 9px;font-size:12px;cursor:pointer;border-radius:8px}
  #nextBus .nbtag,#nextBus section{background:#0b2231f5;box-shadow:0 4px 18px #07182535;border:1px solid #c1dfec40}
@@ -245,29 +214,38 @@ export function campusBoard(nav,toggle,data,engine,preset,visit){
  #nextBus small{display:block;white-space:normal;font-size:11px;color:#bdd1db;margin:7px 0}
  #nextBus .nbfocus{background:#28645e;width:100%;margin-top:6px}
  #nextBus .nbstatus{color:#a5edd4;font-weight:600;margin:9px 0}
- @media(max-width:830px){#marine-trial{right:9px;max-width:calc(100vw - 18px)}#marine-trial>select{flex:1;min-width:0}#nextBus section{max-height:calc(100dvh - 164px)}}
+ #nextBus button{background:transparent;height:auto}
+ #nextBus .nbtag{width:100%;border-radius:9px;background:#102c3b;padding:9px;gap:5px}
+ #nextBus .nbtag span{margin-left:auto;font-weight:600}
+ #nextBus section{width:100%;max-height:none;overflow:visible;padding:10px}
+ #nextBus .nbrow{flex-wrap:wrap}
+ #nextBus .nbr{flex:1 0 100%}
+ #nextBus .nbtrip{grid-template-columns:62px 1fr;cursor:default}
+ #nextBus .nbtrip:hover{background:transparent;color:inherit}
+ #nextBus .nbfocus{background:#28645e}
+ #nextBus small{display:block;color:#bdd1db}
+ #nextBus .nbclose{font:18px system-ui}
+ .map-panel:has(.nbtag[aria-expanded=true])>:not(header,#nextBus){display:none}
+ .map-panel{max-height:calc(100dvh - 28px);overscroll-behavior:contain;touch-action:pan-y}
  `
  document.head.append(css)
- wrap.innerHTML=`<button type="button" class="nbtag" aria-expanded="false" aria-label="Bus timetable"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 5Q3 1 12 1T21 5V19H19V22H16V19H8V22H5V19H3ZM5 6V12H19V6ZM6 14V17H9V14ZM15 14V17H18V14ZM8 3V4H16V3Z"/></svg><b>BUS</b><span></span><i>▾</i></button>
+ wrap.innerHTML=`<button type="button" class="nbtag" aria-expanded="false" aria-label="Bus Schedule"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 5Q3 1 12 1T21 5V19H19V22H16V19H8V22H5V19H3ZM5 6V12H19V6ZM6 14V17H9V14ZM15 14V17H18V14ZM8 3V4H16V3Z"/></svg><b>Bus Schedule</b><span></span><i>▾</i></button>
  <section hidden><header><h3>UBC Exchange</h3><button class="nbclose" aria-label="Close timetable">✕</button></header>
- <div class="nblabel">Vancouver · simulation clock</div>
- <div class="nbrow"><input type="date" aria-label="Service date"><input type="time" aria-label="Local time"></div>
- <div class="nbrow">${[0,1,5,15,60].map(x=>'<button data-speed="'+x+'">'+(x?x+'×':'Pause')+'</button>').join('')}</div>
  <div class="nblabel">Route &amp; direction</div>
  <div class="nbrow"><select class="nbr" aria-label="Route"></select><select class="nbdir" aria-label="Direction"><option value="1">Outbound</option><option value="0">Inbound</option></select></div>
  <select class="nbs" aria-label="Stop"></select>
  <button class="nbfocus">View stop at current time</button>
  <div class="nbstatus"></div><div class="nblabel nbl"></div><div class="nblist"></div>
- <small>Select View to jump to a scheduled bus. This is a simulation. Intermediate shuttle times marked ~ are estimates.</small>
+ <small>Vancouver time · Simulated service based on stored schedules. Intermediate shuttle times marked ~ are estimates.</small>
  <small>Bay 12 · HandyDART is booked on demand.</small>
  <small>Route and arrival data used in this product or service is provided by permission of TransLink. TransLink assumes no responsibility for the accuracy or currency of the Data used in this product or service.</small></section>`
  nav.append(wrap)
- const q=s=>wrap.querySelector(s),panel=q('section'),date=q('[type=date]'),time=q('[type=time]'),route=q('.nbr'),dir=q('.nbdir'),stop=q('.nbs')
+ const solar=solarPanel()
+ const q=s=>wrap.querySelector(s),panel=q('section'),route=q('.nbr'),dir=q('.nbdir'),stop=q('.nbs')
  const routeNames={'68':'Shuttle','33':'29th Ave','84':'VCC–Clark','44':'Downtown','N17':'NightBus','R4':'RapidBus','49':'Metrotown','25':'Brentwood','99':'B-Line','9':'Boundary','14':'Hastings','4':'Powell'}
  for(const r of ['68','33','84','44','N17','R4','49','25','99','9','14','4'])route.add(new Option(r+' · '+routeNames[r],r))
  const pad=x=>String(x).padStart(2,'0')
  function fmt(t,seconds=false){t=(Math.floor(t)%86400+86400)%86400;return pad(Math.floor(t/3600))+':'+pad(Math.floor(t/60)%60)+(seconds?':'+pad(t%60):'')}
- date.min=dates[0];date.max=dates.at(-1)
  function fill(){
   const r=route.value,o=+dir.value
   stop.replaceChildren()
@@ -281,16 +259,14 @@ export function campusBoard(nav,toggle,data,engine,preset,visit){
   stop.value='0';shown='';refresh(true)
  }
  function refresh(force){
-  const {index,now,speed}=clock
+  const {index,now}=clock
   engine.load(index)
   const tick=Math.floor(now)
   if(!force&&tick===prev)return
   prev=tick
   const text=fmt(now,true)
-  q('.nbtag span').textContent=text+'  '+(speed===1?'':speed?speed+'×':'Ⅱ')
-  toggle.textContent=clock.night?'Day':'Night'
-  if(document.activeElement!==date)date.value=dates[index]
-  if(document.activeElement!==time)time.value=text.slice(0,5)
+  q('.nbtag span').textContent=text
+  solar.update(clock.date)
   if(panel.hidden)return
   const r=route.value,o=+dir.value,n=+stop.value,key=[r,o,n].join(':')
   const list=engine.board[key]||[]
@@ -305,11 +281,10 @@ export function campusBoard(nav,toggle,data,engine,preset,visit){
    q('.nbl').textContent=(leaving?'Departures':'Arrivals')+(estimate?' · estimated':'')+'  /  '+list.filter(v=>v.time>=0&&v.time<86400).length+' today'
    q('.nblist').replaceChildren()
    for(const e of events){
-    const b=document.createElement('button');b.className='nbtrip'
+    const b=document.createElement('div');b.className='nbtrip'
     const txt=data.names[e.trip.name].replace(/^([^ ]+) .*?\/To /,'$1 ').replace('Commercial-Broadway','Comm–Broadway')
-    b.innerHTML='<b>'+(estimate?'~':'')+fmt(e.time,estimate)+'</b><span></span><em>View ›</em>'
+    b.innerHTML='<b>'+(estimate?'~':'')+fmt(e.time,estimate)+'</b><span></span>'
     b.querySelector('span').textContent=(e.time>=86400?'Tomorrow · ':'')+txt
-    b.onclick=()=>{clock.speed=1;set(index,e.time-(leaving?43:14));look(e)}
     q('.nblist').append(b)
    }
   }
@@ -332,28 +307,17 @@ export function campusBoard(nav,toggle,data,engine,preset,visit){
  }
  function togglePanel(open){panel.hidden=!open;q('.nbtag i').textContent=open?'▴':'▾';q('.nbtag').setAttribute('aria-expanded',String(open));refresh(true)}
  q('.nbtag').onclick=()=>togglePanel(panel.hidden);q('.nbclose').onclick=()=>togglePanel(false)
- function highlight(){for(const b of wrap.querySelectorAll('[data-speed]'))b.classList.toggle('on',Number(b.dataset.speed)===clock.speed)}
- let hold=false
- function setSpeed(v){hold=false;clock.setSpeed(v);highlight();refresh(true)}
- for(const b of wrap.querySelectorAll('[data-speed]'))b.onclick=()=>setSpeed(Number(b.dataset.speed))
- function set(i,t){
-  hold=false;clock.set(i,t);highlight();refresh(true)
- }
- date.onchange=()=>{if(dates.includes(date.value))set(dates.indexOf(date.value),clock.now);else date.value=dates[clock.index]}
- time.onchange=()=>{if(time.value)set(clock.index,time.valueAsNumber/1000)}
  route.onchange=dir.onchange=fill;stop.onchange=()=>refresh(true)
  for(const name of ['keydown','keyup','pointerdown','wheel'])wrap.addEventListener(name,e=>e.stopPropagation())
- highlight();fill()
- return {holdView(on){hold=on},tick(ms){
-  const {speed,night,index}=clock
-  clock.tick(ms,document.hidden||hold)
-  if(speed!==clock.speed)highlight()
-  refresh(index!==clock.index||night!==clock.night)
+ fill()
+ return {tick(){
+  const {index}=clock
+  clock.tick()
+  refresh(index!==clock.index)
   return engine.active(clock.now)
- },switchDay(){clock.switchDay();refresh(true);return true},set,setSpeed,get now(){return clock.now},get date(){return clock.date}}
+ },get now(){return clock.now},get date(){return clock.date}}
 }
 
-// Local +Z points toward the windscreen. Share shell geometry across all trips.
 export function transitMeshes(T,scene,ground,engine,data,sign,night,support){
  const riders=transitRiders(scene,ground,engine,night,support)
  const models={},pools=[],screens={},ink=0x16242e,silver=0xb4c2c8,white=0xe8f0ee,gold=0xf2b83d

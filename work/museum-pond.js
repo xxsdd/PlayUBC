@@ -1,3 +1,4 @@
+import {dropShader,rainLevel} from './campus-weather.js';
 import * as T from 'three';
 
 // The reflected buildings use a separate light rig and shader variants.
@@ -26,8 +27,8 @@ export function reflectHall(pool,meshes,night){
   mat.customProgramCacheKey=()=>still?'nitobe-water-projection-v2':'moa-water-projection-v2';
   mat.onBeforeCompile=(shader,renderer)=>{
     prior.call(mat,shader,renderer);
-    Object.assign(shader.uniforms,{hallMatrix:{value:matrix},hallImage:picture,hallFade:opacity,meanY:{value:level},waterTime});
-    shader.fragmentShader='uniform mat4 hallMatrix; uniform sampler2D hallImage; uniform float hallFade, meanY, waterTime;\n'+
+    Object.assign(shader.uniforms,{rainRate:rainLevel,hallMatrix:{value:matrix},hallImage:picture,hallFade:opacity,meanY:{value:level},waterTime});
+    shader.fragmentShader=dropShader+'uniform mat4 hallMatrix; uniform sampler2D hallImage; uniform float hallFade, meanY, waterTime;\n'+
       shader.fragmentShader.replace('#include <opaque_fragment>',`
         if(hallFade>.001) {
           vec4 uvw=hallMatrix*vec4(stageP.x,meanY,stageP.z,1.);
@@ -52,6 +53,7 @@ export function reflectHall(pool,meshes,night){
           waterCol=mix(waterCol,reflected.rgb*vec3(.92,.97,.99),reflected.a*(.65+.33*fresnel)*edge);
           outgoingLight=mix(outgoingLight,waterCol,hallFade);
         }
+        if(rainRate>.01)outgoingLight+=vec3(.21,.25,.29)*dropRings(stageP.xz,waterTime)*(1.-terminalNight*.7);
         #include <opaque_fragment>
         #ifdef FINISH_REFLECTIONS
           gl_FragColor.a=-.38;

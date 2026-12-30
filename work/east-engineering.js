@@ -1,3 +1,4 @@
+import {plants,markPlant} from './plants29.js'
 import {eastMallDetail} from './east-fronts.js'
 // East Mall, Biological Sciences Road to the Pulp and Paper Centre.
 // The grid follows the campus survey, positive x toward Health Sciences Mall.
@@ -197,9 +198,11 @@ export function engineeringDistrict({frame,line,site,level,xy,shrub,paving,orcha
   stair(-235.51,443.24,7.07,2.376,slate)
   for(let i=0;i<24;i++){
    const a=i/24
-   shrub(g,-238.204,351.42+.24*Math.sin(i*9),.557+.2*Math.cos(i),1.16,i+26,y+i*.673)
-   shrub(g,-238.193,350.91+.13*Math.cos(i*2),.464,1.162,i+34,y+i*.656)
-   B(-238.03+.277*a,-236.35,350.56-.231*Math.sin(i),351.74+.262*Math.cos(i*1.73),a*16.3,a*16.3+.826,i%3?ivy:'#587433','boxwood')
+   shrub(g,-238.204,351.42+.24*Math.sin(i*9),.557+.2*Math.cos(i),1.16,i+26,y+i*.673,plants.ivy)
+   shrub(g,-238.193,350.91+.13*Math.cos(i*2),.464,1.162,i+34,y+i*.656,plants.ivy)
+   const [ix,iz]=xy(-237.8,351.2)
+   markPlant(g,plants.ivy,[ix,y+a*16.3,iz])
+   B(-238.03+.277*a,-236.35,350.56-.231*Math.sin(i),351.74+.262*Math.cos(i*1.73),a*16.3,a*16.3+.826,i%3?ivy:'#587433','boxwood');g.cycle?.()
   }
   const segments=[[352.41,393.82],[399.48,442.74]]
   for(const [l,t] of segments){

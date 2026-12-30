@@ -4,6 +4,11 @@ import {student,crankRadius} from './campus-avatar.js';
 import {updateCycleLamp} from './cycle-light.js';
 import * as T from 'three';
 import {support} from './finish-contact.js';
+import {horseMotion} from './horse-motion.mjs';
+import {horseRig} from './horse-rig.js';
+import {rideRoom} from './simulation.js';
+import {walks} from './boulevard-buildings.js';
+import {clearTrunks} from './plants29.js';
 import {advanceBicycle} from './bicycle-motion.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {world,footHeight as ground} from './simulation.js';
@@ -92,7 +97,8 @@ export function bikeSystem(scene){
   const hands=handlebarHands();regular.add(hands);
   let lean=0,effort=0,drive=null,lastMode=null,transfer=null;
   const duration=.48,axisYaw=new T.Quaternion(),vertical=new T.Vector3(0,1,0);
-  return {peerBike(){
+  const horse=horseMotion(rideRoom,support,clearTrunks,(a,b)=>walks.canStep(a,b,ground));let mount;
+  return {horse,peerBike(){
     // Share geometry and materials, never the local rider's hands or lights' controls.
     const bike=regular.clone(false);
       // The peer root already supplies the world transform, even after a local ride.
@@ -106,7 +112,8 @@ export function bikeSystem(scene){
       for(const wheel of rims)wheel.rotation.x=-angle*2.4;
     }};
   },update(player,dt,throttle,turn,sprint){
-    const riding=advanceBicycle(player,dt,throttle,turn,sprint);
+    const riding=advanceBicycle(player,dt,throttle,turn,sprint,horse);
+    if(player.mode==='horse'){drive=null;effort=lean=0;return true;}
     // These values animate the rig only. Steering, acceleration and collision
     // continue to be integrated exclusively by advanceBicycle.
     if(riding){
@@ -121,6 +128,18 @@ export function bikeSystem(scene){
     updateCycleLamp(player,map,night);
     parking(player.p,map);
     const x=player.p[0],z=player.p[1];for(const dock of docks)dock.visible=!map&&Math.hypot(x-dock.position.x,z-dock.position.z)<160;
+    if(mount)mount.root.visible=false;
+    if(player.mode==='horse'&&!player.ride){
+      if(!mount){mount=horseRig(support);scene.add(mount.root);}
+      regular.visible=hands.visible=false;transfer=lastMode=null;
+      rider.visible=thirdPerson&&!map;mount.root.visible=!map;
+      if(rider.parent!==mount.seat){
+        mount.seat.add(rider);rider.position.set(0,0,0);rider.quaternion.identity();mount.reset();
+      }
+      if(!map)mount.draw(player,horse,cyclist);
+      return;
+    }
+    if(mount&&rider.parent===mount.seat){scene.add(rider);rider.visible=false;}
     if(player.mode!=='walk'&&player.mode!=='bike'){
       regular.visible=rider.visible=false;lastMode=transfer=null;return;
     }
