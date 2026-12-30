@@ -1,7 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Group,Matrix4,Vector3} from 'three';
+import {readFileSync} from 'node:fs';
 import {visitor,seatedVisitor} from './campus-visitors.js';
+import {installPeople,peopleReady,anatomy,bindings,LOOKS,BONES} from './campus-people.js';
+
+test('tools without the figure pack keep the small sculpted people',()=>{
+  assert.equal(peopleReady(),false);
+  const {group,step}=visitor(2,'table');
+  step(0,0,1);
+  assert.ok(group.geometry.index.count<1800*3);
+  assert.equal(group.geometry.attributes.uv,undefined);
+  installPeople(readFileSync(new URL('./campus-people.bin',import.meta.url)));
+  assert.equal(peopleReady(),true);
+});
+
+test('every outfit has clean weights, a full set of joints and an exact rest pose',()=>{
+  assert.equal(BONES.length,15);
+  for(const look of LOOKS){
+    const body=anatomy(look),bind=bindings(look,{thigh:.42,shin:.42,upper:.3,fore:.25});
+    assert.ok(body.hip>.8&&body.hip<1.05);
+    assert.equal(bind.length,15);
+    for(const m of bind)assert.ok(m.elements.every(Number.isFinite)&&m.determinant()>.5);
+  }
+});
 
 function bounds(m){
   m.updateMatrixWorld(true);
@@ -17,20 +39,20 @@ test('repeated students reuse the skin, not their pose, and distance costs less'
     assert.notEqual(a.group.skeleton,b.group.skeleton);
     assert.equal(a.group.geometry.groups.length,0);
     assert.ok(far.geometry.index.count*4<a.group.geometry.index.count);
-    assert.ok(far.geometry.index.count<1800*3);
+    assert.ok(far.geometry.index.count<2100*3);
     const box=bounds(a.group);
-    assert.ok(box.min.z>-.35&&box.max.z<.22,'jacket must stay within the silhouette');
-    assert.ok(box.max.y>1.65&&box.max.y<1.76);
-    assert.ok(Math.abs(box.min.y)<1e-6);
+    assert.ok(box.min.z>-.35&&box.max.z<.27,'jacket must stay within the silhouette');
+    assert.ok(box.max.y>1.6&&box.max.y<1.84);
+    assert.ok(Math.abs(box.min.y)<.013);
   }
 });
 
 test('a shoe stays on the ground while the other foot swings',()=>{
   const {group,step}=visitor(4);
-  const left=group.skeleton.bones[4],right=group.skeleton.bones[9];
+  const left=group.skeleton.bones[BONES.indexOf('footr')],right=group.skeleton.bones[BONES.indexOf('footl')];
   for(let i=0;i<32;i++){
     step(1,1,0,.53,Math.PI*i/16);
-    assert.ok(Math.abs(bounds(group).min.y)<1e-6);
+    assert.ok(Math.abs(bounds(group).min.y)<.013);
     if(i===0)assert.ok(right.position.y>left.position.y+.1);
     if(i===16)assert.ok(left.position.y>right.position.y+.1);
   }
@@ -54,17 +76,17 @@ test('packed visitor joints keep their poses through nested bus and passenger tr
     const used=new Set(),uploaded=new Matrix4(),v=new Vector3();
     for(let i=0;i<position.count;i++){
       const id=skinIndex.getX(i),joint=rig.bones[id];
-      assert.equal(skinWeight.getX(i),1);
-      assert.equal(skinWeight.getY(i)+skinWeight.getZ(i)+skinWeight.getW(i),0);
+      const sum=skinWeight.getX(i)+skinWeight.getY(i)+skinWeight.getZ(i)+skinWeight.getW(i);
+      assert.ok(Math.abs(sum-1)<1e-6);
       if(used.has(id))continue;
       used.add(id);
-      const expected=v.fromBufferAttribute(position,i).clone().applyQuaternion(joint.quaternion)
-        .add(joint.position).applyMatrix4(group.matrixWorld);
+      const expected=v.fromBufferAttribute(position,i).clone().applyMatrix4(rig.boneInverses[id])
+        .applyQuaternion(joint.quaternion).add(joint.position).applyMatrix4(group.matrixWorld);
       uploaded.fromArray(rig.boneTexture.image.data,16*id);
       v.applyMatrix4(group.bindMatrix).applyMatrix4(uploaded).applyMatrix4(group.bindMatrixInverse).applyMatrix4(group.matrixWorld);
       assert.ok(v.distanceTo(expected)<1e-6);
     }
-    assert.equal(used.size,13);
+    assert.equal(used.size,16);
   }
   rig.dispose();
 });
@@ -86,13 +108,13 @@ test('static bus riders match the animated seated pose on the same floor',()=>{
 
 test('coffee and book poses remain grounded throughout the action',()=>{
   const queue=visitor(0,'queue'),book=visitor(1,'read');
-  const cup=queue.group.skeleton.bones[12],head=queue.group.skeleton.bones[1];
+  const cup=queue.group.skeleton.bones[15],head=queue.group.skeleton.bones[2];
   const down=cup.position.y;
   queue.step(Math.PI/1.24);
   assert.ok(cup.position.y>down+.29);
   assert.ok(cup.position.distanceTo(head.position)<.23);
-  assert.ok(Math.abs(bounds(queue.group).min.y)<1e-6);
+  assert.ok(Math.abs(bounds(queue.group).min.y)<.013);
   book.step(3,0,1);
-  assert.ok(book.group.skeleton.bones[1].rotation.x>.4);
-  assert.ok(Math.abs(bounds(book.group).min.y)<1e-6);
+  assert.ok(book.group.skeleton.bones[2].rotation.x>.4);
+  assert.ok(Math.abs(bounds(book.group).min.y)<.013);
 });

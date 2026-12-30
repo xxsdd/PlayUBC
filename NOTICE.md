@@ -12,6 +12,7 @@
 | Bike docks | [Mobi GBFS station information](https://gbfs.kappa.fifteen.eu/gbfs/2.2/mobi/en/station_information.json), static snapshot. |
 | Scanned surfaces and vegetation | [Poly Haven](https://polyhaven.com/license), CC0. [Material sources and hashes](work/surface23-sources.json), [additional credits](work/terrain-attribution.md), [Fir Tree 01](https://polyhaven.com/a/fir_tree_01), [Bark Brown 02](https://polyhaven.com/a/bark_brown_02), [Asphalt 04](https://polyhaven.com/a/asphalt_04), [Brick Wall 001](https://polyhaven.com/a/brick_wall_001) and [Concrete Pavement](https://polyhaven.com/a/concrete_pavement). |
 | Street vehicles | Kenney [Car Kit 3.1](https://kenney.nl/assets/car-kit), [CC0](https://creativecommons.org/publicdomain/zero/1.0/). |
+| Campus people | Bodies, skins, clothes, hair and eyes made with [MakeHuman / MPFB](https://static.makehumancommunity.org/mpfb.html) and its asset packs, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). [How they were made](tools/people/README.md). |
 | Rendering and sun position | [Three.js](https://github.com/mrdoob/three.js) and [SunCalc](https://github.com/mourner/suncalc). The build embeds their license texts. |
 
 Route and arrival data used in this product or service is provided by permission of TransLink. TransLink assumes no responsibility for the accuracy or currency of the Data used in this product or service.

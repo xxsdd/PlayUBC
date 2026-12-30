@@ -236,3 +236,15 @@ The Buchanan Tower segment starts at the previous east-courtyard ride's stopping
 ## Touch controls
 
 On a phone the host may provide `PlayUBCTouch.install`. This local input adapter uses the existing campus and arena actions, adds `data-id="jump"` for a jump on foot or bike and subscribes to `ubc:stick`. Its visible pad reports the pad centre as the stick origin. A drag elsewhere on the left retains the initial touch as origin. Holding Bolt or Guard accepts look deltas. Dodge follows the active stick, falling back to the keyboard or forward. Portrait entry keeps the user's current orientation. A landscape join gesture can request fullscreen. A denied or unsupported request keeps the current orientation playable. No network or save format changes.
+
+## Photo mode, campus passport and bike time trial
+
+`work/play-tools.js` adds three buttons below the clock, with P for photo mode, L for the campus passport and T for the bike time trial. All three work offline and on touch screens. Nothing is sent to a server.
+
+- Photo mode keeps the camera view, hides the interface and offers 16, 20, 24, 35, 50 and 85 mm framing, picture ratios, a grid, Straighten and an outdoor vertical shift. Enter takes the picture. The game calls `photo.painted()` right after a frame is rendered, because the drawing buffer can only be read then. `fine(true)` asks the game for a few larger frames before a picture is read, and `fine(false)` returns to the normal size. The caption always includes the map credit.
+- The passport reads the existing `ubc.visits.v1` list and shows one stamp per featured place. The game calls `passport.stamped(name)` on the first visit. Selecting a place travels there on foot.
+- The time trial runs from UBC Exchange through three gates to the UBC Rose Garden. Only the personal best is kept, in `localStorage` under `ubc.trial.v1`. Leaving the bike or travelling during a ride ends the attempt.
+
+## Campus people
+
+`work/campus-people.js` draws walking people, riders and remote players as one skinned mesh each. `people-pack.js` must be the first import of the game and calls `installPeople(bin, colour, alpha)`. Without that call, as in Node tests and room previews, visitors use the small sculpted body. `student(cycling, outfit)` returns the same named joints as before, so motion code does not change. See `tools/people/README.md` to rebuild the pack.
