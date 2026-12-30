@@ -268,5 +268,41 @@
       1500,
       1085
     ]
+  },
+  "south-passage": {
+    "title": "Beaty · 东翼格栅与通道",
+    "ref": "https://commons.wikimedia.org/wiki/File:Aquatic_Ecosystems_Research_Laboratory,_UBC_-_facade_with_metal_grating_screens.jpg",
+    "note": "按照片中的梁端、立柱和格栅竖杆反算机位。",
+    "x": -188.522,
+    "z": 412.262,
+    "bearing": 62,
+    "pitch": 0,
+    "hfov": 73.74,
+    "shift": 0.353,
+    "opticalHeight": 2.2,
+    "date": "2026-11-01T21:44:00Z",
+    "cloud": 0.15,
+    "size": [
+      1600,
+      1067
+    ]
+  },
+  "south-colonnade": {
+    "title": "Beaty · 通道柱廊",
+    "ref": "https://commons.wikimedia.org/wiki/File:Aquatic_Ecosystems_Research_Laboratory,_UBC_-_ground-floor_colonnade.jpg",
+    "note": "按照片中的梁端、立柱和格栅竖杆反算机位。",
+    "x": -170.318,
+    "z": 404.961,
+    "bearing": 332,
+    "pitch": 0,
+    "hfov": 73.74,
+    "shift": 0.08,
+    "opticalHeight": 2.1,
+    "date": "2026-11-01T21:42:00Z",
+    "cloud": 0.15,
+    "size": [
+      1600,
+      1067
+    ]
   }
 }

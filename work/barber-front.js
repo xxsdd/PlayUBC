@@ -90,8 +90,8 @@ function upperRoom({box:B,quad:Q,tri:T,rod:R,path},checkers){
  const strip=(p,q,w,t,col,k='stone')=>R(p,q,w,t,col,k);
  B(0,12.59,-9.696,29.56,14.25,14.852,'#b1aca3');
  B(0,13.738,-5.415,edge*2,12.92,9.17,grey);
- B(0,8.65,-.964,9.436,2.36,4.713,'#a49f97');
- B(0,9.84,-.961,9.462,.172,4.926,ash);
+ // The terrace over the porch is open between the two stone wings.
+ B(0,7.6,-2.05,9.436,4.46,2.42,'#a49f97');
  // Vertical upper section and the slate roof of the long east-west hall.
  T([-edge,20.17,g],[edge,20.17,g],[0,ridge,g],grey);
  T([-edge,20.17,-10],[0,ridge,-10],[edge,20.17,-10],grey);

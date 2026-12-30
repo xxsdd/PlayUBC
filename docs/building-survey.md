@@ -65,3 +65,11 @@ For a local walk-through, append `?view=survey-fn3`, `?view=survey-phfront-night
 Keep edits in the regular game modules under `work/`. The Studio compiler can reuse six self-contained modules from `cloudflare/studio/geometry-v1/` when their content hashes match the catalog. Treat published copies as immutable. A modified module is bundled directly in both desktop and mobile previews. Run `node --test cloudflare/studio/geometry.test.mjs` when updating this mechanism.
 
 The release includes a shared survey table, Three.js loaders and the static timetable feed in [campus-gtfs.json](../work/campus-gtfs.json). The timetable logic stays in JavaScript. Edit raw feed values in the repository and rebuild the game, trial assets and editor catalog together before publishing a new Studio snapshot. An older live Studio snapshot can supersede the fallback until updated. Neither the model weights nor the source photos, neural point clouds or Python runtime are distributed with the game. See [credits](../NOTICE.md).
+
+## Photo matched models
+
+Three bespoke models were refined against photographs by Commons user Hellotravisss. Study views put the camera at each estimated viewpoint.
+
+- Beaty Biodiversity Centre, east wing (`?view=south-passage`, `?view=south-colonnade`). Two laboratory floors sit over an open colonnade. The Commons titles name the Aquatic Ecosystems Research Laboratory, but the surveyed passage and the Food, Nutrition and Health entrance behind it place these four views at Beaty.
+- Museum of Anthropology (`?view=commons-moa-pond`, `?view=commons-moa-path`, `?view=commons-moa-front`). Six channel beams step down by about 1.37 m each. Plan spacing follows the survey.
+- Irving K. Barber Learning Centre, west doors (`?view=barber-doors`). Heights are scaled from the street lantern spacing. The two carved figures are small corbels at the ends of the string course.

@@ -2,6 +2,7 @@
 // campus frame. Plan and section 16/17 in south-study/beaty/sources.json.
 // Positions and levels reconstructed from two survey rings, photographs and
 // the 6.5 m structural rhythm. Only public ground-level passages are playable.
+import {grating,passageWing,wingObstacles,soffit,roof} from './beaty-wing.js';
 const yaw=28*Math.PI/180,c=Math.cos(yaw),s=Math.sin(yaw);
 const xy=(u,v)=>[u*c+v*s,v*c-u*s];
 const xyz=([u,y,v])=>[u*c+v*s,y,v*c-u*s];
@@ -17,7 +18,7 @@ export function beatyObstacles(b){
   // The east passage under the laboratories is visible in the architect's
   // plan and in photograph 10. Keep the measured shared path clear.
   if(!hall(b))return [
-    rect(-341,261.14,-331.04,272.46),rect(-345,267.31,-341,272.46),
+    ...wingObstacles(rect),
     rect(-345,278.64,-331.04,342.75),rect(-331.04,279.92,-323.22,344.78),
     rect(-399.67,310.64,-345,318),rect(-397.66,318,-345,319.53),
     rect(-399.63,319.53,-345,326.94),rect(-398.07,326.94,-379.88,329.67),
@@ -345,10 +346,12 @@ function research(m){
   // Their screen lengths and the tower setbacks follow the surveyed plan.
   B(-372.25,102.2,318.73,54.68,13.96,16.02,steel,'metal');
   B(-372.27,109.25,318.79,55.24,.32,16.4,ash,'metal');
-  B(-334.1,104.04,311.3,21.55,10.67,65,'#818a8b','metal');
-  B(-334.03,109.39,311.12,22.08,.37,65.66,ash,'metal');
-  B(-338,104.19,269.54,13.74,10.55,20.19,ash,'metal');
-  B(-338,109.54,269.52,14.08,.33,20.35,ash,'metal');
+  // East wing: two laboratory floors over the ground storey.
+  const lab=(roof+98.31)/2,storeys=roof-98.31;
+  B(-333.46,lab,311.3,20.28,storeys,65,'#818a8b','metal');
+  B(-344.2,lab,318.8,1.5,storeys,16.3,'#818a8b','metal');
+  B(-334.03,roof,311.12,22.08,.3,65.66,ash,'metal');
+  passageWing(m);
   B(-372.34,101.66,310.54,54.79,15.36,.24,'#d9d9d4','brick');
   for(let i=0;i<4;i++)for(const [a,b] of [[-395.4,-378.6],[-372.2,-348.3]])
     bay(a,310.37,b,310.37,95.9+i*3.51,97.61+i*3.51,Math.round((b-a)/1.48));
@@ -358,29 +361,19 @@ function research(m){
   B(-398.62,102.38,318.77,1.98,13.99,1.53,slate,'metal');
   B(-397.79,98.01,318.765,.11,4.12,1.44,glass,'glass');
   sign('BIODIVERSITY RESEARCH CENTRE',-399.99,100.31,318.72,5.34,.37,'#e1e3e2','#38484f',-Math.PI/2);
-  labSkin(m,-345.08,310.69,-345.08,259.42,98.37,109.37,3,grate,true);
+  grating(m,259.42,310.45);
+  grating(m,327.05,342.7);
   // The screened bridge leaves a clear east-west passage at pavement level.
-  for(const [z,Z] of [[267.31,272.46],[278.64,310.64],[326.98,342.76]]){
+  for(const [z,Z] of [[278.64,310.64],[326.98,342.76]]){
     const low=z===326.98?95.02:94.05;
     bay(-345.065,z,-345.065,Z,low,98.31,Math.round((Z-z)/2),i=>i%3?'darkglass':'warmglass');
     B(-338.53,(98.29+low)*.5,(z+Z)*.5,12.9,98.29-low,Z-z,steel,'metal');
     B(-338.54,low-.55,(z+Z)*.5,13.07,1.16,Z-z,slate);
-    if(z>320)labSkin(m,-345.08,Z,-345.08,z,98.37,109.37,3,grate,true);
   }
-  B(-336.1,96.25,264.22,9.8,4.49,6.19,slate,'metal');
-  bay(-341.07,261.1,-341.07,267.3,94.62,98.31,3,'darkglass');
-  bay(-345.08,267.31,-341,267.31,94.62,98.31,2,'darkglass');
-  bay(-341.07,261.1,-331.04,261.1,94.62,98.31,5,'glass');
-  for(const v of [272.46,278.64]){
-    bay(-345.05,v,-331.1,v,94.31,98.35,7,'warmglass');
-    B(-338,98.18,v+(v>275?-.58:.58),13.77,.13,.13,warm,'light');
-  }
-  B(-338,98.63,275.55,14.1,.62,6.18,grate);
-  labSkin(m,-323.12,279.93,-323.12,344.81,94.56,109.44,4,ash);
-  labSkin(m,-330.96,261.14,-330.96,279.93,98.37,109.33,3,grate,true);
-  labSkin(m,-345,259.4,-331,259.4,98.35,109.33,3,nickel,true);
-  labSkin(m,-345,342.83,-323.18,342.83,94.91,109.38,4,grate,true);
-  B(-334.4,110.57,317.35,12.3,2.34,35.73,nickel,'metal');
+  labSkin(m,-323.12,279.93,-323.12,344.81,94.56,roof,3,ash);
+  labSkin(m,-330.96,261.14,-330.96,279.93,soffit,roof,2,grate,true);
+  labSkin(m,-345,342.83,-323.18,342.83,94.91,roof,3,grate,true);
+  B(-334.4,roof+1.2,317.35,12.3,2.34,35.73,nickel,'metal');
   B(-364.94,110.65,318.27,33.43,2.69,12.55,nickel,'metal');
   for(let i=0;i<12;i++)B(-364.94,109.36+i*.213,311.94,33.43,.092,.126,plaster,'metal');
   // Six storeys at Fairview Grove, in the newer surveyed return.

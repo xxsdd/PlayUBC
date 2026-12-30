@@ -90,15 +90,18 @@ export function westCourt({box:B,quad:Q,rod:R,grade}){
   bar(f(outer+.25,base+.12),f(outer+.25,base+1.01),.045);
   // The two lanterns are freestanding at the street edge of the bridge.
   const a=t*post;
-  B(a,top+.49,back,.57,.98,.59,'#978f7e');
-  for(const [y,w,h,col] of [[.1,.66,.19,pale],[.21,.62,.054,joint],[.92,.625,.104,pale],[1.012,.66,.08,'#9d9381']])
+  B(a,top+.49,back,.76,.98,.76,'#8d897b');
+  for(const [y,w,h,col] of [[.1,.88,.19,'#a08f78'],[.21,.82,.054,joint],[.95,.84,.12,pale],[1.05,.6,.09,'#9d9381']])
    B(a,top+y,back,w,h,w,col);
-  for(const [y,w,h] of [[1.114,.35,.14],[1.305,.188,.256],[1.966,.108,1.24],[2.51,.176,.149],[2.625,.329,.091],[3.31,.481,.08],[3.42,.272,.145],[3.569,.092,.172]])
+  for(const [y,w,h] of [[1.16,.3,.16],[1.34,.16,.22],[2.15,.1,1.5],[2.94,.15,.12],[3.05,.24,.1],[4.02,.05,.2]])
    B(a,top+y,back,w,h,w,black,'metal');
-  B(a,top+2.955,back,.364,.616,.364,'#ffefcc','light');
-  for(const b of [-1,1])for(const r of [-1,1]){
-   bar([a+b*.169,top+2.65,back+r*.169],[a+b*.2,top+3.265,back+r*.2],.04,black);
-   bar([a+b*.2,top+3.32,back+r*.2],[a,top+3.5,back],.045,black);
+  // Round, tapered opal lantern in crossed straps under a pointed lid.
+  const g=(k,r,y)=>[a+r*Math.cos(k*Math.PI/5),top+y,back+r*Math.sin(k*Math.PI/5)];
+  for(let k=0;k<10;k++){
+   Q(g(k,.17,3.12),g(k+1,.17,3.12),g(k+1,.235,3.68),g(k,.235,3.68),'#fff6e2','light');
+   for(const [r,y] of [[.178,3.11],[.243,3.68]])bar(g(k,r,y),g(k+1,r,y),.04,black,'metal');
+   if(k%2===0){bar(g(k,.176,3.13),g(k+2,.24,3.67),.016,black,'metal');bar(g(k+2,.176,3.13),g(k,.24,3.67),.016,black,'metal');}
+   Q(g(k,.25,3.7),g(k+1,.25,3.7),g(k+1,.05,3.93),g(k,.05,3.93),'#5a666b','metal');
   }
   for(const r of [-1,1])for(let j=0;j<12;j++){
    const p=i=>[a+r*.128+.116*Math.cos(i*Math.PI/6),top+1.287+.162*Math.sin(i*Math.PI/6),back];
