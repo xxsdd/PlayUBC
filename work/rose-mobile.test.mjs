@@ -13,8 +13,14 @@ function record(phone){
   globalThis.__ubcMobile=phone;
   const structure=createHash('sha256'),blooms=[],shrubs=[];
   let greenery=0,flowers=0,shoulders=0,firstSide=false;
+  const vines={wisteria:[],climbingRose:[]};
+  let activeCycle;
+  const isVine=color=>['#bc9cea','#9562ce'].includes(color)?'wisteria':['#fb7e9e','#d93966'].includes(color)?'climbingRose':null;
   function surface(points,color,material){
+    const vine=isVine(color);
+    if(vine)vines[vine].push([color,points]);
     if(material==='boxwood'){
+      assert.notEqual(activeCycle,'rose','flower cycle must be closed before drawing foliage');
       greenery+=points.length;
       // The first side per bush always starts at the same base and rim.
       // Its cap triangle supplies the original crown, height and hue.
@@ -32,17 +38,20 @@ function record(phone){
   }
   const capture=kind=>(...args)=>structure.update(JSON.stringify([kind,...args]));
   rose({ground:(x,z)=>84+x*.001+z*.004,box:capture('box'),beam:capture('beam'),
-    sign:capture('sign'),quad:surface,tri:surface});
-  return {greenery,flowers,blooms,shrubs,structure:structure.digest('hex'),obstacles:roseObstacles()};
+    sign:capture('sign'),quad:surface,tri:surface,cycle:m=>{activeCycle=m}});
+  return {greenery,flowers,blooms,shrubs,vines,structure:structure.digest('hex'),obstacles:roseObstacles()};
 }
 
 test('mobile Rose Garden preserves flower and shrub anchors, seed order and architecture',t=>{
   t.after(()=>{delete globalThis.__ubcMobile});
   const desktop=record(false),phone=record(true);
   assert.equal(desktop.shrubs.length,2436);
-  assert.equal(desktop.blooms.length,5176);
+  assert.equal(desktop.blooms.length,5176-96); // 96 generic arbour blooms replaced by classified vine blooms
   assert.deepEqual(phone.shrubs,desktop.shrubs);
   assert.deepEqual(phone.blooms,desktop.blooms);
+  assert.equal(desktop.vines.wisteria.length,48*3*10);
+  assert.equal(desktop.vines.climbingRose.length,48*3*6);
+  assert.deepEqual(phone.vines,desktop.vines);
   assert.equal(phone.structure,desktop.structure);
   assert.deepEqual(phone.obstacles,desktop.obstacles);
   assert.equal(desktop.greenery,325770);

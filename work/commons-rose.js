@@ -253,6 +253,7 @@ export function rose(g){
         Q(C,B,A,core,pal[1+j%2]);
       }
       T(R(0,.53,.32),R(.94,.45,.67),R(2.12,.48,.33),pal[3]);
+      g.cycle?.();
       return;
     }
     for(let j=0;j<6;j++){
@@ -414,6 +415,9 @@ export function rose(g){
       const m=s<0?flora.wisteria:flora.climber
       const base=pt([x,deck+2.818,z])
       bush(x,deck+2.818,z,.32+random()*.28,.22+random()*.24,3,0,m)
+      // The old rose-head draws are replaced by species-specific blooms.
+      // Keep the established random sequence for every subsequent plant.
+      for(let q=0;q<6*(i%3);q++)random()
       // Hanging racemes over the west arbour and climbing roses on the east.
       for(let j=0;j<3;j++){
         const u=x+.34*Math.sin(j*2+i),v=z+.25*Math.cos(i*j),y=deck+2.825
