@@ -1,3 +1,5 @@
+import {plants as flora,markPlant,plantAt,shrubAt,named} from './plants29.js'
+import {bindInstances} from './beds28.js'
 // Street-level details use the same 28 degree frame as the district geometry.
 import leavesURI from './campus-leafy-twig.png';
 import {portals,planters,porch} from './court-layout.js';
@@ -95,6 +97,7 @@ export function courtShrubs(scene,ground){
     .39,.22,.42,['#587832','#719243','#617c37','#4e7336'][j%4]);
  }
  mesh.castShadow=mesh.receiveShadow=true;mesh.name='Memorial Road / three planting beds';scene.add(mesh);
+ bindInstances(mesh,(i,x,z)=>[[flora.box,flora.privet,flora.rhodo][Math.floor(i/64)],x,z])
 }
 export function courtDoors(g){
  bridge(g);
@@ -266,6 +269,19 @@ export function scarfeVines(scene){
   mesh.setMatrixAt(i,o.matrix);mesh.setColorAt(i,new T.Color(palette[Math.floor(rand()*palette.length)]));
  }
  mesh.name='Scarfe and MacMillan / ivy';mesh.receiveShadow=true;scene.add(mesh);
+ bindInstances(mesh,(i,x,z)=>[i<7200?flora.boston:flora.ivy,x,z,'leaf',i%45===0])
+ const stems=[]
+ for(let j=0;j<28;j++){
+  let previous
+  for(let k=0;k<=19;k++){
+   const h=95.15+1.08*k,[x,z]=xy(-472.91+.033*Math.cos(j+k),203.1+j*.46+.24*Math.sin(j+k*.63))
+   if(previous)stems.push(...previous,x,h,z)
+   previous=[x,h,z]
+  }
+ }
+ const runners=new T.BufferGeometry()
+ runners.setAttribute('position',new T.Float32BufferAttribute(stems,3))
+ scene.add(new T.LineSegments(runners,new T.LineBasicMaterial({color:0x614a37})))
 }
 
 // MacMillan's long classroom fronts alternate with solid stair ends.
@@ -443,18 +459,27 @@ function garden(scene,ground){
  const sprays=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshLambertMaterial({
    map:leaves,alphaTest:.36,side:T.DoubleSide
  }),plants.filter(a=>a[3]>.47).length*11);
- let q=0;
+ let q=0;const groups=[],outer=[];
  plants.forEach(([x,z,h,w,H,d,c,a],i)=>{
   const [u,v]=xy(x,z);
+  let m=shrubAt(u,v)
+  if(i<saplings.length*19)m=named.get('Acer palmatum')
+  else if(c==='#99958c')m=null
+  else if(w<.08&&h>.2)m=flora.grass
+  else if(w<.16)m=flora.yellow
+  const parent=i<saplings.length*19?xy(...saplings[Math.floor(i/19)]):[u,v]
+  groups[i]=m?[m,...parent,c==='#ffefaf'||c==='#f5ce38'?'flower':'leaf',i<114||i%7===0]:null
   o.position.set(u,ground(u,v)+h,v);o.scale.set(w,H,d);o.rotation.set(.12*rand(),yaw+rand()*4,a);
   o.updateMatrix();mesh.setMatrixAt(i,o.matrix);mesh.setColorAt(i,new T.Color(c));
   if(w>.47)for(let j=0;j<11;j++){
    const angle=j*2.4,r=.8+rand()*.24;
    o.position.set(u+w*r*Math.sin(angle),ground(u,v)+h+H*(rand()*1.5-.64),v+d*r*Math.cos(angle));
    o.rotation.set(-rand()*.92,angle,rand()*.95-.47);o.scale.set(w*1.72,H*1.23,1);
+   outer[q]=m?[m,...parent,'leaf',false]:null
    o.updateMatrix();sprays.setMatrixAt(q,o.matrix);sprays.setColorAt(q++,new T.Color(j%2?'#c0cf8b':'#91b26e'));
   }
  });
+ bindInstances(mesh,i=>groups[i]);bindInstances(sprays,i=>outer[i])
  sprays.receiveShadow=true;scene.add(sprays);
  mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh);
 }

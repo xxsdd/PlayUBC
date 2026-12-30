@@ -1,3 +1,4 @@
+import {plants as flora,markPlant,plantAt,shrubAt,named} from './plants29.js'
 // Asian Centre, 1871 West Mall. Local X points toward the C.K. Choi
 // garden and local +Z toward Memorial Rd. Survey in commons-study/asian.
 // The VBL ring follows the roof projection, not the doors beneath it.
@@ -39,7 +40,7 @@ function frame(g,base,k=0){
       quad(point(a,i),point(b,i),point(b,i+1),point(a,i+1),col,kind);
     }
   }
-  return {ground,box,beam,quad,tri,sign,lathe};
+  return {ground,box,beam,quad,tri,sign,lathe,at,g};
 }
 
 const eave=4.052,lip=4.659,ridge=18.81,edge=22.79,eye=3.41;
@@ -306,11 +307,14 @@ function garden(f){
   }
   function shrub(x,z,r,h,pal=leafy){
     const y=ground(x,z)+.36*h;
+    const foot=f.at([x,y,z])
+    markPlant(f.g,pal===blue?flora.salal:shrubAt(foot[0],foot[2]),foot)
     heap(x,y,z,r,h,r*.72,pal,10);
     for(let i=0;i<10;i++){
       const t=i*.628+.069*rnd(),a=.55+.278*rnd(),w=.236+.147*rnd();
       heap(x+r*a*Math.cos(t),y+h*(1.14-a),z+r*.73*a*Math.sin(t),r*w,h*.357,r*w*.83,pal,5);
     }
+    f.g.cycle?.()
   }
   for(const [x,z,w,h] of [[-4.62,30.26,1.55,.691],[-7.24,28.87,1.31,.657],[-3.95,31.01,.818,.616],
       [-6.52,29.09,.65,.427],[-9.84,30.123,1.545,.858],[2.896,30.85,1.473,.759],[4.651,29.56,1.433,.86],
@@ -327,6 +331,8 @@ function garden(f){
   }
   const branch='#483c31';
   function pine(x,z,h,r){
+    const pt=f.at([x,ground(x,z),z])
+    markPlant(f.g,named.get('Pinus thunbergii'),pt)
     const T=(x0,u,z0)=>[x+r*x0,ground(x,z)+h*u,z+r*z0];
     beam(T(0,-.03,0),T(-.094,.579,-.063),.182,.157,branch,'wood');
     beam(T(-.094,.579,-.063),T(.07,.989,.028),.122,.114,branch,'wood');
@@ -342,7 +348,7 @@ function garden(f){
           w*.388,h*.038,w*.304,blue,5);
       }
     }
-    heap(...T(.071,1,.023),r*.449,h*.072,r*.418,blue);
+    heap(...T(.071,1,.023),r*.449,h*.072,r*.418,blue);f.g.cycle?.()
   }
   pine(-8.021,29.16,4.29,1.843);
   pine(4.338,29.18,3.13,1.841);

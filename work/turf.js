@@ -1,3 +1,4 @@
+import {cycle} from './phenology28.js'
 import * as T from 'three';
 import {textureSize} from './phone-textures.js';
 import {surveyMaps,trackSurvey} from './surface23.js';
@@ -549,7 +550,7 @@ export function nearbyBlades(scene,plants){
       const tint=(.76+hash(gx,gz,n*9731)*.48)*(.88+.22*colony);
       const ox=x-junction.center[0],oz=z-junction.center[1],u=.874*ox-.486*oz,v=.486*ox+.874*oz;
       const inStudy=Math.max(Math.abs(ox),Math.abs(oz))<junction.radius;
-      const dormant=season===0&&(!inStudy||Math.abs(u)<14&&v>14&&v<107);
+      const dormant=cycle.leaf<.15&&(!inStudy||Math.abs(u)<14&&v>14&&v<107);
       const station=x>=-80&&x<=120&&z>=-120&&z<=80;
       // Only two local terrain overlays raise the lawn receiver. The south
       // avenue itself shares the ground mesh, so never lift roots there.
@@ -559,9 +560,10 @@ export function nearbyBlades(scene,plants){
       // gives a ragged, shorter cut on the grass side of the stone edging.
       const margin=!short&&!bed&&!station&&(!suitable(x+.59*c,z+.59*s)||!suitable(x-.59*c,z-.59*s));
       const span=bed?.79+.34*colony:margin?.83:.92+.15*colony;
-      const h=(.68+.53*hash(gz,gx,n*11807))*(.67+.68*colony)*(dormant?.78:1)*(bed?1.49:margin?.55:1);
+      const h=(.68+.53*hash(gz,gx,n*11807))*(.67+.68*colony)*(.77+.23*cycle.leaf-.15*cycle.dry)*(bed?1.49:margin?.55:1);
       if(bed)colour.setRGB(.119+.052*colony,.172+.053*colony,.052+.015*colony);
-      else if(dormant)colour.setRGB(.180,.157,.088);
+      else if(dormant)colour.setRGB(.118,.155,.063);
+      else if(cycle.dry>.05)colour.setRGB(.115+.131*cycle.dry,.197-.035*cycle.dry,.062);
       else if(margin)colour.setRGB(.177,.184,.062);
       else colour.setRGB(.155-.045*colony,.188+.039*colony,.049+.015*colony);
       patch.basis??=lawnBasis(gx,gz);
@@ -575,7 +577,7 @@ export function nearbyBlades(scene,plants){
     const cx=Math.round(cam.x/3)*3,cz=Math.round(cam.z/3)*3,economy=lightingBudget.economy;
     const detailed=large&&!economy&&(lightingBudget.quality==='high'||lightingBudget.quality==='ultra');
     if(rich!==detailed){rich=detailed;patches.clear();oldX=Infinity}
-    const season=groveUniforms.groveSeason.value;
+    const season=Math.round(cycle.leaf*32)/32+Math.round(cycle.dry*8)*2;
     if(!expanding&&cx===oldX&&cz===oldZ&&oldBudget===economy&&loadedJunction===junctionPixels&&oldSeason===season&&oldPlan===plantingMask())return;
     if(oldX!==Infinity&&(cx-oldX)**2+(cz-oldZ)**2>45**2)expanding=6;
     if(oldBudget!==economy||loadedJunction!==junctionPixels||oldSeason!==season||oldPlan!==plantingMask())patches.clear();

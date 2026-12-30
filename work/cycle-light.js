@@ -7,7 +7,7 @@ export const cycleLamp={beamPose:{value:new T.Vector4()},beamRange:{value:new T.
 const probe=new T.Vector4();
 export function updateCycleLamp(player,map,night){
   const range=cycleLamp.beamRange.value,pose=cycleLamp.beamPose.value;
-  if(map||night<.02||player.ride||player.mode==='walk'){range.set(0,0);return;}
+  if(map||night<.02||player.ride||player.mode==='walk'||player.mode==='horse'){range.set(0,0);return;}
   const [x,z]=player.p,u=Math.sin(player.yaw),v=Math.cos(player.yaw);
   const offset=player.mode==='ferrari'?2.1:player.mode==='moto'?.94:.60;
   const ax=x+u*offset,az=z+v*offset;

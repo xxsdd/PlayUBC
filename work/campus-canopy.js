@@ -1,3 +1,5 @@
+import {foliageSheet} from './botany.js';
+let sheet;
 import * as T from 'three';
 import {finishQuality} from './lighting-budget.js';
 
@@ -111,7 +113,7 @@ export function crownMaterial(material,translucent=false,measuredStem=false){
     shader.vertexShader='uniform float canopyFinish;\n'+shader.vertexShader;
     shader.fragmentShader='uniform float canopyFinish;\n'+shader.fragmentShader;
     const stemAttributes=measuredStem?'attribute vec3 stemRadial; attribute vec3 stemScale;\n':'';
-    shader.vertexShader=stemAttributes+'uniform float foliageSeconds; attribute vec2 crownShift;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    shader.vertexShader=stemAttributes+'uniform float foliageSeconds; attribute vec4 crownShift; attribute vec4 botany;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       ${measuredStem?'transformed+=stemRadial*(stemScale-1.0);':''}
       float baseWeight=min(max(0.0,position.y)/crownShift.x,max(0.0,1.0-position.y)/(1.0-crownShift.x));
@@ -137,6 +139,8 @@ export function crownMaterial(material,translucent=false,measuredStem=false){
       float branchBias=sin(habit*2.86+dot(limbAxis,vec2(11.,5.7))+position.y*8.);
       transformed.xz+=limbAxis*(.092*branchBias*branchWeight);
       transformed.y+=branchBias*branchWeight*.032*(1.-smoothstep(.75,.98,position.y));
+      transformed.xz+=limbAxis*crownShift.z*(.58-position.y)*branchWeight;
+      ${measuredStem?'':'transformed.y-=max(0.,transformed.y-crownShift.x-crownShift.y)*(1.-botany.w)/max(.1,1.-crownShift.x-crownShift.y);'}
       float sway=(gust+.34*sin(foliageSeconds*2.35-canopyPhase*1.64))*tips*.0045;
       float front=smoothstep(-.24,.89,sin(canopyPhase*.59-foliageSeconds*.73));
       sway+=canopyFinish*tips*front*(.0038+.0026*branchBias);
@@ -308,6 +312,24 @@ export function crownMaterial(material,translucent=false,measuredStem=false){
         normal=normalize(normal+vec3(blade,0.)*leafNear);
         normal=normalize(normal*.54+canopyOutward*.45+canopyEscape.xyz*.72
                         +mat3(viewMatrix)*vec3(facet,.16+facet,-.63*facet));`);
+    }
+    if(!measuredStem){
+      sheet??=foliageSheet()
+      shader.uniforms.leafSheet={value:sheet}
+      shader.vertexShader='varying vec3 shoot27;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+        shoot27=vec3(botany.x,botany.y,botany.z);
+        #include <project_vertex>`)
+      shader.fragmentShader='uniform sampler2D leafSheet; varying vec3 shoot27;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+        float pattern27=fract(dot(floor(vMapUv*vec2(13.,9.)),vec2(.414,.713)));
+        // A zero-density crown uses the dedicated twig texture in both passes.
+        if(shoot27.y>0.0001 && pattern27>shoot27.y)discard;
+        if(shoot27.x<0.){
+          #include <map_fragment>
+        }else{
+          float slot=pattern27<shoot27.z*.84?7.:shoot27.x;
+          vec2 tile=vec2(mod(slot,2.),4.-floor(slot*.5));
+          diffuseColor*=texture2D(leafSheet,(tile+clamp(vMapUv,.004,.996))*vec2(.5,.20));
+        }`)
     }
   };
   material.customProgramCacheKey=()=>scanned?'canopy-scan-v6':measuredStem?'canopy-oak-stem-v5':translucent?'canopy-leaf-v8':'canopy-height-v3';

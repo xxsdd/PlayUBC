@@ -28,7 +28,7 @@ module.exports = {
   drawing: 'Drawing the map',
   lighting: 'Preparing lighting',
   rendering: 'Rendering the first frame',
-  bike: 'Bike', car: 'Car', moto: 'Moto', boost: 'Boost',
+  bike: 'Bike', horse: 'Horse', car: 'Car', moto: 'Moto', boost: 'Boost',
   view: 'View', switchView: 'Switch camera', exit: 'Exit',
   fireworks: 'Fireworks', map: 'Map', chat: 'Chat', settings: 'Settings',
   quality: {eco:'Low', balanced:'Medium', high:'High'},

@@ -1,3 +1,4 @@
+import {weather} from './campus-weather.js';
 // Angular terrain data derived from AWS Terrain Tiles / Mapzen (see terrain-attribution.md).
 // Keep the far shoreline outside the playable terrain and its collision index.
 import * as T from 'three';
@@ -32,7 +33,7 @@ export function inlet(scene,sky){
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
   geo.setAttribute('layerInfo',new T.Float32BufferAttribute(details,4));geo.setIndex(indices);
-  const params={noiseField:{value:surfaceNoise()},horizon:sky.horizon,sunOn:sky.sunOn,cloudCover:sky.cloudCover,sunDir:sky.sunDir,clock:tideTime};
+  const params={aerialFog:{value:0},noiseField:{value:surfaceNoise()},horizon:sky.horizon,sunOn:sky.sunOn,cloudCover:sky.cloudCover,sunDir:sky.sunDir,clock:tideTime};
   const ridge=new T.Mesh(geo,new T.ShaderMaterial({side:T.DoubleSide,uniforms:params,
     vertexShader:`attribute vec4 layerInfo;
       varying vec4 info;varying vec3 dir;
@@ -41,7 +42,7 @@ export function inlet(scene,sky){
         gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);
       }`,
     fragmentShader:`varying vec4 info;varying vec3 dir;
-      uniform vec3 horizon,sunDir;uniform float sunOn,cloudCover;uniform sampler2D noiseField;
+      uniform float aerialFog;uniform vec3 horizon,sunDir;uniform float sunOn,cloudCover;uniform sampler2D noiseField;
       void main(){
         vec2 uv=vec2(atan(dir.x,-dir.z),dir.y);
         vec3 bands=texture2D(noiseField,uv*vec2(.91,.52)+.39*info.y).rgb-.5;
@@ -64,7 +65,7 @@ export function inlet(scene,sky){
         north+=settlement*vec3(.21,.178,.147)*.32;
         vec3 land=mix(north*mix(.05,1.,sunOn),horizon,mist);
         land+=vec3(.69,.37,.14)*settlement*smoothstep(.57,.84,grain)*.69*(1.-sunOn);
-        gl_FragColor=vec4(land,1.);
+        gl_FragColor=vec4(mix(land,horizon,smoothstep(.0002,.0018,aerialFog)),1.);
         #include <colorspace_fragment>
       }`}));
   ridge.frustumCulled=false;ridge.userData.noAutoCast=true;scene.add(ridge);
@@ -78,7 +79,7 @@ export function inlet(scene,sky){
         wp.y+=swellLevel(wp.xz,clock)*(1.-smoothstep(11.,26.,length(position.xy)));
         gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
       }`,
-    fragmentShader:`varying vec3 wp;uniform sampler2D noiseField;uniform float clock,sunOn,cloudCover;uniform vec3 sunDir,horizon;
+    fragmentShader:`varying vec3 wp;uniform sampler2D noiseField;uniform float clock,sunOn,cloudCover;uniform float aerialFog;uniform vec3 sunDir,horizon;
       uniform sampler2D tidalMap;uniform vec4 tidalBounds;
       void main(){
         vec3 delta=wp-cameraPosition;
@@ -111,7 +112,7 @@ export function inlet(scene,sky){
         float foam=shallow*aa*max(lap,.59*breaker*exp(-.18*max(runup,0.)))*froth;
         col+=aa*(.009*crest+.038*wave.g)*light;
         col=mix(col,vec3(.72,.826,.838)*light,foam);
-        gl_FragColor=vec4(col+vec3(1.,.86,.68)*glint*(1.-cloudCover)*sunOn*1.6,1.);
+        gl_FragColor=vec4(mix(col+vec3(1.,.86,.68)*glint*(1.-cloudCover)*sunOn*1.6,horizon,1.-exp(-pow(length(wp-cameraPosition)*aerialFog,2.))),1.);
         #include <colorspace_fragment>
         #ifdef FINISH_REFLECTIONS
           gl_FragColor.a=-0.42;
@@ -122,5 +123,5 @@ export function inlet(scene,sky){
   ocean.userData.noAutoCast=true;ocean.frustumCulled=false;
   ocean.material.userData.finishWater=true;scene.add(ocean);
   const fly=gullFlight(scene,sky);
-  return (map,seconds=0)=>{ocean.visible=ridge.visible=!map;params.clock.value=seconds;fly(map,seconds);};
+  return (map,seconds=0)=>{ocean.visible=ridge.visible=!map;params.aerialFog.value=weather.mist;params.clock.value=seconds;fly(map,seconds);};
 }

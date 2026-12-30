@@ -1,3 +1,4 @@
+import {plants as flora,markPlant,plantAt,shrubAt,named} from './plants29.js'
 // Campus 17. Local coordinates follow the survey and the existing West Mall scene.
 // The street elevations are estimates from the supplied views, in metres.
 export function createDistrict({facade,uv,shrub,grasses,wmShell,site,level,paving,orchard,xy,line,
@@ -833,7 +834,8 @@ export function createDistrict({facade,uv,shrub,grasses,wmShell,site,level,pavin
   for(let j=0;j<11;j++){
    let f=k+2.4*j,l=.31+.52*(j%5)/4,u=x+Math.sin(f)*l,v=z+Math.cos(f)*l,h=y+1.13+.226*Math.sin(j*3.5)
    R([x,y+.37,z],[u,h,v],.026,'#566734')
-   for(let n=0;n<3;n++)B(u+.08*Math.sin(2*n),h+n*.086,v+.071*Math.cos(2*n),.152,.152,.166,n===2?'#fbf9e9':'#e4e8d4','matte')
+   g.cycle?.('white',xyz(u,h,v),j-5)
+   for(let n=0;n<3;n++)B(u+.08*Math.sin(2*n),h+n*.086,v+.071*Math.cos(2*n),.152,.152,.166,n===2?'#fbf9e9':'#e4e8d4','matte');g.cycle?.()
   }
  }
  function continuing15(g,b){
@@ -1773,14 +1775,16 @@ export function createDistrict({facade,uv,shrub,grasses,wmShell,site,level,pavin
       const f=color[(k+n)%4],d=row<3?.045:.095
       const green=['#65823b','#5d783d','#638548','#798d40'][(j+n)%4]
       for(let [a,b] of [[.132,.082],[-.071,.167]]){
+       g.cycle?.('perennial',xyz(X,wy16+.194,Z))
        g.tri([xyz(X-a,wy16+.194,Z-b),xyz(X+a,wy16+.194,Z+b),xyz(X,H-.035,Z)],green,'matte')
+       g.cycle?.('spire',xyz(X,H,Z),5*Math.sin(k))
        const u=a*d*6,v=b*d*6
        if(row>2){
         g.quad([xyz(X-a*.95,H-.037,Z-b*.95),xyz(X-a*.613,H+.067,Z-b*.613),xyz(X+a*.66,H+.057,Z+b*.66),xyz(X+a,H-.038,Z+b)],f,'matte')
         if(a>0)g.quad([xyz(X-.12,H-.017,Z-.033),xyz(X-.013,H+.049,Z+.123),xyz(X+.134,H+.019,Z+.027),xyz(X+.01,H+.071,Z-.097)],f,'matte')
-        continue
+        g.cycle?.();continue
        }
-       g.quad([xyz(X-u,H-.054,Z-v),xyz(X-u*.49,H+d+.055,Z-v*.49),xyz(X+u*.48,H+d+.05,Z+v*.44),xyz(X+u,H-.046,Z+v)],f,'matte')
+       g.quad([xyz(X-u,H-.054,Z-v),xyz(X-u*.49,H+d+.055,Z-v*.49),xyz(X+u*.48,H+d+.05,Z+v*.44),xyz(X+u,H-.046,Z+v)],f,'matte');g.cycle?.()
       }
      }
     }
@@ -1886,7 +1890,8 @@ export function createDistrict({facade,uv,shrub,grasses,wmShell,site,level,pavin
   }
   function leaf(x,h,d,v,k){
    const t=tones[k%8],a=P(x-v*.78,h+.48*v,d),b=P(x-v*.48,h+v,d+.051),c=P(x+.718*v,h+.853*v,d),u=P(x+v,h+.104*v,d+.034),m=P(x,h-.76*v,d+.09),n=P(x-.901*v,h-.422*v,d+.017)
-   g.quad([n,m,u,a],t,'boxwood');g.quad([a,u,c,b],tones[(k+3)%8],'boxwood')
+   markPlant(g,flora.boston,a,'leaf',a,h<.41&&k%7===0)
+   g.quad([n,m,u,a],t,'boxwood');g.quad([a,u,c,b],tones[(k+3)%8],'boxwood');g.cycle?.()
   }
   for(let i=0;i<L/.273;i++)for(let j=0;j<32;j++){
    const a=random(i,j),b=random(j+29,i),x=(i+.57*a)*.273,h=j*.284-.54+.176*b

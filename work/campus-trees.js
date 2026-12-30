@@ -1,12 +1,20 @@
+import {cycle} from './phenology28.js'
+import {petalDrift} from './petals28.js'
+import inventory from './inventory27.json';
+import {setBotany,applySurvey} from './botany.js';
+import {weather} from './campus-weather.js';
 import {planters} from './court-layout.js';
 import {xy,reservedStreet} from './boulevard-plan.js';
 import {trees19} from './trees19.js'
 import {forestTrees} from './rose-woodland.js';
 import {gardenSite,at,verge} from './rose-levels.js';
 import {lightingBudget} from './lighting-budget.js';
-import {summerTrees} from './east-canopy.js';
+import {survey,attach,named,stand,excluded,localFall} from './plants29.js'
+import {cycleKey} from './phenology28.js'
+import {medianTrees} from './thunderbird-verges.js'
+import {eastDimensions} from './east-canopy.js'
 import * as T from 'three';
-import {studyView,guestHousePlantHeight} from './street-views.js';
+import {guestHousePlantHeight} from './street-views.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {world,ground} from './simulation.js';
 import {rng} from './landscape.js';
@@ -451,16 +459,17 @@ export function treeShape(fir,fine,seed,leafy,broad=false,avenueOak=false,kind=0
 // species group and reuse it on crossed planes, including in the winter scene.
 function distantTree(kind,leafOn,variant,firSilhouette){
   const canvas=document.createElement('canvas');canvas.width=144;canvas.height=208;
-  const d=canvas.getContext('2d'),rand=rng(123+variant*43),fir=conifer(kind),leaves=kind===3||leafOn;
+  const d=canvas.getContext('2d'),rand=rng(123+variant*43),fir=conifer(kind),leaves=leafOn;
+  const leafRandom=rng(8137+variant*11)
   const bark=leaves?'#635747':'#817364',lean=variant===0?-5:6;
   function branch(x,y,angle,len,width,depth){
     const ex=x+Math.sin(angle)*len,ey=y-Math.cos(angle)*len;
     d.lineWidth=width;d.strokeStyle=bark;d.beginPath();d.moveTo(x,y);d.quadraticCurveTo(x+(ex-x)*.55,y+(ey-y)*.34,ex,ey);d.stroke();
     if(depth===0){
       if(leaves)for(let j=0;j<3;j++){
-        const light=23+(1-ey/165)*8+rand()*11;
-        d.fillStyle='hsl('+(78+rand()*17)+' 32% '+light+'%)';d.beginPath();
-        d.ellipse(ex+(rand()-.5)*7,ey+(rand()-.5)*6,2+rand()*3,1.2+rand()*2,angle+rand(),0,circleAngle);d.fill();
+        const light=23+(1-ey/165)*8+leafRandom()*11;
+        d.fillStyle='hsl('+(78+leafRandom()*17)+' 32% '+light+'%)';d.beginPath();
+        d.ellipse(ex+(leafRandom()-.5)*7,ey+(leafRandom()-.5)*6,2+leafRandom()*3,1.2+leafRandom()*2,angle+leafRandom(),0,circleAngle);d.fill();
       }
       return;
     }
@@ -515,7 +524,7 @@ function distantTree(kind,leafOn,variant,firSilhouette){
   return new T.InstancedMesh(shape,material,1000);
 }
 export function campusTrees(scene,plants){
-  const litter=vergeLitter(scene);
+  const litter=vergeLitter(scene),petals=petalDrift(scene);
   const loader=new T.TextureLoader(),bark=loader.load(barkURI),bough=loader.load(boughURI);
   const firSilhouette=loader.load(silhouetteURI);
   bark.colorSpace=bough.colorSpace=T.SRGBColorSpace;bark.anisotropy=bough.anisotropy=4;
@@ -542,7 +551,7 @@ export function campusTrees(scene,plants){
   const redBark=scannedTrunk('cedar','#decfc3',1.57,.82,trunkMat);
   const foliage=(tex,translucent)=>crownMaterial(new T.MeshLambertMaterial({map:tex,alphaTest:.22,alphaToCoverage:true,side:T.DoubleSide,vertexColors:true}),translucent);
   const sprays=loader.load(spraysURI);sprays.colorSpace=T.SRGBColorSpace;sprays.anisotropy=6;
-  const firMat=foliage(bough,true),twigMat=foliage(twigImage(),false),leafMat=foliage(sprays,true);
+  const firMat=foliage(bough,true),twigMat=foliage(twigImage(),true),leafMat=foliage(sprays,true);
   const cells=new Map(),rand=rng(1845),sets=new Map(),matrix=new T.Matrix4();
   const batchId=(kind,lod,variant)=>kind*6+(lod==='far'?4:lod?0:2)+variant;
   // Keep the original tree and species indices. Only relocate trunks at the new entries.
@@ -591,7 +600,7 @@ export function campusTrees(scene,plants){
     if(ladnerStrip){
       if(!measured)tree.h=6.25;
       tree.width=2.55/(tree.h*.51);
-    }else if(!broad&&!tree.grove&&!summerTrees.has(i)&&!libraryOaks.has(i)){
+    }else if(!broad&&!tree.grove&&!libraryOaks.has(i)){
       const [form,diameter,major,minor,height]=surveys[i];
       tree.budgetKind=tree.kind;
       if((conifer(tree.kind)&&form<=2)||(tree.kind===1&&form>=3))tree.kind=formKind[form]||tree.kind;
@@ -626,8 +635,14 @@ export function campusTrees(scene,plants){
     if(su> -483&&su< -472&&sv> -12&&sv<65&&!measured)continue;
     if((su>=-399.96&&su<=-380.05&&sv>=327&&sv<=348.9)||
        (su>=-399.92&&su<=-387.13&&sv>348.9&&sv<=356.64))continue;
-    if(gardenSite(x,z)||reservedStreet(x,z))continue;
-    if(!summerTrees.has(i))cells.get(cell).push(tree);
+    if(gardenSite(x,z)||reservedStreet(x,z)&&survey(i)?.species!=='Ginkgo biloba')continue;
+    const dims=eastDimensions.get(i)??(tree.grove?localTree(x,z):null)
+    if(dims){tree.h=dims[2];tree.major=tree.minor=dims[3]*(tree.grove?2:1)}
+    if(i===8830){[tree.x,tree.z]=xy(-637.86,.46947156*x+.88294759*z);tree.y=ground(tree.x,tree.z)-.08}
+    if(inventory[i]===false||excluded(i))continue;
+    if(inventory[i])applySurvey(tree,inventory[i]);
+    if(!survey(i)&&!category&&!evergreen&&!oak)tree.kind=broad?4:1
+    cells.get(cell).push(attach(tree,i));
   }
   // Estimated backdrop of the Asian Centre from the garden side.
   const garden=[
@@ -691,7 +706,10 @@ export function campusTrees(scene,plants){
     const p=at(u,v);
     cedars.push([...p,h,kind,w,verge(u,v,ground)]);
   }
-  for(const [x,z,h,kind,spread,level] of woodland.concat(garden,nitobeTrees,coastGrove,courtTrees,cedars,courtMaples,trees19)){
+  const forestSet=new Set([...woodland,...coastGrove,...trees19,...cedars.slice(cedars.length-forestTrees.length-10,cedars.length-10)])
+  const median=medianTrees()
+  for(const row of woodland.concat(garden,nitobeTrees,coastGrove,courtTrees,cedars,courtMaples,trees19,median)){
+    const [x,z,h,kind,spread,level]=row;
     const cell=Math.floor(x/100)*1024+Math.floor(z/100);
     if(!cells.has(cell))cells.set(cell,[]);
     // The woodland pack contains estimated positions. Blend silhouette shapes
@@ -700,21 +718,30 @@ export function campusTrees(scene,plants){
     const shape=kind===2?(patch>.66?6:patch<-.88?7:2):(kind===1&&patch>.82?9:kind);
     const a=rand()*6.28,variant=rand()<.5?0:1;
     if(level===undefined&&gardenSite(x,z))continue;
-    cells.get(cell).push({x,z,y:(level??ground(x,z))-.06,h,kind:shape,budgetKind:kind,width:spread/(h*(kind===2?.51:.70)),angle:a,variant});
+    const wild=forestSet.has(row)
+    const m=wild?stand(x,z,h):named.get(courtMaples.includes(row)?'Acer palmatum':
+      median.includes(row)?'Acer rubrum':kind===3?'Arbutus menziesii':kind===6?'Thuja plicata':
+      kind===7?'Pinus contorta':kind===2?'Pseudotsuga menziesii':h>12?'Acer macrophyllum':'Acer circinatum')
+    const t={x,z,y:(level??ground(x,z))-.06,h,kind:shape,budgetKind:kind,width:spread/(h*(conifer(m.kind)?.51:.70)),angle:a,variant}
+    cells.get(cell).push(attach(t,-1,m,wild?'Coastal forest estimate':'Landscape estimate'))
   }
-  const month=new Date(studyView?.date??document.documentElement.dataset.previewDate??Date.now()-7*3600000).getUTCMonth(),leafOn=!document.documentElement.dataset.start&&month>=3&&month<=9;
+  const seasonalLeaf=kind=>kind===3?leafMat:twigMat
+  let lastSeason=-Infinity,day=cycle.day,lastKey=''
   for(const kind of detailedKinds)for(const fine of [false,true])for(const variant of [0,1]){
     if(globalThis.__ubcMobile&&fine)continue;
     const oak=kind===5;
-    const parts=treeShape(conifer(kind),fine,420+variant*113+(kind===4?36:0),kind===3||leafOn,kind===4,oak,kind),limit=oak?libraryOaks.size:fine?160:830;
-    const shift=new T.InstancedBufferAttribute(new Float32Array(limit*2),2).setUsage(T.DynamicDrawUsage);
+    const parts=treeShape(conifer(kind),fine,420+variant*113+(kind===4?36:0),true,kind===4,oak,kind),limit=oak?libraryOaks.size:fine?160:830;
+    const shift=new T.InstancedBufferAttribute(new Float32Array(limit*4),4).setUsage(T.DynamicDrawUsage);
     const stem=new T.InstancedBufferAttribute(new Float32Array(limit*3),3).setUsage(T.DynamicDrawUsage);
+    const bio=new T.InstancedBufferAttribute(new Float32Array(limit*4),4);
     parts[0].setAttribute('stemScale',stem);
     const size=parts[1].userData.surveySize;
     const stemMaterial=fine?(conifer(kind)?redBark:oak||kind===4||kind===3?coarseBark:paleBark):oak?oakTrunkMat:trunkMat;
-    const meshes=parts.map((g,i)=>new T.InstancedMesh(g,i?(conifer(kind)?firMat:kind===3||leafOn?leafMat:twigMat):stemMaterial,limit));
+    const meshes=parts.map((g,i)=>new T.InstancedMesh(g,i?(conifer(kind)?firMat:seasonalLeaf(kind,variant)):stemMaterial,limit));
     meshes.forEach(mesh=>{
       mesh.geometry.setAttribute('crownShift',shift);
+      mesh.geometry.setAttribute('botany',bio);
+      mesh.setColorAt(0,new T.Color());
       mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=fine||!!globalThis.__ubcMobile;mesh.receiveShadow=true;
       if(mesh.castShadow){
         // Match the PCF shadow pass from the very first compile, including
@@ -735,13 +762,34 @@ export function campusTrees(scene,plants){
       }
       scene.add(mesh);
     });
-    sets.set(batchId(kind,fine,variant),{meshes,shift,stem,size,limit,count:0});
-    plants?.add(meshes,[shift,stem],true);
+    sets.set(batchId(kind,fine,variant),{meshes,shift,bio,stem,size,limit,count:0});
+    plants?.add(meshes,[shift,stem,bio,...meshes.map(m=>m.instanceColor)],true);
   }
   for(const kind of farKinds)for(const variant of [0,1]){
-    const mesh=distantTree(kind,leafOn,variant,firSilhouette);mesh.count=0;mesh.frustumCulled=false;scene.add(mesh);
-    sets.set(batchId(kind,'far',variant),{meshes:[mesh],limit:mesh.instanceMatrix.count,count:0});
-    plants?.add([mesh],[],true);
+    const mesh=distantTree(kind,true,variant,firSilhouette);
+    const bio=new T.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count*4),4)
+    mesh.geometry.setAttribute('botany',bio)
+    if(!conifer(kind)){
+      const woody=distantTree(kind,false,variant,firSilhouette)
+      const bare=woody.material.map;woody.geometry.dispose();woody.material.dispose()
+      mesh.material.customProgramCacheKey=()=> 'campus-silhouette-29'
+      mesh.material.onBeforeCompile=shader=>{
+        shader.uniforms.twigTexture={value:bare}
+        shader.vertexShader='attribute vec4 botany; varying vec2 state29;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+          #include <begin_vertex>
+          state29=botany.yz;`)
+        shader.fragmentShader='uniform sampler2D twigTexture; varying vec2 state29;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+          vec4 live29=texture2D(map,vMapUv);
+          vec4 bare29=texture2D(twigTexture,vMapUv);
+          float spot29=fract(dot(floor(vMapUv*vec2(91.,116.)),vec2(.414,.713)));
+          if(spot29>=state29.x) live29=bare29;
+          else if(spot29<.84*state29.y && live29.g>live29.r)live29.rgb=vec3(.95,.87,.9);
+          diffuseColor*=live29;`)
+      }
+    }
+    mesh.count=0;mesh.frustumCulled=false;scene.add(mesh);
+    sets.set(batchId(kind,'far',variant),{meshes:[mesh],bio,limit:mesh.instanceMatrix.count,count:0});
+    mesh.setColorAt(0,new T.Color());plants?.add([mesh],[bio,mesh.instanceColor],true);
   }
   // Dappled contact shade remains beneath a trunk even under an overcast sky.
   const disk=document.createElement('canvas');disk.width=disk.height=96;const ctx=disk.getContext('2d');
@@ -817,7 +865,13 @@ export function campusTrees(scene,plants){
   const budgetCounts=new Uint16Array((detailedKinds.length+1)*3*2);
   return (eye,map,seconds=0)=>{
     foliageClock.value=seconds;
-    litter(eye,map);
+    if(seconds-lastSeason>1){
+      lastSeason=seconds
+      const key=cycleKey()
+      if(key!==lastKey){lastX=Infinity;day=cycle.day;lastKey=key}
+      firMat.color.setRGB(1+weather.pack*.52,1+weather.pack*.29,1+weather.pack*.68)
+    }
+    litter(eye,map);petals(eye,map,seconds,near);
     if(map!==wasMap){for(const s of sets.values())s.meshes.forEach(m=>m.visible=!map&&s.count>0);foot.visible=!map;wasMap=map;}
     const {economy,pressure=0}=lightingBudget,tier=(economy?3:0)+pressure;
     if(map||(tier===lastTier&&(eye.x-lastX)**2+(eye.z-lastZ)**2<(economy?81:36)))return;
@@ -828,14 +882,12 @@ export function campusTrees(scene,plants){
     for(let x=cx-span;x<=cx+span;x++)for(let z=cz-span;z<=cz+span;z++)for(const t of cells.get(x*1024+z)??empty){
       const d=(eye.x-t.x)**2+(eye.z-t.z)**2;if(d<reach*reach){t.ds=d;near.push(t);}
     }
-    near.sort(byDistance);treeFeet(near,eye);for(const s of sets.values())s.count=s.nearCount=0;
+    near.sort(byDistance);localFall(near);treeFeet(near,eye);for(const s of sets.values())s.count=s.nearCount=0;
     budgetCounts.fill(0);
-    const localWinter=!leafOn&&Math.hypot(eye.x-junction.center[0],eye.z-junction.center[1])<355;
     // Preserve the skyline and thin the costly middle bands first.
     const scale=1-.1*pressure,fineRange=(economy?34:62)*scale,midRange=(globalThis.__ubcMobile?42:economy?98:155)*scale;
     for(const t of near){
       const ds=t.ds;
-      if((localWinter&&t.localDeciduous)||t.grove&&ds<180**2)continue;
       // Keep larger, high-contrast street oaks detailed farther away. A
       // hysteresis band at each switch avoids flashing while circling a tree.
       const crownWidth=(t.oak??t).major||t.width*t.h*(conifer(t.kind)?.51:.70);
@@ -853,7 +905,7 @@ export function campusTrees(scene,plants){
       const typical=typicalCrownBase[t.kind];
       const target=t.liveBase==null?typical:Math.max(.07,Math.min(.80,t.liveBase/t.h));
       if(s.shift){
-        s.shift.setXY(s.count,typical,target-typical);
+        s.shift.setXYZW(s.count,typical,target-typical,t.profile?+t.profile.shape:0,0);
       }
       let width=t.h*t.width,depth=width;
       const dims=t.oak??t;
@@ -874,12 +926,14 @@ export function campusTrees(scene,plants){
       // Upright trees need only a yaw and two independent crown axes.
       const c=Math.cos(t.angle),sn=Math.sin(t.angle);
       matrix.set(c*width,0,sn*depth,t.x,0,t.h,0,t.y,-sn*width,0,c*depth,t.z,0,0,0,1);
+      setBotany(t,s,day);
       if(ds<44*44)s.nearCount++;
       for(const m of s.meshes)m.setMatrixAt(s.count,matrix);s.count++;
     }
     for(const s of sets.values()){
       if(s.count&&s.shift)s.shift.needsUpdate=true;
-      if(s.count&&s.stem)s.stem.needsUpdate=true;
+      if(s.count){if(s.stem)s.stem.needsUpdate=true;s.bio.needsUpdate=true;}
+      if(s.count)for(const m of s.meshes)m.instanceColor.needsUpdate=true;
       for(const m of s.meshes){m.visible=s.count>0;m.count=s.count;m.userData.nearCount=s.nearCount;if(s.count)m.instanceMatrix.needsUpdate=true;}
     }
   };

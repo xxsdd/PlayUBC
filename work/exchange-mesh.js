@@ -1,3 +1,5 @@
+import {bindBed} from './beds28.js'
+import {snowLevel,wetLevel} from './campus-weather.js';
 import {gardenTile,tileUV} from './rose-tiles.js';
 import {avenueSites} from './boulevard-buildings.js';
 import {roomLayout,roomsGLSL,porchWash,wallGradeUV} from './west-finish.js';
@@ -630,6 +632,24 @@ function finish(key,labels,site,skins,fixtures){
         diffuseColor.a*=.84;
       `;
     }
+    if(key==='wall'){
+      Object.assign(shader.uniforms,{snowLevel,wetLevel});
+      shader.fragmentShader='uniform float snowLevel,wetLevel;\n'+shader.fragmentShader;
+      code+=`
+      if(snowLevel+wetLevel>.002){
+        float facingUp=smoothstep(.78,.98,abs(inverseTransformDirection(normal,viewMatrix).y));
+        float wetSurface=facingUp*wetLevel;
+        diffuseColor.rgb*=1.-.26*wetSurface;
+        roughnessFactor=mix(roughnessFactor,.28,.79*wetSurface);
+        float coating=snowLevel*facingUp;
+        if(coating>.001){
+          float patch26=textureLod(detailBits,stageP.xz*.044,0.).g;
+          float powder=clamp(coating*(.68+.59*patch26),0.,.95);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.87,.93),powder);
+          roughnessFactor=mix(roughnessFactor,.91,powder);
+        }
+      }`;
+    }
     shader.fragmentShader=shader.fragmentShader.replace('#include <lights_physical_fragment>',code+'\n#include <lights_physical_fragment>');
   };
   if(pane&&['VBL10082','VBL10066','VBL10107','VBL10330'].includes(site)){
@@ -696,6 +716,7 @@ function finishShape(geometry){
 export function exchangeBuilder(scene,building){
   const batches=new Map(),colors=new Map(),signs=[],skins=new Set();
   const street=streetSite(building[6]),fixtures=[];
+  let tag=null;
   const handheld=!!globalThis.__ubcMobile;
   let hidden=false;
   function face(points,col,finish='stone',st=null){
@@ -706,7 +727,7 @@ export function exchangeBuilder(scene,building){
     if(finish==='gardenTile'||finish==='courtTile')st=tileUV(points,finish==='courtTile');
     const key=finish==='gardenTile'||finish==='courtTile'||finish==='boxwood'?finish:type===20?'maple':type===19?'pond':type<10||type>=17?'wall':type<13?'window':type===14?'light':type===15?'sign':'clear';
     if(key==='wall')skins.add(type);
-    const id=key+(hidden?'-small':'');
+    const id=key+(hidden?'-small':'')+(tag?'-phenology':'');
     let b=batches.get(id);
     if(!b){
       // Opaque walls use a world-space projection. Only street steps
@@ -717,6 +738,11 @@ export function exchangeBuilder(scene,building){
     }
     const n=b.count;
     b.count+=points.length;
+    if(tag){
+      const ranges=b.ranges??=[],prior=ranges.at(-1)
+      if(prior?.tag===tag)prior.end=b.count
+      else ranges.push({start:n,end:b.count,tag})
+    }
     reserveVertices(b,b.count);
     const room=street&&key==='window'&&roomLayout(points,building[6],finish);
     let rgb=colors.get(col);
@@ -826,6 +852,7 @@ export function exchangeBuilder(scene,building){
         batches.delete(id);
       }
       if(!shared.has(b.key))shared.set(b.key,finish(b.key,labels,building[6],skins,fixtures));
+      if(b.ranges)bindBed(geometry,b.ranges);
       const mesh=new T.Mesh(geometry,shared.get(b.key));
       // Facade vertices are baked in campus coordinates.
       mesh.matrixAutoUpdate=false;mesh.userData.campusStatic=true;
@@ -851,5 +878,5 @@ export function exchangeBuilder(scene,building){
       }
     }
   }
-  return {box,quad:face,tri:face,beam,sign,install,ground,base:foundation(building).base};
+  return {cycle:(...args)=>{tag=args.length?args:null},box,quad:face,tri:face,beam,sign,install,ground,base:foundation(building).base};
 }

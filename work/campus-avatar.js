@@ -544,5 +544,27 @@ export function student(cycling=false){
     pose(pedal,seat,effort,steering,4*seat*(1-seat));
   }
   step(0);
-  return {group,step,transfer,motorcycle:()=>pose(0,1,.6,0,0,true)};
+  // Same articulated student as the bike, parented to the saddle.
+  function equestrian(fold,rise,steer,pace,landing,lift=0){
+    const lean=.105+.20*pace+.64*fold+.13*landing+.24*lift;
+    hips.position.set(0,.101+rise,-.013-.058*fold);
+    hips.rotation.set(0,0,0);
+    torso.position.copy(hips.position);torso.rotation.set(lean,.06*steer,0,'YXZ');
+    face.position.set(0,.659,.018).applyQuaternion(torso.quaternion).add(hips.position);
+    face.rotation.set(.03+.13*fold,.22*steer,0,'YXZ');
+    for(const {side,upper,fore,hand,thigh,shin,shoe} of limbs){
+      shoulder.set(side*.191,.425,0).applyQuaternion(torso.quaternion).add(hips.position);
+      wrist.set(side*.157+.021*steer,.275+.072*fold+.114*lift,.408+.164*fold-.165*lift);
+      solveElbow(side,shoulder,wrist,elbow,false);
+      link(upper,shoulder,elbow);link(fore,elbow,wrist);hand.position.copy(wrist);
+      hand.rotation.set(-.47,0,-side*.1);
+      hip.set(side*.104,hips.position.y,hips.position.z);
+      knee.set(side*.353,-.154+rise*.44,.273-.028*fold);
+      foot.set(side*.412,-.557,.018);
+      link(thigh,hip,knee);link(shin,knee,foot);shoe.position.copy(foot);
+      shoe.rotation.set(-.06,.11*side,0);
+    }
+    return limbs;
+  }
+  return {group,step,transfer,equestrian,motorcycle:()=>pose(0,1,.6,0,0,true)};
 }

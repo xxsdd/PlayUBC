@@ -43,7 +43,7 @@ const aliases=new Map(Object.entries({
   "Triple O's": "Triple O Triple Os David Lam 汉堡", "The Leonard S. Klinck Building": "LSK Klinck 6356", "Geography Building": "UBC Geography 地理楼", "Hennings Building": "Hennings 物理楼", "Mathematics Annex": "Math Annex MATX 数学附楼", "Neville Scarfe Building": "Scarfe EDUC 教育学院", "Wesbrook Building": "Wesbrook WESB 旧医学院",
   'UBC Gateway Letters':'UBC sign 大字 校门 字标 地标 UBC标识 Wesbrook Mall',
   'Musqueam Post':'Musqueam welcome pole 图腾 木雕 迎宾柱',
-  'University Boulevard Water Terraces':'reed stormwater cascade 水道 芦苇 水景',
+  'University Boulevard Water Terraces':'reed hardstem bulrush Schoenoplectus acutus stormwater cascade 水道 芦苇 水景 水葱 藨草',
   'Alumni Plaza Light Pillars':'Glass columns donor lights 校友中心 灯柱 玻璃柱',
   'Shoppers Drug Mart':'药店 药房 Shoppers on Campus SDM',
   'MacIsaac Health Building':'MIHB Gateway Health 健康大楼',

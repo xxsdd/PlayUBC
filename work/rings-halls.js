@@ -290,7 +290,7 @@ export function halls(g,b){
           const y=crown[1]+w*(.101+.123*(1+Math.sin(i+k*17)));
           const x=bud[0]-.163*w*Math.sin(a*3.63),z=bud[2]+.167*w*Math.cos(a*.741);
           tri([bud[0]-dx,bud[1],bud[2]-dz],[bud[0]+dx,bud[1],bud[2]+dz],[x,y,z],['#597345','#6a8445','#364934'][k],'turf');
-          if((i+k)%6===0)box(x,y,z,.063,.081,.065,i%2?'#c17855':'#d1b994','matte');
+          g.cycle?.('pot',world([x,y,z]),Math.sin(i)*5);if((i+k)%6===0)box(x,y,z,.063,.081,.065,i%2?'#c17855':'#d1b994','matte');g.cycle?.();
         }
         const p=point(i,.638);
         tri([x,y+.65*w,z],point(i+1,.61),[p[0],p[1]+(.18+.12*Math.sin(i))*w,p[2]],'#597345','turf');

@@ -1,30 +1,18 @@
+import {weather as wx} from './campus-weather.js';
 import ui from './en-CA.cjs';
 import {outerSun,installLightLoops} from './solar-depth.js';
 import {coastalDome} from './coastal-sky.js';
 import * as T from 'three';
 import {inlet} from './inlet.js';
 import {lightingBudget} from './lighting-budget.js';
-import SunCalc from 'suncalc';
+import {positionAt,localISO} from './campus-sun.js';
 import {canvasTexture,rng,box} from './landscape.js';
 import {updateGrove,groveUniforms} from './parkade-grove.js';
 import {campusLamps} from './campus-lamps.js';
 import {bindGlassSky} from './glass-reflections.js';
-const latitude=49.267415,longitude=-123.247954,rad=Math.PI/180;
-export function positionAt(date){
-  const {altitude,azimuth}=SunCalc.getPosition(date,latitude,longitude),c=Math.cos(altitude);
-  return {elevation:altitude/rad,x:-Math.sin(azimuth)*c,y:Math.sin(altitude),z:Math.cos(azimuth)*c};
-}
-export function vancouverTime(date){
-  // BC adopted UTC-7 year-round on 2026-03-08. Old browser tz databases can still show UTC-8 in winter.
-  const zone=date.getTime()>=Date.UTC(2026,2,8,10)?'Etc/GMT+7':'America/Vancouver';
-  return new Intl.DateTimeFormat(ui.locale,{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(date);
-}
-// A fixed key light keeps paths and facades readable throughout each phase.
-const daylight=new T.Vector3(.44,.65,.64).normalize();
-const nightSky=new T.Vector3(-.7,-.55,.46).normalize();
-const preset=dir=>({...dir,elevation:Math.asin(dir.y)/rad});
-const daySun=preset(daylight),nightSun=preset(nightSky);
-export function isDaytime(clock){return clock>='06:00'&&clock<'18:00';}
+export {positionAt,isDaytime} from './campus-sun.js';
+export const vancouverTime=date=>localISO(date).slice(11,16);
+const smooth=T.MathUtils.smoothstep;
 export const nightUniform={value:0};
 export function windowLight(mat){
   mat.onBeforeCompile=shader=>{
@@ -70,7 +58,7 @@ export function sunlight(scene,sun,ambient,sky,renderer,models,streetFog){
   Object.assign(sun.shadow.camera,{left:-46,right:46,top:46,bottom:-46,near:18,far:390});
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias=-.000076;sun.shadow.normalBias=.024;sun.shadow.autoUpdate=false;scene.add(sun.target);
-  let last=-Infinity,lastMap=null,solar=daySun,readout='';
+  let driftTime=0,last=-Infinity,lastMap=null,solar=null,readout='';
   const right=new T.Vector3(),up=new T.Vector3(),ray=new T.Vector3(),anchor=new T.Vector3();
   let shadowTime=-Infinity,shadowX=Infinity,shadowZ=Infinity;
   return function update(date,map,cam,elapsedSeconds=0){
@@ -82,37 +70,56 @@ export function sunlight(scene,sun,ambient,sky,renderer,models,streetFog){
       sun.shadow.map=null;
       last=shadowTime=-Infinity;
     }
-    const tick=Math.floor(date.getTime()/60000);
+    const tick=Math.floor(date.getTime()/125);
+    uniforms.cloudDrift.value+=Math.max(0,Math.min(1,elapsedSeconds-driftTime))*(.009+.004*Math.hypot(wx.wx,wx.wz));
+    driftTime=elapsedSeconds;
     if(tick!==last||map!==lastMap){
       last=tick;lastMap=map;
       const clock=vancouverTime(date);
-      const day=isDaytime(clock),night=day?0:1;
+      solar=positionAt(date);
+      const e=solar.elevation,day=e>=-.833;
+      const night=1-smooth(e,-5,1.2),cover=map?0:wx.cover;
+      const astro=smooth(e,-18,-12),sea=smooth(e,-12,-6),civil=smooth(e,-6,0),blue=smooth(e,0,12);
+      const warm=smooth(e,-10,-1)*(1-smooth(e,0,11));
       readout=clock+' '+(day?ui.phases.day:ui.phases.night);
-      solar=day?daySun:nightSun;
-      // Fixed sky texture and matching glass reflections, independent of the forecast.
-      const cover=day?.14:.04;
       uniforms.cloudCover.value=cover;
       updateGrove(solar,date,cover,map);
-      uniforms.top.value.set(day?'#316fae':'#101e38');
-      uniforms.horizon.value.set(day?'#bbd3e9':'#484f65');
+      const mix=(field,a,b,c,d,f)=>field.value.set(a).lerp(new T.Color(b),astro)
+        .lerp(new T.Color(c),sea).lerp(new T.Color(d),civil).lerp(new T.Color(f),blue);
+      mix(uniforms.top,'#101e38','#162844','#254671','#396795','#316fae');
+      mix(uniforms.horizon,'#484f65','#535f7e','#95849c','#edbc98','#bbd3e9');
       uniforms.warm.value.set('#f0b184');
       uniforms.sunDir.value.set(solar.x,solar.y,solar.z);
-      uniforms.sunOn.value=uniforms.coastalDay.value=day?1:0;
-      starmat.opacity=night*.46;stars.visible=!map&&!day;sky.visible=!map;
+      uniforms.twilight.value=warm;
+      uniforms.coastalWeight.value=smooth(e,-2,2)*(1-smooth(e,3,20));
+      uniforms.coastalDay.value=.04*astro+.14*sea+.36*civil+.46*blue;
+      uniforms.sunOn.value=smooth(e,-.833,.65);
+      starmat.opacity=.46*(1-smooth(e,-18,-4));stars.visible=!map&&e< -4;sky.visible=!map;
       glowMat.opacity=night*.64;
       nightUniform.value=map?0:night;
-      for(const h of headlights){h.cone.visible=!day&&!map;h.emitter.visible=!day;}
-      ambient.color.set(day?'#bfdcff':'#afcfff');
-      ambient.groundColor.set(day?'#c5a987':'#8f90ac');
-      ambient.intensity=map?2.05:day?.96:.548;
-      sun.color.set('#ffedce');
-      sun.intensity=map?1.3:day?3.65:0;
+      for(const h of headlights){h.cone.visible=!map&&night>.01;h.emitter.visible=night>.3;}
+      ambient.color.set('#afcfff').lerp(new T.Color('#bfdcff'),blue);
+      ambient.groundColor.set('#8f90ac').lerp(new T.Color('#c5a987'),civil);
+      ambient.intensity=map?2.05:.548+.028*astro+.082*sea+.236*civil+.066*blue;
+      sun.color.set('#ff9b55').lerp(new T.Color('#ffedce'),smooth(e,0,17));
+      sun.intensity=map?1.3:smooth(e,0,3)*(.72+2.93*smooth(e,0,24));
       // Changing the number of shadow slots recompiles the entire campus.
       // A zero-energy sun retains its slot but never renders depth at night.
       sun.castShadow=!map;
       sun.shadow.radius=shadowSize>=4096?2.04:shadowSize>=3072?1.58:1.22;
       streetFog.color.copy(uniforms.horizon.value);
-      streetFog.density=day?.00088:.00099;
+      streetFog.density=Math.hypot(.00088+.00011*night,wx.mist);
+      if(!map){
+        const haze=Math.max(smooth(cover,.25,1)*.84,smooth(wx.mist,.001,.009));
+        const grey=new T.Color('#303748').lerp(new T.Color('#acb7c1'),uniforms.coastalDay.value);
+        uniforms.horizon.value.lerp(grey,haze);
+        uniforms.top.value.lerp(grey,haze);
+        streetFog.color.copy(uniforms.horizon.value);
+        starmat.opacity*=1-cover;
+        ambient.intensity*=1-.24*haze;
+        sun.intensity*=1-.96*cover*cover;
+        sun.shadow.radius+=cover*1.75;
+      }
     }
     updateInlet(map,elapsedSeconds);
     updateLamps(map,nightUniform.value,cam,elapsedSeconds);

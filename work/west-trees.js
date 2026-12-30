@@ -1,16 +1,22 @@
+import {plantAt,named,shrubAt,foliageState,phaseAt} from './plants29.js'
+import {cycleKey,cycle,treeYear} from './phenology28.js'
 import * as THREE from 'three';
 import {surveyMaps} from './surface23.js';
 import {lightingBudget} from './lighting-budget.js';
 // A shared set of branching saplings. Vertex shading prevents dark leaf backs.
 function streetGrove(T){
  const roots=new Map(),hedges=new Map(),variants=[],types=[]
- let dirty=true
+ let dirty=true,stage
+ const leafState=[],tint29=new T.Color()
  function plant(x,y,z,seed){
-  roots.set(x.toFixed(2)+','+z.toFixed(2),[x,y,z,seed])
+  const m=named.get(Math.abs(Math.sin(x*.09+z*.14))<.34?'Acer rubrum':'Acer platanoides')
+  plantAt(x,z,m,'Street planting estimate')
+  roots.set(x.toFixed(2)+','+z.toFixed(2),[x,y,z,seed,m])
   dirty=true
  }
- function hedge(x,y,z,r,h,k){
-  hedges.set(x.toFixed(2)+','+z.toFixed(2),[x,y,z,r,h,k])
+ function hedge(x,y,z,r,h,k,m=shrubAt(x,z)){
+  plantAt(x,z,m)
+  hedges.set(x.toFixed(2)+','+z.toFixed(2),[x,y,z,r,h,k,m])
   dirty=true
  }
  const random=s=>()=>((s=Math.imul(1664525,s)+1013904223>>>0)/4294967296)
@@ -151,7 +157,8 @@ function streetGrove(T){
    for(const mesh of groups)mesh.visible=false
    lastX=Infinity;return
   }
-  if(!dirty&&economy===lightingBudget.economy&&(eye.x-lastX)**2+(eye.z-lastZ)**2<64)return
+  const key=cycleKey(),changed=stage!==key||dirty
+  if(!changed&&economy===lightingBudget.economy&&(eye.x-lastX)**2+(eye.z-lastZ)**2<64)return
   lastX=eye.x;lastZ=eye.z;economy=lightingBudget.economy
   if(dirty){
    dirty=false
@@ -189,12 +196,23 @@ function streetGrove(T){
    }
   }
   if(!groups.length)return
+  if(changed){
+   stage=key
+   let id=0
+   for(const list of [roots,hedges])for(const row of list.values()){
+    const [x,,z]=row,m=row.at(-1)
+    const [amount,r,g,b]=foliageState(m,x,z)
+    // Leaf sprays only, the wood remains visible on dormant saplings.
+    leafState[id]=amount>Math.abs(Math.sin(18*x+43*z))*.94
+    groups[1].setColorAt(id++,tint29.setRGB(r,g,b))
+   }
+  }
   let id=0,active=false
   for(const [x,,z]of roots.values()){
    const d=(eye.x-x)**2+(eye.z-z)**2,near=d<(economy?260**2:185000)
    const far=d>(economy?50:88)**2
    for(const mesh of groups){
-    mesh.setVisibleAt(id,near)
+    mesh.setVisibleAt(id,near&&(mesh===groups[0]||leafState[id]))
     if(near)mesh.setGeometryIdAt(id,types[id]+(far?4:0))
    }
    active||=near;id++
@@ -202,7 +220,7 @@ function streetGrove(T){
   groups[0].visible=active
   for(const [x,,z]of hedges.values()){
    const d=(eye.x-x)**2+(eye.z-z)**2,near=d<(economy?34:59)**2
-   groups[1].setVisibleAt(id,near)
+   groups[1].setVisibleAt(id,near&&leafState[id])
    if(near)groups[1].setGeometryIdAt(id,types[id]+(d>(economy?15:27)**2?4:0))
    id++
    active||=near

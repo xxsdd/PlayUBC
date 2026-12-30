@@ -1,3 +1,4 @@
+import {plants as flora,markPlant,plantAt,shrubAt,named} from './plants29.js'
 // Marine Drive, 2205 Lower Mall. Survey outlines and grade from world.json.
 // Floor counts: Testing waste management interventions in Student Housing
 // in Marine Drive Residence, UBC (study site, table 1). Roof profiles,
@@ -1000,12 +1001,15 @@ function mound(g,f,x,y,z,w,h,d,col,kind,n=7){
 // Dense leaf cutouts share the garden material. Keep the centre of the
 // quadrangle open, with planting confined to the photographed edges.
 function spray(g,f,x,y,z,r,h,seed){
+  const pt=f.p(x,y,z)
+  markPlant(g,flora.box,pt)
   for(let i=0;i<11;i++){
     const a=seed+i*2.4,c=Math.cos(a),s=Math.sin(a),k=.35+.16*(i%4);
     const tip=h*(1.13-.43*k+.07*Math.sin(seed+i));
     const p=(u,v)=>f.p(x+r*(u*c+s*v*k),y+v*tip,z+r*(u*s-c*v*k));
     g.quad([p(-.56,0),p(.56,0),p(.62,1),p(-.62,1)],['#809553','#537345','#6c8744','#9aa962'][i%4],'maple');
   }
+  g.cycle?.()
 }
 function planting(g){
   const f=frame(g,0,0);
@@ -1061,7 +1065,8 @@ function entry(f,y,width,title,wood=cedar){
   sign(title,0,y+2.705,.339,width-.18,.417,'#f6f4e6','#28383b');
 }
 function blossom(g,f,x,z,seed){
-  const y=f.grade(x,z);
+  const y=f.grade(x,z),root=f.p(x,y,z),m=named.get('Prunus x yedoensis')
+  plantAt(root[0],root[2],m,'Courtyard estimate','Yoshino cherry')
   // Branching sprays frame the pool without covering the central crossing.
   for(let i=0;i<6;i++){
     const a=i*2.4+seed,dx=Math.sin(a),dz=Math.cos(a),p=[x,y+2.32-.1*i,z];
@@ -1074,8 +1079,9 @@ function blossom(g,f,x,z,seed){
         const t=2.4*k+i,r=.62+.26*Math.cos(i+3*j+k);
         const p=(a,b)=>f.p(u+r*(Math.cos(t)*a-Math.sin(t)*b),
           h-.21+.026*k+b*(.38+.31*Math.sin(k)),v+r*(Math.sin(t)*a+Math.cos(t)*b));
+        markPlant(g,m,p(0,.5),'petalSpray',root,false)
         g.quad([p(-.67,0),p(.67,0),p(.79,1),p(-.79,1)],
-          ['#ffb8cb','#ffe0f8','#ffdee8','#ffd8e8','#fff1ff'][k%5],'maple');
+          ['#ffb8cb','#ffe0f8','#ffdee8','#ffd8e8','#fff1ff'][k%5],'maple');g.cycle?.();
       }
     }
   }

@@ -32,6 +32,11 @@ export function playerContact(scene,walker){
     for(const m of marks)m.visible=visible;
     if(!visible)return;
     const {p:[x,z],yaw}=player,walk=player.mode==='walk',sin=Math.sin(yaw),cos=Math.cos(yaw);
+    if(player.mode==='horse'){
+      const h=player.jumpHeight||0;
+      place(marks[0],x,z,yaw,1.72+h*.28,3.48+h*.24,.39/(1+h));
+      marks[1].visible=marks[2].visible=false;return;
+    }
     if(player.mode==='ferrari'){
       place(marks[0],x,z,yaw,3.15,6.42,.66);
       for(const sign of [-1,1])place(marks[sign<0?1:2],x+1.24*sign*sin,z+1.24*sign*cos,yaw,2.76,1.25,.44);

@@ -1,9 +1,10 @@
+import {dropShader} from './campus-weather.js';
 import * as T from 'three';
 
 // Water jets use the same phase and aperture centres as their wavefronts.
 // Positions are local to the surveyed plaza. The reflected camera and
 // handheld camera see the same time and geometry.
-export const ripples=`
+export const ripples=dropShader+`
       varying vec2 p;
       varying vec3 plazaPoint;
       uniform float phase,dark;
@@ -60,6 +61,7 @@ export const ripples=`
         col=mix(col,mix(vec3(.81,.91,.95),vec3(1.61,1.13,.63),dark),min(foam,.88));
         float recess=length(p-vec2(3.66,-1.32));
         if(recess<1.45)col=vec3(.021,.030,.031)*(.75-.43*dark+a*.16);
+        if(rainRate>.01)col+=vec3(.22,.26,.31)*dropRings(p,phase)*(1.-dark*.7);
         gl_FragColor=vec4(col,1.);
         #include <colorspace_fragment>
       }`;

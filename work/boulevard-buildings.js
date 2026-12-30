@@ -1,3 +1,4 @@
+import {shrubAt,plants,markPlant} from './plants29.js'
 import {foodEntryGrade} from './survey-fnh.js'
 import {eastGrade} from './east-mall23.js'
 import {engineeringDistrict} from './engineering21.js'
@@ -898,10 +899,20 @@ function mass(g,l,r,a,b,y,t,c,m='concrete'){
 function edgesOf(l,r,a,b){
   return [line([r,a],[l,a]),line([l,b],[r,b]),line([r,b],[r,a]),line([l,a],[l,b])]
 }
-export function shrub(g,u,v,R,H,k=1,y=level(g,u,v)){
+export function shrub(g,u,v,R,H,k=1,y=level(g,u,v),profile){
   const [x,z]=xy(u,v),seed=u*.34+v*.71+k,n=8
   H*=.94+.10*Math.sin(seed*2.5)
-  westGrove.hedge(x,y,z,R,H,k)
+  const m=profile||shrubAt(x,z),basePt=[x,y,z]
+  westGrove.hedge(x,y,z,R,H,k,m)
+  if(m.bud&&!m.habit.includes('groundcover')){
+   for(let j=0;j<5;j++){
+    const a=seed+j*2.4,r=R*(.4+.20*Math.cos(a)),end=[x+r*Math.cos(a),y+H*(.67+.17*Math.sin(5*a)),z+r*Math.sin(a)]
+    const joint=[x+(end[0]-x)*.53,y+H*.44,z+(end[2]-z)*.52]
+    g.beam(basePt,end,.021,.016,m.redTwig?'#ae3830':m===plants.dogwood?'#924134':'#74503b','wood')
+    g.beam(joint,[end[0]+R*.26*Math.sin(a),end[1]-.06,end[2]-R*.26*Math.cos(a)],.012,.013,m.redTwig?'#b93e32':'#79503a','wood')
+   }
+  }
+  markPlant(g,m,basePt,'leaf',basePt,false)
   // Recess the solid core beneath the fine foliage. It prevents see-through
   // holes up close and remains as a cheap silhouette beyond the leaf range.
   const ring=(r,h)=>Array.from({length:n},(_,i)=>{
@@ -915,14 +926,26 @@ export function shrub(g,u,v,R,H,k=1,y=level(g,u,v)){
     g.quad([mid[i],top[i],top[j],mid[j]],'#485f2e','boxwood')
     g.tri([top[i],peak,top[j]],'#5b7538','boxwood')
   }
+  g.cycle?.()
+  if(m.bloom)for(let j=0;j<5;j++){
+   const p=top[j],r=m.terrace?Math.min(.082,R*.16):Math.min(.125,R*.19)
+   markPlant(g,m,p,'flower',basePt,false)
+   for(let b=0;b<5;b++){
+    const a=b*1.256,d=[p[0]+Math.cos(a)*r,p[1]+r*.38,p[2]+Math.sin(a)*r]
+    g.tri([p,d,[d[0]-r*.86*Math.sin(a),p[1]+.07,d[2]+r*.86*Math.cos(a)]],'#'+m.petal,'matte')
+   }
+   g.cycle?.()
+  }
 }
 function orchard(g,u,v,k){const [x,z]=xy(u,v);westGrove.plant(x,level(g,u,v),z,k)}
 function grasses(g,u,v,k){
   const {P}=site(g),h=level(g,u,v)+.05
+  markPlant(g,plants.grass,P(u,h,v))
   for(let i=0;i<13;i++){
     const a=i*2.4+k,c=Math.cos(a),s=Math.sin(a),r=.28+.17*Math.sin(k+i),t=.36+.24*Math.sin(i+k)
     g.tri([P(u-.09*s,h,v+.09*c),P(u+c*r,h+t,v+s*r),P(u+.09*s,h,v-.09*c)],['#b6a86c','#899144','#9fa558','#778033'][i%4],'matte')
   }
+  g.cycle?.()
 }
 function entryGlass(g,r,x,y,label,w,depth=2.36){
   const {block:B,panel:Q,sign}=facade(g,r,y)

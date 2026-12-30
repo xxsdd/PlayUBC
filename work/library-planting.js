@@ -1,3 +1,5 @@
+import {plants as flora,markPlant,plantAt,shrubAt,named} from './plants29.js'
+import {bindInstances} from './beds28.js'
 import * as T from 'three';
 import {ground} from './simulation.js';
 import {plantingMask} from './campus-grounds.js';
@@ -245,6 +247,10 @@ export function gardenBeds(root){
           part.setColorAt(i,shade.setRGB(.60+tone*.61,.68+tone*.55,.81+tone*.26));
         });
         part.receiveShadow=true;part.computeBoundingSphere();root.add(part);
+        bindInstances(part,(i,x,z)=>{
+          point.set(x,0,z).applyMatrix4(root.matrixWorld)
+          return [fernPlot?flora.fern:shrubAt(point.x,point.z),point.x,point.z]
+        })
         const center=part.boundingSphere.center.clone().applyMatrix4(root.matrixWorld);
         cells.push({part,center,radius:part.boundingSphere.radius,fernPlot});
       }

@@ -1,6 +1,7 @@
 import {clamp,footHeight as ground,canWalk} from './simulation.js';
 
-export function advanceBicycle(player,dt,throttle,turn,sprint=false){
+export function advanceBicycle(player,dt,throttle,turn,sprint=false,horse=null){
+  if(player.mode==='horse'&&horse){horse.advance(player,dt,throttle,turn,sprint,sweepRide);return true;}
   if(player.mode!=='bike')return false;
   const sin=Math.sin(player.yaw),cos=Math.cos(player.yaw);
   const rise=(ground(player.p[0]+sin*3,player.p[1]+cos*3)-ground(...player.p))/3;
@@ -11,12 +12,19 @@ export function advanceBicycle(player,dt,throttle,turn,sprint=false){
   const cap=boost?cruise*1.35:Math.max(cruise,player.speed-2.5*dt);
   player.speed=clamp(player.speed+(drive-drag-(brake?7.4:0))*dt,0,cap);
   player.yaw+=turn*dt*(.78+clamp(player.speed/4,0,.70));
-  const length=player.speed*dt,step=Math.min(.28,length);
-  if(length>.0001){
-    let done=0;while(done<length-.00001){
-      const s=Math.min(step,length-done),p=[player.p[0]+Math.sin(player.yaw)*s,player.p[1]+Math.cos(player.yaw)*s];
-      if(!canWalk(p)){player.speed=0;break;}player.p=p;done+=s;
-    }
-  }
+  sweepRide(player,player.speed*dt,canWalk);
   return true;
+}
+
+// Share the bicycle's short sweeps, with signed travel for backing up.
+export function sweepRide(player,distance,fits,maxStep=.28){
+  const length=Math.abs(distance),sign=Math.sign(distance);
+  let done=0;
+  if(length>.0001)while(done<length-.00001){
+    const step=Math.min(maxStep,length-done),s=step*sign;
+    const p=[player.p[0]+Math.sin(player.yaw)*s,player.p[1]+Math.cos(player.yaw)*s];
+    if(!fits(p)){player.speed=0;break;}
+    player.p=p;done+=step;
+  }
+  return sign*done;
 }

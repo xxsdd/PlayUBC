@@ -1,3 +1,17 @@
+import {snowLevel,wetLevel} from './campus-weather.js';
+// Keep temporary and distant building surfaces continuous with their finished materials.
+function outdoorProxy(m){
+ m.onBeforeCompile=shader=>{
+   Object.assign(shader.uniforms,{snowLevel,wetLevel})
+   shader.fragmentShader='uniform float snowLevel,wetLevel;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+     float flat26=smoothstep(.79,.98,abs(inverseTransformDirection(normal,viewMatrix).y));
+     float sheen26=pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);
+     outgoingLight*=1.-flat26*wetLevel*.27;
+     outgoingLight+=vec3(.12,.15,.18)*flat26*wetLevel*sheen26;
+     outgoingLight=mix(outgoingLight,vec3(.73,.81,.91)*(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)/max(diffuseColor.rgb,vec3(.09)),snowLevel*flat26*.94);
+     #include <opaque_fragment>`)
+ }
+}
 import {BufferAttribute,BufferGeometry,DynamicDrawUsage,Vector3,Frustum,Matrix4,Sphere,Box3,Group,MeshLambertMaterial,MeshBasicMaterial,MeshDepthMaterial,RGBADepthPacking,BackSide,DoubleSide} from 'three';
 
 import {lightingBudget} from './lighting-budget.js';
@@ -144,6 +158,7 @@ export function viewScope(renderer,scene,camera,mobile=false){
   const identity=new Matrix4();
   let wallBudget,range;
   const facade=new MeshLambertMaterial({vertexColors:true,side:DoubleSide});
+  outdoorProxy(facade);
   const previous=new Vector3(Infinity,0,0),view=new Frustum(),matrix=new Matrix4();
   const parallel=renderer.extensions.has('KHR_parallel_shader_compile');
   const progressive=!!(renderer.properties?.get&&renderer.compileAsync);
@@ -327,6 +342,7 @@ export function viewScope(renderer,scene,camera,mobile=false){
         ...(bay&&!m.transparent&&m.map&&cache===previews?{map:m.map,emissiveMap:m.emissiveMap??null}:{}),
         ...(m.transparent&&m.map?.image?{map:m.map}:{}),
         transparent:m.transparent,depthWrite:m.depthWrite});
+      if(!m.transparent&&m.vertexColors&&!bay)outdoorProxy(proxy);
       proxy.forceSinglePass=true;
       cache.set(m,proxy);
     }

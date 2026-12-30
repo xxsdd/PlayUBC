@@ -1,3 +1,6 @@
+import {shrubAt,plants,resetBeds,bedAt,foliageState,stateAt} from './plants29.js'
+import {cycleKey} from './phenology28.js'
+import {cycle} from './phenology28.js'
 const clearEntries=[
   [-613,-601,-251,-240],[-557,-537,-260,-240],[-526,-509,-234,-225],[-435,-400,-331,-311],
   [-573,-554,-446,-412],[-587,-577,-420,-408],[-616,-609,-397,-383],[-517,-498,-394,-359],[-541,-535,-398,-386],
@@ -47,18 +50,26 @@ export function districtPlanting(scene,plants){
   mesh.receiveShadow=true;mesh.count=0;
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(mesh);
   const mat=new T.Object3D(),shade=new T.Color();
+  const bones=new T.InstancedMesh(new T.CylinderGeometry(.009,.022,1,4),new T.MeshLambertMaterial(),limit*4)
+  const flowers=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshLambertMaterial({flatShading:true}),limit*4)
+  const shoot=new T.Object3D()
+  for(const m of [bones,flowers]){
+    m.count=0;m.frustumCulled=false;m.setColorAt(0,shade);m.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    scene.add(m)
+  }
   // There may be no beds at spawn. Reserve the per-plant colour attribute
   // before warm-up so the first occupied block doesn't require a new shader.
   mesh.setColorAt(0,shade);
   mesh.instanceColor.setUsage(T.DynamicDrawUsage);
   plants?.add([mesh],[mesh.instanceColor]);
-  let lastX=Infinity,lastZ=Infinity,economy;
+  let lastX=Infinity,lastZ=Infinity,economy,stage;
   return (eye,map)=>{
-    mesh.visible=!map;
-    if(map||economy===lightingBudget.economy&&Math.hypot(eye.x-lastX,eye.z-lastZ)<5.5)return;
-    lastX=eye.x;lastZ=eye.z;economy=lightingBudget.economy;
+    mesh.visible=flowers.visible=bones.visible=!map;
+    const key=cycleKey()
+    if(map||stage===key&&economy===lightingBudget.economy&&Math.hypot(eye.x-lastX,eye.z-lastZ)<5.5)return;
+    stage=key;lastX=eye.x;lastZ=eye.z;economy=lightingBudget.economy;
     const radius=economy?29:46,ox=Math.floor(eye.x),oz=Math.floor(eye.z);
-    let n=0;
+    let n=0;resetBeds();flowers.count=bones.count=0;
     for(let u=-radius;u<=radius;u++)for(let v=-radius;v<=radius;v++){
       const d2=u*u+v*v;if(d2>radius*radius||n===limit)continue;
       const i=u+ox,j=v+oz,x=i+hash(i,j,7443),z=j+hash(i,j,37645);
@@ -77,12 +88,35 @@ export function districtPlanting(scene,plants){
       const erect=hash(i,j,799),reach=w*f*(garden?.81+.68*hash(i,j,781):1);
       mat.scale.set(reach*(1.-.16*erect),height*f*(garden?.59+.93*erect:.64+.58*erect),
         reach*(.77+.23*hash(i,j,782)));
+      const m=shrubAt(x,z),[growth,red,green,blue]=foliageState(m,x,z)
+      if(d2<14**2)bedAt(x,z,m)
+      if(m.habit.includes('groundcover'))mat.scale.y*=.46
+      if(m===plants.privet)mat.scale.y*=1.25
+      const flower=m.bloom?stateAt(m,x,z)[2]:0
+      const H=mat.scale.y
+      if(m.bud&&m!==plants.hosta&&d2<28**2){
+       for(let k=0;k<4;k++){
+        const yaw=a+k*2.4,L=H*(.52+.26*Math.sin(yaw*5)**2)
+        const p=.48*L*Math.sin(.25+.11*k)
+        shoot.position.set(x+p*Math.sin(yaw),mat.position.y+L*.42,z+p*Math.cos(yaw))
+        shoot.rotation.set(.25+.11*k,yaw,0,'YXZ');shoot.scale.set(f,L,f);shoot.updateMatrix()
+        bones.setMatrixAt(bones.count,shoot.matrix);bones.setColorAt(bones.count++,shade.set(m===plants.dogwood?'#9b422c':'#614935'))
+       }
+      }
+      if(flower>.025&&d2<31**2)for(let k=0;k<4;k++){
+        const yaw=a+k*1.57,R=(m===plants.hydrangea?.119:.072)*flower
+        shoot.position.set(x+reach*.29*Math.cos(yaw),mat.position.y+H*(.81+.08*Math.cos(yaw*6)),z+reach*.29*Math.sin(yaw))
+        shoot.scale.set(R,.82*R,R);shoot.updateMatrix()
+        flowers.setMatrixAt(flowers.count,shoot.matrix);flowers.setColorAt(flowers.count++,shade.set('#'+m.petal))
+      }
+      if(growth<.005)continue
+      mat.scale.multiplyScalar(growth)
       mat.rotation.set(.14*(hash(i,j,789)-.5),a,.19*(hash(i,j,731)-.5),'YXZ');mat.updateMatrix();
       mesh.setMatrixAt(n,mat.matrix);
       const hue=hash(i,j,39467);
-      if(garden)mesh.setColorAt(n++,shade.setRGB(.71+.71*hue,1.06+.62*hue,.72+.52*hue));
-      else mesh.setColorAt(n++,shade.setRGB(.72+.60*hue,.85+.43*hue,.98-.17*hue));
+      mesh.setColorAt(n++,shade.setRGB(red*(.72+.60*hue),green*(.85+.43*hue),blue*(.98-.17*hue)))
     }
+    for(const m of [flowers,bones])if(m.count)m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true
     mesh.castShadow=!economy;mesh.count=n;mesh.instanceMatrix.needsUpdate=true;
     if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
   };

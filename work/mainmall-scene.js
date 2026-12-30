@@ -1,3 +1,4 @@
+import {rainLevel} from './campus-weather.js';
 import {insetWing} from './irving19.js'
 import {applySurvey} from './surface23.js';
 import {ripples,installJets} from './piper-water.js';
@@ -40,7 +41,7 @@ export function plaque(root,rows,p,w,h,{background,ink='white',font='Arial',alig
   const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));mesh.rotation.y=Math.PI/2;mesh.position.set(...p);root.add(mesh);
 }
 function basin(root,y){
-  const uniforms={phase:{value:0},dark:{value:0}};
+  const uniforms={rainRate:rainLevel,phase:{value:0},dark:{value:0}};
   const water=new T.Mesh(new T.CircleGeometry(8.51,128),new T.ShaderMaterial({uniforms,side:T.DoubleSide,
     vertexShader:`varying vec2 p; varying vec3 plazaPoint;
       void main(){p=position.xy;plazaPoint=(modelMatrix*vec4(position,1.)).xyz;

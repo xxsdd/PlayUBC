@@ -1,3 +1,4 @@
+import {plants as flora,markPlant,plantAt,shrubAt,named} from './plants29.js'
 import {elevation,ribbon,lobbyDoors} from './survey-faces.js';
 
 // CIRS, 2260 West Mall. The Perkins&Will plans distinguish the planted
@@ -100,8 +101,9 @@ function west(g,f,top){
         for(let j=0;j<4;j++){
           const a=y+.51+j*length*.22,b=a+length*.347,p=m+s*(.27+.093*(j%2));
           const d=.787-.075*(j%2),v=.38+.054*Math.sin(7*i+11*j+3*k);
+          markPlant(g,flora.grape,at(p,a,d),'leaf',at(p,a,d),j===0&&k===0)
           g.quad([at(p-v,a,d-.227*s),at(p+v,a,d+.227*s),at(p+v+.06,b,d+.227*s+.08),at(p-v+.06,b,d-.227*s+.08)],
-            vine[(i+k+j)%4],'maple');
+            vine[(i+k+j)%4],'maple');g.cycle?.()
         }
         g.quad([at(u,t-.073,.15),at(m,t-.073,1.05),at(m,t,1.05),at(u,t,.15)],steel,'metal');
       }
@@ -162,7 +164,8 @@ function auditorium(g,r,a,b,top){
     const y=5.76+.92*Math.sin(Math.PI*u/back.L),h=1.2+.47*Math.sin(i*2.65);
     const x=.97*Math.cos(i*1.59),z=.97*Math.sin(i*1.59);
     const at=(v,r)=>back.at(u+v*x,y+r*h,d+v*z+.28*r);
-    g.quad([at(-1,0),at(1,0),at(1,1),at(-1,1)],vine[i%4],'maple');
+    markPlant(g,flora.salal,at(0,0),'leaf',at(0,0),false)
+    g.quad([at(-1,0),at(1,0),at(1,1),at(-1,1)],vine[i%4],'maple');g.cycle?.()
   }
 }
 

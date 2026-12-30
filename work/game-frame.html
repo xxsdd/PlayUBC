@@ -57,6 +57,12 @@ footer a,.credit a{color:inherit}
 .map-panel button{background:#dfebe6;font-size:12px;padding:0 8px;height:32px}
 .map-panel button:hover{background:var(--mint)}
 .map-panel input{padding:9px;border-radius:8px}
+@media(min-width:631px) and (max-width:1320px){
+ .console:not([data-pad]):not(.joining) nav:not(.duel) :is(button,label){padding-inline:clamp(3px,calc(1.6vw - 11px),9px);gap:4px}}
+@media(min-width:631px) and (max-width:1023px){
+ .console:not([data-pad]):not(.joining) nav:not(.duel) :is(button,label){font-size:12px}}
+@media(max-width:400px){
+ .console:not([data-pad]):not(.joining) nav:not(.duel) :is(button,label){min-width:0;width:10.1vw;font-size:9px}}
 @media(max-width:860px){nav kbd{display:none}nav button,nav label{padding:0 8px;gap:4px}}
 @media(max-width:630px){nav{gap:0;padding:3px}nav button,nav label{font-size:10px;flex-direction:column;gap:2px;height:48px;min-width:clamp(38px,12vw,52px);padding:0 2px}nav label small{display:none}.map-panel{max-width:60%}.status{font-size:11px}}
 
@@ -105,6 +111,7 @@ body:has(.map-panel:not([hidden])) :is(nav,#guide,.readouts,.weather){display:no
   transition:none;
 }
 #arrival.show span{opacity:1;max-height:4em;padding-bottom:.22em;transition:none}
+body:has(nav [data-id="horse"][aria-pressed="true"]) #arrival.show{transform:scale(.55);max-width:46vw}
 body:has(.map-panel:not([hidden])) #arrival,body:has(canvas[aria-busy]) #arrival{display:none}
 @media(min-width:2200px){
   #arrival:not(.show){bottom:max(32px,env(safe-area-inset-bottom));
