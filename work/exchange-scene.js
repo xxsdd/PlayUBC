@@ -4,7 +4,7 @@ import stationImage from './exchange-ground.jpg';
 import edges from './exchange-edges.json';
 import {world,ground,canWalk} from './simulation.js';
 import {box,canvasTexture,material,rng} from './landscape.js';
-import {combine,gleam,renderedHeight,streetLamp,signMaterial} from './junction.js';
+import {combine,gleam,renderedHeight,signMaterial} from './junction.js';
 import {inJunction} from './junction-art.js';
 import {turfMaterial} from './turf.js';
 import {route,ridePath,routePoint,directionAt,atRoute} from './exchange-navigation.js';
@@ -146,12 +146,8 @@ function lightPools(heads,texture){
   return new T.Mesh(geo,new T.MeshBasicMaterial({map:texture,color:'#ffcf91',transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}));
 }
 export function addExchangeRoute(scene){
-  const hardware=new T.Group(),glows=[],heads=[],halo=gleam(),group=new T.Group();
-  for(let d=112;d<ridePath.length-79;d+=d<740?30:23){
-    const verge=roadside(d,3.25),other=roadside(d,-3.4);
-    const foot=canWalk(verge)?verge:other,head=routePoint(d);
-    heads.push(streetLamp(hardware,foot,head,glows,halo,d<740?7.0:4.8));
-  }
+  const hardware=new T.Group(),heads=[],halo=gleam(),group=new T.Group();
+  // Verge lights are shared with campusLamps, including Wesbrook Mall.
   const arrows={straight:'↑',right:'→',left:'←'};
   for(const m of route.marks){
     if(m.turn==='finish')continue;
@@ -185,7 +181,7 @@ export function addExchangeRoute(scene){
       const nearest=heads.map(p=>({p,d:Math.hypot(eye.x-p[0],eye.z-p[2])})).sort((a,b)=>a.d-b.d);
       lights.forEach((l,i)=>{const [x,y,z]=nearest[i].p;l.position.set(x,y,z);l.target.position.set(x,y-6,z);});
     }
-    lights.forEach(l=>l.intensity=night*195);glows.forEach(s=>s.material.opacity=night*.56);pools.material.opacity=.29*night;
+    lights.forEach(l=>l.intensity=night*195);pools.material.opacity=.29*night;
     const [x,z]=player.p,fx=Math.sin(player.yaw),fz=Math.cos(player.yaw);
     cycleLight.intensity=!player.ride&&player.mode!=='walk'?night*25:0;
     const car=player.mode==='ferrari',nose=car?2.23:player.mode==='moto'?1.04:.55;

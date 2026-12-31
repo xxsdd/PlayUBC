@@ -1,3 +1,4 @@
+import {signalMasts,parkadeLamps} from './curbside-lamps.js';
 import {registerStreetLight} from './local-street-light.js';
 import * as T from 'three';
 import {foundation,doorGrade} from './building-foundations.js';
@@ -256,19 +257,20 @@ export function addJunction(scene){
   const group=new T.Group(),hardware=new T.Group(),glowTex=gleam(),glows=[],emitters=[],lampHeads=[];
   const signals=[0,1].map(()=>{const mats=[0,1,2].map(()=>new T.MeshBasicMaterial());mats.hand=new T.MeshBasicMaterial();return mats;});
   const signs=junction.names.map(signMaterial);
-  junction.lanes.forEach(lane=>{
+  // Keep the signal and its streetlight on one mast outside the marked
+  // carriageways and crossings. Simulation lane paths and stops stay fixed.
+  junction.lanes.forEach(original=>{
+    const lane={...original,pole:signalMasts[original.node]??original.pole};
     addPole(hardware,lane,signs[1-lane.group],signals[lane.group]);
     const p=lampPoint(lane);lampHeads.push(p);emitters.push(streetLamp(hardware,lane.pole,p,glows,glowTex,8.05));
   });
-  for(const p of junction.lamps){const h=[p[0]+.9,p[1]+.7];lampHeads.push(h);emitters.push(streetLamp(hardware,p,h,glows,glowTex,5.65));}
-  // A second pair of approach lights lets the rider travel through several pools of light.
-  for(const lane of junction.lanes){
-    const [dx,dz]=lane.forward,[x,z]=lane.pole;
-    for(const back of [28,57,87]){
-      const foot=[x-dx*back,z-dz*back],head=[foot[0]+dz*2.4,foot[1]-dx*2.4];
-      lampHeads.push(head);emitters.push(streetLamp(hardware,foot,head,glows,glowTex,7.6));
-    }
+  // Aim away from the parkade on both sides of the building.
+  for(const p of parkadeLamps){
+    const side=(p[0]*.469472+p[1]*.882948)<730?-1:1;
+    const h=[p[0]+side*.535,p[1]+side*1.007];
+    lampHeads.push(h);emitters.push(streetLamp(hardware,p,h,glows,glowTex,5.65));
   }
+  // Approach lighting is placed once in the campus verge inventory.
   combine(hardware);
   const surface=terrainSurface(lampHeads);
   group.add(hardware,roadDetails(),cycleMarkings(),buildingDetails());scene.add(surface);
