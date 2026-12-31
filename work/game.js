@@ -1,3 +1,4 @@
+import './people-pack.js';
 import {updateClimate} from './phenology28.js'
 import {updateBeds} from './beds28.js'
 import {treeCard} from './botany.js';
@@ -22,6 +23,10 @@ import {prepareOutput} from './atlas-output.js';
 import {support} from './finish-contact.js';
 import {campusRenderer} from './finish-render.js';
 import {student} from './campus-avatar.js';
+import {photoMode} from './photo-mode.js';
+import {campusPassport} from './campus-passport.js';
+import {bikeTrial} from './bike-trial.js';
+import {playTools} from './play-tools.js';
 import {playerContact} from './player-contact.js';
 import * as T from 'three';
 import ringsRoute from './rings-route.cjs';
@@ -172,7 +177,7 @@ function overview(){
   if(mapMode)message(ui.selectGround);
 }
 function act(id){
-  if(room.choosing||loadingQuality)return;
+  if(room.choosing||loadingQuality||passport.active||photo.active&&!['camera','sound'].includes(id))return;
   if(arena.prompt||arena.active&&!['camera','sound','chat'].includes(id))return;
   if(mapMode&&(id==='settings'||id==='chat'))overview();
   if(id==='settings'||id==='return'){toggleSettings();return}
@@ -415,16 +420,18 @@ for(const [name,target] of landmarks){
 }
 stage(79,ui.drawing);
 const paper=campusAtlas(app,mapNames,exchangeRide?route.points:null);
-let metresPerPixel,previousSize='';
+let metresPerPixel,previousSize='',lensRise=0,photoPixels=0;
 function resize(){
   const width=Math.max(1,app.parentElement.clientWidth),height=Math.max(1,app.parentElement.clientHeight);
-  const ratio=quality.ratio(window.devicePixelRatio,width,height);
+  const ratio=Math.max(photoPixels&&Math.min(4,Math.sqrt(photoPixels/(width*height))),quality.ratio(window.devicePixelRatio,width,height));
   const size=width+'x'+height+'@'+ratio;
   if(size!==previousSize){renderer.setDrawingBufferSize(width,height,ratio);display.resize?.();previousSize=size;}
   camera.aspect=width/height;
   if(studyView)camera.fov=2*Math.atan(Math.tan(studyView.hfov*Math.PI/360)/camera.aspect)*180/Math.PI;
   camera.updateProjectionMatrix();
-  if(studyView?.shift)camera.setViewOffset(width,height,0,-height*studyView.shift,width,height);
+  const lensShift=studyView?.shift||lensRise;
+  if(lensShift)camera.setViewOffset(width,height,0,-height*lensShift,width,height);
+  else if(camera.view)camera.clearViewOffset();
   const t=world.terrain,spanX=(t.nx-1)*t.step,spanZ=(t.nz-1)*t.step,full=Math.max(spanZ,spanX/camera.aspect)*1.02;
   atlas.left=-full*camera.aspect/2;atlas.right=-atlas.left;atlas.top=full/2;atlas.bottom=-atlas.top;atlas.zoom=atlasZoom;atlas.updateProjectionMatrix();
   const [cx,cz]=atlasFocus||[t.x+spanX/2,t.z+spanZ/2];atlas.position.set(cx,5200,cz);atlas.up.set(0,0,-1);atlas.lookAt(cx,0,cz);atlas.updateMatrixWorld();
@@ -467,6 +474,8 @@ const panelOpen=()=>supportsPopover&&document.querySelector(':popover-open');
 for(const [id,key] of bindings)if(/^[A-Z]$/.test(key))keyboard['Key'+key]=id;
 addEventListener('keydown',e=>{
   if(room.choosing||loadingQuality||firstCampusFrame)return;
+  if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&(photo.key(e)||passport.key(e))){e.preventDefault();return}
+  if(passport.active)return;
   if(e.code==='Escape'){
     if(e.repeat||e.isComposing||panelOpen())return;
     if(arena.escape()){e.preventDefault();return}
@@ -497,6 +506,7 @@ addEventListener('keydown',e=>{
     if(!e.repeat)act('sound');
     return;
   }
+  if(tools.key(e)){e.preventDefault();return}
   if(keyboard[e.code]&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();if(!e.repeat&&(!mapMode||!powered(keyboard[e.code])))act(keyboard[e.code]);return;}
   if(['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','ShiftRight'].includes(e.code)){
     if(mapMode)return;
@@ -513,7 +523,7 @@ function look(dx,dy){
 app.addEventListener('contextmenu',e=>e.preventDefault());
 const mouse=mouseLook(app,{
   enabled:!phone,turn:look,aiming:()=>arena.active,
-  playing:()=>!memorial.open&&!arena.prompt&&!mapMode&&!room.choosing&&!chat.editing&&!settingsOpen&&!loadingQuality&&
+  playing:()=>!passport.active&&!memorial.open&&!arena.prompt&&!mapMode&&!room.choosing&&!chat.editing&&!settingsOpen&&!loadingQuality&&
     !app.hasAttribute('aria-busy')&&!panelOpen()
 });
 app.addEventListener('pointerdown',e=>{
@@ -572,7 +582,8 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture'])app.addEventL
 let driveInput=0,motorImpact=0;
 function stepWalk(dt){
   driveInput=motorImpact=0;
-  if(mapMode||settingsOpen||loadingQuality||arena.prompt)return false;
+  if(mapMode||settingsOpen||loadingQuality||arena.prompt||passport.active)return false;
+  if(trial.holding){player.speed=0;return false}
   const arrows=Number(held.has('ArrowLeft'))-Number(held.has('ArrowRight'));
   if(!powered(player.mode)&&player.mode!=='horse')player.yaw+=arrows*dt*1.75;
   let forward=Number(held.has('KeyW')||held.has('ArrowUp')||boostPointer!==null)-Number(held.has('KeyS')||held.has('ArrowDown'));
@@ -676,6 +687,41 @@ onlineSlot.parentElement.addEventListener('click',()=>clockSummary.click());
 const chat=roomInput(room,app,clockSummary,()=>arena.prompt||mapMode||settingsOpen||loadingQuality||firstCampusFrame,stopInput,touch?.enter);
 const memorial=installMemorial(scene,terrain,player,()=>!firstCampusFrame&&!room.choosing&&!mapMode&&
   !chat.editing&&!settingsOpen&&!loadingQuality&&!interiors.busy&&!drone.active&&!arena.active&&!arena.prompt&&!player.ride&&!panelOpen(),stopInput);
+
+// Photo mode, the passport and the time trial share one guard: only one of them
+// opens, and never over a room choice, the map, the arena or a text field.
+const free=()=>!firstCampusFrame&&!loadingQuality&&!room.choosing&&!mapMode&&!settingsOpen&&!chat.editing&&
+  !arena.active&&!arena.prompt&&!memorial.open&&!interiors.busy&&!player.ride&&!studyView&&!panelOpen();
+const sight=new T.Vector3();
+const viewPitch=()=>interiors.room?player.pitch:Math.asin(clamp(camera.getWorldDirection(sight).y,-1,1));
+const photo=photoMode({canvas:app,camera,message,stopInput,
+  place:()=>currentName||street||'UBC Vancouver',time:()=>clockSlot?.textContent||'',
+  mayOpen:()=>free()&&!passport.active&&!trial.active,mayRise:()=>!interiors.room,
+  level(){
+    if(!thirdPerson()||interiors.room){player.pitch=0;return}
+    // The chase camera looks at a point three metres ahead of the player.
+    // Raise that point to the height of the lens.
+    const ahead=Math.hypot(camera.position.x-player.p[0]-3*Math.sin(player.yaw),camera.position.z-player.p[1]-3*Math.cos(player.yaw));
+    player.pitch=clamp(player.pitch-Math.tan(viewPitch())*ahead/2,-1.05,1.05);
+  },
+  rise(value){lensRise=value;resize()},
+  // A saved picture deserves more pixels than a moving frame.
+  fine(on){photoPixels=on?(phone?2.6e6:6e6):0;resize()},onChange:()=>{lastStatusTick=-Infinity}});
+const passport=campusPassport({places:()=>[...featuredPlaces],visited,stopInput,
+  travel:name=>{trial.cancel();return teleportPlace(name)},
+  distance:name=>dist(landmarks.get(name).pos,player.p),
+  mayOpen:()=>free()&&!photo.active&&!trial.active,onChange:()=>{lastStatusTick=-Infinity}});
+const trial=bikeTrial({scene,ground,message,mode:()=>player.mode,
+  mayStart:()=>free()&&!photo.active&&!passport.active,
+  goTo(p,lookAt){
+    if(!travelTo(p,lookAt,null,null,true))return false;
+    player.mode='bike';player.pitch=-.14;chase=true;return true;
+  },onChange(){stopInput();lastStatusTick=-Infinity}});
+const tools=playTools(document.querySelector('.readouts'),[
+  {key:'P',label:'Photo mode',icon:'camera',run:photo.toggle},
+  {key:'L',label:'Campus passport',icon:'passport',run:passport.toggle},
+  {key:'T',label:'Bike time trial',icon:'flag',run:trial.toggle}
+],()=>free()&&!photo.active&&!passport.active);
 
 app.classList.add('pointer');
 const roomLabel=count=>count===null?'':ui.online(count);
@@ -884,6 +930,8 @@ function frame(now){
     camera.position.y+=player.jumpHeight*(thirdPerson()?(rear?.13:.5):1);
     if(rear&&!thirdPerson())camera.position.y+=.32*bikes.horse.lift;
   }
+  if(photo.active)photo.update(viewPitch());
+  trial.update(now,player.p,player.yaw,dt,!mapMode);
   if(firstCampusFrame&&settleSince&&!mapMode)arena.prime();
   // Publish the new phase before windows, vegetation and vehicles sample it.
   updateClimate(westTime.date,now);updateBeds();
@@ -919,7 +967,7 @@ function frame(now){
   }
   if(now-lastStatusTick>170){
     lastStatusTick=now;
-    if(!drone.active)for(const name of featuredPlaces){if(!(overviewPosition&&Number(picker.value)>=236)&&!visited.has(name)&&dist(landmarks.get(name).pos,player.p)<(closeVisits.has(name)?7.25:24)){visited.add(name);try{localStorage.setItem('ubc.visits.v1',JSON.stringify([...visited]));}catch{}if(name!=='UBC Exchange')message(ui.visited+name);}}
+    if(!drone.active)for(const name of featuredPlaces){if(!(overviewPosition&&Number(picker.value)>=236)&&!visited.has(name)&&dist(landmarks.get(name).pos,player.p)<(closeVisits.has(name)?7.25:24)){visited.add(name);try{localStorage.setItem('ubc.visits.v1',JSON.stringify([...visited]));}catch{}if(name!=='UBC Exchange')passport.stamped(name);}}
     const guidance=exchangeRide?routeStatus(player.p)+'  |  ':'';
     if(!streetOrigin||dist(streetOrigin,player.p)>3){street=nearestStreet(player.p);streetOrigin=player.p.slice();}
     const playing=!memorial.open&&!room.choosing&&!firstCampusFrame&&!loadingQuality&&!mapMode&&!settingsOpen&&!chat.editing;
@@ -958,6 +1006,7 @@ function frame(now){
       return;
     }
   }
+  photo.painted();
   if(loadingQuality&&qualityFrame===2)stage(92,ui.lighting);
   // Avoid a single-frame flash on fast GPUs. Keep rendering and networking while it plays.
   if(loadingQuality&&qualityFrame>=3&&now-qualityStarted>=550){
@@ -1008,7 +1057,7 @@ if(display.stats.mobile)stage(92,ui.rendering);
     if(!travelTo(pos,center,null,name,true))return false;
     viewHeight=i>=180?(stops[i][5]??1.74):i===176?29:i===178?48:i===96?32:i===83?52:i===84?34:i>=55?1.74:i===1?2.64:i===14?48:i===52?39:i===35?18:i===28?5.2:2.35;overviewPosition=[1,14,19,20,28,35,52,83,84].includes(i)||i>=55?player.p.slice():null;picker.value=String(i);player.pitch=pitch;return true;
   };
-  window.addEventListener('keydown',e=>{if(!room.choosing&&!chat.editing&&!settingsOpen&&!mapMode&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.target.closest?.('input,textarea,select')&&/^Digit[0-9]$/.test(e.code))window.marineView(+e.key)});
+  window.addEventListener('keydown',e=>{if(!passport.active&&!trial.active&&!room.choosing&&!chat.editing&&!settingsOpen&&!mapMode&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.target.closest?.('input,textarea,select')&&/^Digit[0-9]$/.test(e.code))window.marineView(+e.key)});
   // Only a deliberate viewpoint selection may override the Exchange / deep-link spawn.
   picker.selectedIndex=0;
   if(new URLSearchParams(location.search).get('arena')==='1')travelTo(approach,CENTER,null,stadium,true);

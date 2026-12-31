@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {student} from './campus-avatar.js';
+import {student,outfitCount} from './campus-avatar.js';
 import {motorModel} from './motor-models.js';
 import {powered} from './motor-motion.js';
 import {playerLabel} from './player-label.js';
@@ -87,7 +87,9 @@ export function campusRoom(scene,bikes,readPose,fireworks,onClock,arena){
         root.position.set(pose.x,pose.y,pose.z);
         root.rotation.y=pose.yaw;
         scene.add(root);
-        peer={root,phase:0,mode:null};
+        // Everyone sees the same visitor in the same clothes.
+        let sum=0;for(const c of String(key))sum=(sum*31+c.charCodeAt(0))>>>0;
+        peer={root,phase:0,mode:null,outfit:sum%outfitCount};
         peers.set(key,peer);
       }
       peer.pose=pose;
@@ -144,11 +146,11 @@ export function campusRoom(scene,bikes,readPose,fireworks,onClock,arena){
           peer.motor=peer[key]??=motorModel(p.mode,false,far);
           root.add(peer.motor.root);
         }else if(horse){
-          peer.mount??=remoteHorse(support,student(true));
+          peer.mount??=remoteHorse(support,student(true,peer.outfit));
           peer.mount.reset();
           root.add(peer.mount.root);
         }else{
-          peer.avatar=bike?(peer.cyclist??=student(true)):(peer.walker??=student());
+          peer.avatar=bike?(peer.cyclist??=student(true,peer.outfit)):(peer.walker??=student(false,peer.outfit));
           root.add(peer.avatar.group);
         }
         if(bike){
