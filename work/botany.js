@@ -102,6 +102,12 @@ export function setBotany(t,batch,day){
  tint.set('#'+m.summer).multiplyScalar(1.19)
  tint.lerp(shade.setRGB(1.35,1.55,.56),m.bud?bud*.68:.19*springFlush(cycle.spring))
  tint.multiplyScalar(1-.14*cycle.dry*m.water)
+ // Vary successive trees of a single species without changing the measured
+ // phenology. The same specimen keeps its tint across all distance tiers.
+ const variation=t.leafTone??=(Math.sin(t.x*1.71+t.z*.83)*.064+Math.sin(t.z*.12-t.x*.07)*.055)
+ tint.r*=1+variation
+ tint.g*=1+variation*.46
+ tint.b*=1-variation*.67
  if(fall)tint.lerp(shade.set('#'+m.autumn).multiplyScalar(4.2),fall)
  if(dry>0)tint.setRGB(2.15,.74,.37)
  if(flower)tint.lerp(shade.set('#'+m.petal),flower)

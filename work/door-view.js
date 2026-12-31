@@ -146,12 +146,13 @@ export function doorView(renderer,outside,ground,phone){
     surface.position.z+=clearance*Math.cos(angle);
     surface.rotation.y=angle;
     const range=Math.hypot(side,depth);
-    // Adapt continuously over the approach. Distant rooms see less light
-    // under a deep canopy. Avoid a bright rectangular opening at night.
+    // Interpolate in exposure stops, using depth along the door normal.
+    // Keep the last step at unity on either side of the threshold. An
+    // oblique approach or a sidestep must not pump the room brightness.
     const shaded=['rec-north','fsc-atrium','pharm-atrium','moa-hall','chan-shun'].includes(d.room.id);
-    const recess=shaded?.48:.28;
-    const fade=T.MathUtils.smoothstep(-depth,.12,shaded?7:10);
-    surface.material.uniforms.exposure.value=room?1:1-fade*(recess+night*.15);
+    const stops=(shaded?1.13:.64)+night*.46;
+    const fade=T.MathUtils.smoothstep(-depth,.52,shaded?8.4:10.5);
+    surface.material.uniforms.exposure.value=room?1:2**(-fade*stops);
     const facing=Math.cos(heading-angle)*(-depth)-Math.sin(heading-angle)*side;
     const windows=room?.glazed&&!phone;
     surface.visible=depth<=.001&&facing> -3&&(room||range<34);

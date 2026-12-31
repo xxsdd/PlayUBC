@@ -34,12 +34,12 @@ export function tourFlight(player,world,canWalk,inside,ground){
   const allowed=p=>p[0]>terrain.x&&p[1]>terrain.z&&p[0]<terrain.x+terrain.step*(terrain.nx-1)&&
     p[1]<terrain.z+terrain.step*(terrain.nz-1);
   function advance(dt,forward,left,up,fast,doors){
-    if(doors.loading)return;
     const room=doors.room;
     const speed=(room?(fast?6.5:2.8):(fast?24:4.8))*dt/Math.max(1,Math.hypot(forward,left));
     const sn=Math.sin(player.yaw),cs=Math.cos(player.yaw);
     const x=(sn*forward+cs*left)*speed,z=(cs*forward-sn*left)*speed,y=up*dt*(room?2.65:fast?12:3.7);
     if(!x&&!y&&!z)return;
+    if(doors.loading&&doors.step?.(x,z)!==false)return;
     if(room){
       if(doors.reverse(x,z))return;
       height=room.fly(height,x,y,z);

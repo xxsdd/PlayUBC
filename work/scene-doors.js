@@ -26,7 +26,15 @@ export function sceneDoors(player,stop,notice,drone){
     loading:pending&&current.room.id,active:room?.info.id??null,at:room?.at.slice()??null});
   function discard(){
     if(!warm)return;
+    clearTimeout(warm.timer);
     warm.task.abort();warm.model?.dispose();warm=null;
+  }
+  // Retry two transient failures while the same entrance is in view. Leaving
+  // its preload radius drops the whole slot, including any scheduled retry.
+  function failure(slot,error){
+    slot.error=error;
+    const delay=[1200,4800][slot.attempt];
+    slot.retry=delay?performance.now()+delay:Infinity;
   }
   // Keep at most one room decoded and reuse its exact instance on entry.
   function prepare(walking=false,phone=false){
@@ -39,12 +47,20 @@ export function sceneDoors(player,stop,notice,drone){
       if(r<best){best=r;nearby=d}
     }
     if(warm&&nearby!==warm.d&&(nearby||distance(warm.d)>radius+5||drone?.height>14))discard();
-    if(!nearby||warm)return;
-    const task=new AbortController(),slot=warm={task,d:nearby};
+    if(!nearby||warm&&(!warm.error||performance.now()<warm.retry))return;
+    const attempt=warm?warm.attempt+1:0;
+    discard();
+    const task=new AbortController(),slot=warm={task,d:nearby,attempt};
+    slot.timer=setTimeout(()=>{
+      if(warm!==slot||slot.model)return;
+      failure(slot,Error('Entrance preload timed out'));
+      task.abort();
+    },30000);
     slot.promise=createRoom(nearby.room,task.signal).then(model=>{
       if(task.signal.aborted){model.dispose();return}
       return slot.model=model;
-    }).catch(error=>{slot.error=error});
+    }).catch(error=>{if(!task.signal.aborted)failure(slot,error)})
+      .finally(()=>clearTimeout(slot.timer));
   }
   // Both halves share an orthonormal door frame. Its origin doubles as
   // the return threshold even when the authored walking exit is off-axis.
@@ -105,24 +121,35 @@ export function sceneDoors(player,stop,notice,drone){
     }
     player.p=d.from.slice();
   }
+  function cancelEntry(task,attempt,error){
+    if(task!==pending)return;
+    clearTimeout(timeout);
+    // Stay on the outside of the threshold. Preserve the actual camera and
+    // approach vector, including a drone flying diagonally through the door.
+    const d=current;
+    pending=null;current=null;task.abort();
+    warm={task,d,attempt,cancelled:!error};
+    if(error)failure(warm,error);
+  }
   function enter(d,crossing=false){
     if(!d||current)return false;
     if(!drone?.active)stop();
     current=d;
-    const slot=warm?.d===d&&!warm.error?warm:null;
+    const slot=warm?.d===d&&!warm.error&&!warm.cancelled?warm:null;
     if(!slot)discard();
+    else clearTimeout(slot.timer);
     warm=null;
     if(slot?.model){attach(d,slot.model,crossing);return true}
     const task=pending=slot?.task??new AbortController();
     // A GLB parse already in progress cannot be interrupted like fetch.
     // Return control immediately, even if an image decoder is still busy.
-    timeout=setTimeout(()=>{if(task===pending)leave()},30000);
+    timeout=setTimeout(()=>cancelEntry(task,slot?.attempt??0,Error('Room timed out')),30000);
     (slot?.promise??createRoom(d.room,task.signal)).then(result=>{
       if(task!==pending||task.signal.aborted){result?.dispose();if(task===pending)leave();return}
       if(!result)throw slot?.error??Error('Room unavailable');
       attach(d,result,crossing);
     }).catch(error=>{
-      if(pending===task){console.warn('Interior unavailable',error);leave()}
+      if(pending===task){console.warn('Interior unavailable',error);cancelEntry(task,slot?.attempt??0,error)}
     });
     return true;
   }
@@ -133,7 +160,12 @@ export function sceneDoors(player,stop,notice,drone){
     return enter(doors.find(d=>distance(d)<3.5));
   }
   function step(dx,dz){
-    if(pending)return true;
+    if(pending){
+      const h=current.yaw;
+      if(dx*Math.sin(h)+dz*Math.cos(h)>=-1e-6)return true;
+      cancelEntry(pending,0);
+      return false;
+    }
     if(room){
       if(reverse(dx,dz))return true;
       const [x,z,h]=room.info.spawn,s=Math.sin(h),c=Math.cos(h);
@@ -158,6 +190,9 @@ export function sceneDoors(player,stop,notice,drone){
       if(dot>0&&depth<=.52+1e-6&&depth+dot>=.52-1e-6){
         const f=Math.min(1,Math.max(0,(.52-depth)/dot));
         if(Math.abs((x+dx*f)*sz-(z+dz*f)*sx)>=(drone?.active?1.14:1.3))continue;
+        // Holding forward on a failed connection must not start a request
+        // on every frame. Backing out and returning or E still retries.
+        if(warm?.d===d&&warm.error&&depth>=.52-1e-6)return true;
         player.p[0]+=dx*f;player.p[1]+=dz*f;
         return enter(d,true);
       }

@@ -144,7 +144,7 @@ function packRoom(bytes){
   assert.deepEqual(inspectGLB(result),before);
   return result.length<bytes.length?result:bytes;
 }
-module.exports={packRoom};
+module.exports={packRoom,decode,encode};
 if(require.main===module){
   const {read,dir}=require('./scenes.cjs');
   const write=process.argv.includes('--write');

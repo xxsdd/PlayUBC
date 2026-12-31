@@ -298,6 +298,11 @@ export function campusGroundShader(shader){
       vec3 turfHue=mix(vec3(1.16,1.02,.79),vec3(.83,1.11,1.07),lush);
       float tracks=sin(south.x*1.41+coarse*.34);
       diffuseColor.rgb*=mix(vec3(1.),turfHue*(.88+.23*moss+.043*tracks),lawnArea*finish38);
+      // Soil and stray blades at the grass / concrete seam. Use the existing
+      // metre-scale noise and filtered coverage, keeping paint and curbs clear.
+      float verge=4.*lawnArea*(1.-lawnArea)*finish38*(1.-paintCover)*smoothstep(.04,.42,mineralArea);
+      vec3 margin=mix(vec3(.69,.55,.39),vec3(.54,.79,.43),smoothstep(.27,.68,moss+.13*(coarse-.5)));
+      diffuseColor.rgb*=mix(vec3(1.),margin,verge*(.34+.56*coarse));
       float patina=smoothstep(.28,.87,.54*coarse+.46*moss)*(.19+.81*darkMargin);
       vec3 tarnish=vec3(.36,.31,.238)*patina;
       diffuseColor.rgb*=1.+finish38*(1.-paintCover)*mineralArea*

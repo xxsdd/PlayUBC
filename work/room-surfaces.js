@@ -24,13 +24,31 @@ function relief(kind){
       }
     }
   }
-  if(kind==='cloth'||kind==='oak'){
+  if(kind==='oak'){
+    // A continuous cut through growth rings with irregular spacing.
+    // All frequencies wrap at the tile boundary. Bake once on CPU to
+    // retain a single filtered lookup for pigment, pores and roughness.
+    const phase=2*Math.PI/side;
+    const bands=new Float32Array(side),curvature=new Float32Array(side);
+    for(let x=0;x<side;x++){
+      bands[x]=phase*x*23+1.24*Math.sin(phase*x*3)+.57*Math.sin(phase*x*7);
+      curvature[x]=Math.sin(phase*x*2);
+    }
     for(let y=0;y<side;y++){
-      const row=kind==='cloth'?Math.sin(Math.PI*y/3.2):1.3*Math.sin(2*Math.PI*y/side);
+      const drift=1.16*Math.sin(phase*y)+.27*Math.sin(phase*y*3);
+      const arch=.9*Math.cos(phase*y);
+      for(let x=0;x<side;x++){
+        const i=y*side+x,ring=bands[x]+drift+heights[i]*.67;
+        const grain=Math.sin(ring+arch*curvature[x]);
+        heights[i]=.72*heights[i]+.31*grain-.16*(grain*grain-.5)+.12*Math.cos(phase*x*3+drift*.4);
+      }
+    }
+  }else if(kind==='cloth'){
+    for(let y=0;y<side;y++){
+      const row=Math.sin(Math.PI*y/3.2);
       for(let x=0;x<side;x++){
         const i=y*side+x;
-        heights[i]+=kind==='cloth'?.26*Math.cos(Math.PI*(x+y)/2)*row:
-          .23*Math.sin(2*Math.PI*x/8+row+heights[i]*1.5);
+        heights[i]+=.26*Math.cos(Math.PI*(x+y)/2)*row;
       }
     }
   }
@@ -55,7 +73,7 @@ function profile(material){
   if(!material?.isMeshStandardMaterial||material.transparent||material.normalMap||material.bumpMap||
      material.emissiveMap||material.emissive?.getHex())return;
   const name=material.name.toLowerCase();
-  if(/wood|oak|birch|maple|timber|walnut|cedar/.test(name))return ['oak',2.38,.37,.094,.36];
+  if(/wood|oak|birch|maple|timber|walnut|cedar/.test(name))return ['oak',2.38,.37,.086,.58];
   if(/steel|metal|alumini?um|bronze/.test(name))return ['metal',6,.63,.046,.115];
   if(/rug|cloth|leather|upholstery|fabric|carpet|textile/.test(name))return ['cloth',2.2,2.2,.16,.37];
   if(/marble|polish|porcelain|tiled deck/.test(name))return ['stone',1.05,1.05,.025,.066];
@@ -80,7 +98,9 @@ const tint=`
   vec2 sampleAt=metre*roomFinishParams.xy;
   if(roomFinishParams.x>2.3&&roomFinishParams.y<.5){
     float layer=dot(roomPoint,aRoom);
-    sampleAt+=vec2(.17,.39)*floor(layer*2.+.5);
+    sampleAt+=vec2(.17,.39)*floor(layer*4.+.5);
+    // Offset neighbouring cuts gently without creating a hard seam.
+    sampleAt.x+=.047*metre.y+.028*metre.x;
   }
   vec4 grainSample=texture2D(roomGrain,sampleAt);
   diffuseColor.rgb*=1.+(grainSample.a-.5)*roomFinishParams.w;

@@ -50,8 +50,8 @@ function student([x,z,yaw,edge,seed,action],id){
   const koerner=id==='koerner-library';
   const desk=koerner?.77:padded.has(id)?.7715:.795;
   const gap=(edge-z)/Math.cos(yaw);
-  const actor=visitor(seed,coffee?'queue':'table');
-  const {group}=actor,bones=group.skeleton.bones,[body,head]=bones;
+  const {group,rig:{bones,body:fit,leg,grip,packed}}=visitor(seed,coffee?'sip':'table');
+  const [body,head]=bones;
   group.position.set(x,0,z);
   group.rotation.y=yaw;
   // The shadow map contains only the static room. A moving hand should
@@ -60,13 +60,17 @@ function student([x,z,yaw,edge,seed,action],id){
   const hand=new T.Vector3(),axis=new T.Vector3(),bend=new T.Vector3();
   const workstation=koerner||id==='macleod-hall'||
     (id==='ikb-chapman'&&x<0)||(id==='brock-south'&&z<1);
-  const forward=coffee?.147:koerner?.061:.012;
+  const forward=koerner?(packed?.03:.061):.012;
   const lean=koerner?.172:typing?.085:.136;
   // The computer labs have a separate keyboard close to the leading edge.
   // Koerner's input devices are 14 cm further back than Chapman's.
-  const keyDepth=koerner?.294:workstation?.155:.221;
+  const keyDepth=(koerner?.294:workstation?.155:.221)-(packed?.037:0);
   const keyHeight=workstation?.078:.073;
-  const handHeight=desk+(typing?keyHeight:id==='esc-commons'?.099:.088);
+  // The packed hand curls below the wrist. Leave room for the fingertips
+  // on top of the key caps, including the downward stroke.
+  const fingerDrop=fit.shoulder.x>.175?.113:.099;
+  const handHeight=desk+(packed?fingerDrop+(typing?.023:.009):
+    typing?keyHeight:id==='esc-commons'?.099:.088);
   const phase=seed*2.51+z*.561;
   function aim(bone,to,length){
     axis.subVectors(to,bone.position);
@@ -87,38 +91,41 @@ function student([x,z,yaw,edge,seed,action],id){
     fore.position.y=Math.max(fore.position.y,desk+.093);
     fore.position.x=side*Math.min(.344,side*fore.position.x);
     aim(arm,fore.position,.301);
-    aim(fore,hand,.301);
-    if(!holding)fore.rotateY(-side*pi*.5);
+    aim(fore,hand,holding&&packed?.25:.301);
+    if(!holding){
+      // Roll relative to the horizontal keyboard, not the shoulder yaw.
+      fore.rotation.set(-pi/2-Math.asin(axis.y),Math.atan2(axis.x,axis.z),0,'YXZ');
+      fore.rotateY(-side*pi/2);
+    }
   }
   return {group,pose(t){
     const time=t+phase,breath=Math.sin(time*1.84);
-    actor.step(time,0,1,0);
     const sip=coffee?T.MathUtils.smoothstep(Math.sin(time*.65),.52,.972):0;
     const glance=T.MathUtils.smoothstep(Math.sin(.54*time+seed),.79,1)*(1-sip);
-    // In queue mode the student wears a backpack. Sit further forward
-    // only in chairs with sufficient measured clearance.
     body.position.set(.004*breath,height+.087,forward);
     body.rotation.x=lean+.009*breath-.065*glance;
-    head.position.set(0,.625,.015).applyQuaternion(body.quaternion).add(body.position);
+    head.position.copy(fit.neck).applyQuaternion(body.quaternion).add(body.position);
     head.rotation.set((typing?.269:coffee?.17:.6)+.019*breath-.151*glance-.13*sip,
       (.047*Math.sin(1.67*time)+glance*(seed%2?.34:-.33))*(1-sip),.027*breath);
     for(let j=0;j<2;j++){
       const k=2+j*5,side=j*2-1;
       const hip=bones[k],knee=bones[k+1],foot=bones[k+2],arm=bones[k+3],fore=bones[k+4];
-      hip.position.copy(body.position);hip.position.x+=side*.091;
-      knee.position.set(side*.11,koerner?.487:.523,body.position.z+.403);
+      hip.position.copy(body.position);hip.position.x+=side*fit.socket;
+      knee.position.set(side*.11,koerner?(packed?.453:.487):.523,body.position.z+.403);
       foot.position.set(side*.12,.087,knee.position.z+.062*side);
-      aim(hip,knee.position,.422);aim(knee,foot.position,.422);
-      arm.position.set(side*(seed%2?.177:.188),.407,0).applyQuaternion(body.quaternion).add(body.position);
+      aim(hip,knee.position,leg);aim(knee,foot.position,leg);
+      arm.position.copy(fit.shoulder).setX(side*fit.shoulder.x).applyQuaternion(body.quaternion).add(body.position);
       if(coffee&&j){
         const cup=bones[12];
-        hand.set(.011,-.128,.164).add(head.position);
-        cup.position.set(.125,desk+.105,gap+.063).lerp(hand,sip);
+        hand.set(.011,-.128,packed?.187:.164).add(head.position);
+        cup.position.set(.125,desk+.090,gap+.091).lerp(hand,sip);
         cup.rotation.set(-.49*sip,0,0);
-        hand.copy(cup.position);hand.x+=.053;
+        // The packed sleeve ends at the wrist, 25 cm along the hand bind.
+        if(grip)hand.copy(grip).applyQuaternion(cup.quaternion).add(cup.position);
+        else hand.copy(cup.position).setX(cup.position.x+.061+.028*sip);
       }else{
         const motion=Math.sin(time*(typing?10.2:1.9)+side*1.8);
-        hand.set(side*(typing?.092:.143)+.015*motion,
+        hand.set(side*(typing?.105:.143)+.015*motion,
           handHeight+(typing?.005:.004)*motion,gap+(typing?keyDepth:.173)+.012*breath);
       }
       reach(arm,fore,side,coffee&&j===1);

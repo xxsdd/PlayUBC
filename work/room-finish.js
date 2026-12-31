@@ -126,11 +126,15 @@ float contact(vec3 p,vec3 n){
       vec3 v=positionAt(coord+delta*float(k))-p;
       float d2=dot(v,v);
       float angle=dot(n,v)*inversesqrt(d2+.000025);
-      sum+=max(0.,angle-.084)*max(0.,1.-d2/(radius*radius));
+      // Keep the short-range occlusion of a foot or a chair leg. A
+      // distant surface inside the spiral contributes much less than
+      // one touching the receiver, even when both subtend the same angle.
+      float falloff=max(0.,1.-d2/(radius*radius));
+      sum+=max(0.,angle-.084)*falloff*falloff;
     }
     dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
   }
-  return max(.42,1.-sum*.154);
+  return max(.43,1.-sum*.193);
 }
 void main(){
   vec3 p=positionAt(coord);
@@ -173,15 +177,22 @@ void main(){
   #endif
   #ifdef HAS_BAKE
     vec3 mask=texture2D(visibility,clamp(uv,0.,1.)).rgb;
-    float nearBase=indoors*(1.-smoothstep(.013,.57,abs(world.y)));
-    float shade=1.-.81*mask.r*nearBase;
+    // Apply the static footprint at the receiver, fading rapidly up
+    // chair legs. Shape the penumbra without crushing the dark core.
+    float nearBase=indoors*(1.-smoothstep(.013,.34,abs(world.y)));
+    float blocked=clamp(mask.r*nearBase,0.,1.);
+    float shade=1.-blocked*(1.29-.49*blocked);
     vec3 direct=floorMask*mask.g*vec3(1.66,1.34,.89);
     #ifdef DAYLIGHT
       float sunlight=indoors*throughGlass(world,wn)*(1.-discontinuity);
       direct=max(direct,sunlight*vec3(2.24,1.87,1.35));
     #endif
-    c*=shade*(1.+floorMask*mask.b*.47+daylightLevel*direct);
-    ao=mix(ao,sqrt(ao),floorMask);
+    // Window light already has its own shadow test. Avoid multiplying
+    // the direct term by a second deep shadow around a support.
+    c*=shade*(1.+floorMask*mask.b*.47)+daylightLevel*direct*(1.-blocked*.58);
+    // Only soften depth occlusion where the bake already shadows the
+    // floor. Moving feet and bags still get contact on clean tiles.
+    ao=mix(ao,1.,.56*floorMask*blocked);
   #endif
   c*=ao;
   #ifdef HAS_MIRROR
@@ -197,11 +208,15 @@ void main(){
         a*=1.-smoothstep(1.42,1.52,abs(world.x));
       #endif
       float fresnel=pow(1.-clamp(dot(n,normalize(-p)),0.,1.),3.);
+      #ifdef HAS_BAKE
+        a*=1.-blocked*.88;
+      #endif
       c=mix(c,min(spec,vec3(2.3)),a*(.26+fresnel)*floorMask*ao);
     }
   #endif
-  // Smooth highlight shoulder in scene-linear colour, one output transfer.
-  c=max(vec3(0.),c-vec3(.008))*1.18;
+  // Retain shadow detail on dark carpets and trusses. A flat black
+  // cutoff would erase the contact detail and sharpen the doorway edge.
+  c=max(c*.72,c-vec3(.008))*1.18;
   c=c*(1.+.15*c)/(.94+.73*c);
   c*=1.-.19*dot(coord-.5,coord-.5);
   gl_FragColor=vec4(c,1.);
@@ -276,7 +291,11 @@ export function roomFinish(info,bake,tier,renderer,room,probes){
     if(mirror&&output)material.uniforms.gloss.value=0;
     if(mirror&&!output){
       material.uniforms.gloss.value=0;
-      if(camera.getWorldDirection(direction).y<Math.sin(camera.fov*Math.PI/360)){
+      // At the threshold the outer pass has no floor capture. Match
+      // that response and skip the invisible draw while crossing.
+      const entry=info.spawn?T.MathUtils.smoothstep(
+        Math.hypot(camera.position.x-info.spawn[0],camera.position.z-info.spawn[1]),.42,2.15):1;
+      if(entry>0&&camera.getWorldDirection(direction).y<Math.sin(camera.fov*Math.PI/360)){
         const mw=Math.ceil(w*.42),mh=Math.ceil(h*.42);
         if(lastView.equals(camera.matrixWorld)&&lastProjection.equals(camera.projectionMatrix)&&
             mirror.width===mw&&mirror.height===mh){
@@ -290,10 +309,7 @@ export function roomFinish(info,bake,tier,renderer,room,probes){
           material.uniforms.gloss.value=values.gloss;
         }
       }
-      if(info.spawn){
-        const [x,z]=info.spawn;
-        material.uniforms.gloss.value*=T.MathUtils.smoothstep(Math.hypot(camera.position.x-x,camera.position.z-z),0,1.8);
-      }
+      material.uniforms.gloss.value*=entry;
     }
     renderer.setRenderTarget(view);
     if(backdrop)backdrop();

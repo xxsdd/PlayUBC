@@ -75,6 +75,14 @@ async function boot(desktop,mobile){
     // The image loader otherwise reaches the network only after synchronous
     // world generation. Match Three's CORS mode so the same request is reused.
     for(const path of bundle.ground){
+      if(!light&&typeof Image==='function'&&Image.prototype.decode){
+        // A preload alone leaves synchronous decode work on WebGL's first
+        // texSubImage2D. Decode in parallel with generation, never block play.
+        const image=new Image();
+        image.crossOrigin='anonymous';image.decoding='async';image.src=path;
+        image.decode().catch(()=>{});
+        continue;
+      }
       const link=document.createElement('link');
       link.rel='preload';link.as='image';link.crossOrigin='anonymous';link.href=path;
       document.head.appendChild(link);

@@ -82,6 +82,15 @@ test('a graded view reaches full brightness at the sill without repeated resizin
   assert.equal(draw(10).picture.value.image.width,1280);
   assert.equal(draw(14).picture.value.image.width,1280);
   assert.equal(draw(.04).exposure.value,1);
+  for(night of [0,.5,1]){
+    let last=draw(.5).exposure.value;
+    assert.equal(last,1);
+    for(let i=6;i<=90;i++){
+      const exposure=draw(i*.1).exposure.value;
+      assert.ok(exposure<=last&&exposure>0&&last-exposure<.025);
+      last=exposure;
+    }
+  }
   view.hide();assert.equal(view.graded,false);
 });
 

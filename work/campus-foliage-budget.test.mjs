@@ -26,7 +26,13 @@ test('Geography keeps tree coverage and switches detail under sustained pressure
     let triangles=0,trees=0;
     for(const group of batches){
       trees+=group[0].count;
-      for(const m of group)triangles+=m.count*(m.geometry.index?.count??m.geometry.attributes.position.count)/3;
+      for(const m of group){
+        triangles+=m.count*(m.geometry.index?.count??m.geometry.attributes.position.count)/3;
+        if(!m.count)continue;
+        for(const a of [m.instanceMatrix,m.instanceColor,...Object.values(m.geometry.attributes).filter(a=>a.isInstancedBufferAttribute)]){
+          assert.deepEqual(a.updateRanges,[{start:0,count:m.count*a.itemSize}]);
+        }
+      }
     }
     return {triangles,trees};
   }

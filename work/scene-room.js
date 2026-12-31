@@ -4,6 +4,7 @@ import {inspectGLB,move,maxBytes} from './scene-format.mjs';
 import {handheldHDR,lightingBudget} from './lighting-budget.js';
 import {isPhone} from './quality.mjs';
 import {compactRoomAttributes} from './mobile-attributes.js';
+import {compactMobileGym} from './mobile-gym.js';
 import {bakeIndex,roomFinish,roomPacing,roomTier,roomVolume} from './room-finish.js';
 import {addRoomDetails} from './room-details.js';
 import {addRoomSurfaces,prepareRoomSurfaces} from './room-surfaces.js';
@@ -84,10 +85,8 @@ function parseRoomModel(loader,data,signal,mobile){
 
 // Read directly into the final allocation. In particular, never collect a
 // second full copy of a decompressed room on a memory-constrained device.
-async function downloadRoom(info,signal){
-  const entry=globalThis.__ubcRoomPacks?.[info.sha256];
-  const options={signal,credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'};
-  if(Array.isArray(entry)&&/^\/game\/[a-f0-9]{24}\.bin$/.test(entry[0])&&
+async function fetchPacked(entry,options){
+  if(Array.isArray(entry)&&typeof entry[0]==='string'&&/^\/game\/[a-f0-9]{24}\.bin$/.test(entry[0])&&
      Number.isSafeInteger(entry[1])&&entry[1]>=32&&entry[1]<=maxBytes&&typeof DecompressionStream==='function'){
     try{
       const res=await fetch(entry[0],options);
@@ -108,21 +107,35 @@ async function downloadRoom(info,signal){
       }
     }catch{
       // A stale tab may be missing an asset after a subsequent Pages deploy.
-      signal?.throwIfAborted();
+      options.signal?.throwIfAborted();
     }
   }
+  options.signal?.throwIfAborted();
+}
+
+async function downloadRoom(info,signal,mobile){
+  const options={signal,credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'};
+  // Select only derivatives of this reviewed model. The Studio catalog can
+  // point at a newer revision than the currently cached Pages document.
+  const small=mobile&&globalThis.__ubcMobileRoomPacks?.[info.sha256];
+  if(Array.isArray(small)&&typeof small[2]==='string'&&/^[a-f0-9]{64}$/.test(small[2])){
+    const data=await fetchPacked(small,options);
+    if(data)return {data,digest:small[2]};
+  }
+  const data=await fetchPacked(globalThis.__ubcRoomPacks?.[info.sha256],options);
+  if(data)return {data,digest:info.sha256};
   signal?.throwIfAborted();
   const url='https://raw.githubusercontent.com/xxsdd/PlayUBC/'+info.revision+'/scenes/'+info.id+'/room.glb';
   const res=await fetch(url,options);
   if(!res.ok||Number(res.headers.get('content-length'))>maxBytes)throw Error('Scene download unavailable');
-  return new Uint8Array(await res.arrayBuffer());
+  return {data:new Uint8Array(await res.arrayBuffer()),digest:info.sha256};
 }
 
 // Return only the scene. Retaining the GLTF parser also retains the raw GLB,
 // the backing buffer copies, material dependencies and source texture cache.
 async function loadModel(info,signal,mobile,detailed){
   signal?.throwIfAborted();
-  let data;
+  let data,digest=info.sha256;
   if(info.embedded){
     if(Uint8Array.fromBase64)data=Uint8Array.fromBase64(info.embedded);
     else{
@@ -131,12 +144,12 @@ async function loadModel(info,signal,mobile,detailed){
       for(let i=0;i<raw.length;i++)data[i]=raw.charCodeAt(i);
     }
   }else{
-    data=await downloadRoom(info,signal);
+    ({data,digest}=await downloadRoom(info,signal,mobile));
   }
   signal?.throwIfAborted();
   inspectGLB(data);
   const hash=await crypto.subtle.digest('SHA-256',data);
-  if(Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('')!==info.sha256)throw Error('Unexpected scene digest');
+  if(Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('')!==digest)throw Error('Unexpected scene digest');
   signal?.throwIfAborted();
   const manager=new T.LoadingManager();
   manager.setURLModifier(url=>{if(!url.startsWith('blob:'))throw Error('Embedded images only');return url});
@@ -168,6 +181,7 @@ export async function createRoom(info,signal){
   const pace=roomPacing();
   const detailed=roomTier(mobile,lightingBudget,true)===2;
   const {model,bake,glazed,probes}=await loadModel(info,signal,mobile,detailed);
+  if(mobile&&info.id==='rec-north'&&!signal?.aborted)compactMobileGym(model);
   if(detailed&&!signal?.aborted)await prepareRoomSurfaces(model,signal);
   const water=roomWater(info,model,mobile);
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.06,320);

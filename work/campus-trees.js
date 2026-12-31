@@ -39,6 +39,14 @@ import {residenceTreeY} from './exchange-residence.js';
 import surveys from './campus-tree-survey.json';
 
 const up=new T.Vector3(0,1,0);
+// Only the live prefix of a batch is populated. A hidden batch may have
+// skipped its last upload, so replace (rather than append) the dirty range.
+function publishTrees(attribute,count){
+  if(!attribute)return;
+  attribute.clearUpdateRanges();
+  attribute.addUpdateRange(0,count*attribute.itemSize);
+  attribute.needsUpdate=true;
+}
 // 1 deciduous, 2 fir, 3 evergreen broadleaf, 4 spreading broadleaf,
 // 5 library oak, 6 hanging conifer, 7 open pine, 8 small spreading, 9 upright.
 const typicalCrownBase=[0,.40,.23,.40,.32,.32,.19,.39,.34,.44];
@@ -819,13 +827,14 @@ export function campusTrees(scene,plants){
   foot.frustumCulled=false;foot.userData.noAutoCast=true;scene.add(foot);
   function treeFeet(near,eye){
     let index=0;
-    const contact=(x,z,radius,bias)=>{
+    const contact=(x,z,radius,bias,aspect=.91,rot=0)=>{
       // Reuse the same fan as surveyed trees, following the local bank.
       // Keep the ground in its own coordinates, even on a sloped verge.
       const y=ground(x,z)+bias;
-      let px=x+radius,pz=z,py=ground(px,pz)+bias;
+      const u=radius*Math.cos(rot),v=radius*Math.sin(rot);
+      let px=x+u,pz=z+v,py=ground(px,pz)+bias;
       for(let j=0;j<fan;j++){
-        const [a,b]=circle[j+1],qx=x+a*radius,qz=z+b*radius*.91,qy=ground(qx,qz)+bias;
+        const [a,b]=circle[j+1],qx=x+a*u-b*v*aspect,qz=z+a*v+b*u*aspect,qy=ground(qx,qz)+bias;
         const o=9*(index*fan+j);
         positions[o]=x;positions[o+1]=y;positions[o+2]=z;
         positions[o+3]=px;positions[o+4]=py;positions[o+5]=pz;
@@ -851,7 +860,11 @@ export function campusTrees(scene,plants){
       const radius=girth?Math.max(.60,Math.min(3.54,.39+girth*2.82)):
         Math.max(.55,Math.min(3.45,t.width*t.h*(t.kind===2?.14:.11)));
       const bias=t.oak?.024:.058;
-      contact(t.x,t.z,radius,bias);
+      // Turn the dappled patch with each specimen and follow its measured
+      // crown. Fade the last few metres so an entire row doesn't pop on.
+      const crown=t.oak??t;
+      const aspect=crown.major&&crown.minor?Math.max(.72,Math.min(1,crown.minor/crown.major)):.91;
+      contact(t.x,t.z,radius*(1.-T.MathUtils.smoothstep(t.ds,73**2,85**2)),bias,aspect,t.angle);
     }
     geo.setDrawRange(0,index*fan*3);
     geo.attributes.position.clearUpdateRanges();
@@ -931,10 +944,14 @@ export function campusTrees(scene,plants){
       for(const m of s.meshes)m.setMatrixAt(s.count,matrix);s.count++;
     }
     for(const s of sets.values()){
-      if(s.count&&s.shift)s.shift.needsUpdate=true;
-      if(s.count){if(s.stem)s.stem.needsUpdate=true;s.bio.needsUpdate=true;}
-      if(s.count)for(const m of s.meshes)m.instanceColor.needsUpdate=true;
-      for(const m of s.meshes){m.visible=s.count>0;m.count=s.count;m.userData.nearCount=s.nearCount;if(s.count)m.instanceMatrix.needsUpdate=true;}
+      const n=s.count;
+      if(n){
+        publishTrees(s.shift,n);publishTrees(s.stem,n);publishTrees(s.bio,n);
+      }
+      for(const m of s.meshes){
+        m.visible=n>0;m.count=n;m.userData.nearCount=s.nearCount;
+        if(n){publishTrees(m.instanceColor,n);publishTrees(m.instanceMatrix,n)}
+      }
     }
   };
 }

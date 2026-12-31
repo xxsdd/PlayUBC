@@ -88,7 +88,12 @@ async function gameBundle(entry,light,write=save){
           if(webp.length<data.length){data=webp;format='webp'}
         }
         const url=write(data,format);
-        if(['ground.jpg','turf-mask.png','paving-mask.png'].includes(path.basename(file)))ground.add(url);
+        // Hide the large first-walk uploads behind campus construction. These
+        // exact URLs are always used by the first desktop scene. Phones keep
+        // their shorter preload list so images don't compete with the models.
+        if(['ground.jpg','turf-mask.png','paving-mask.png'].includes(name)||
+           !light&&['campus-canopies.png','campus-people.jpg','glass-heights.png','fir-silhouette.png',
+             'fir-bough.png','campus-leafy-twig.png','campus-occlusion.png'].includes(name))ground.add(url);
         return {contents:url,loader:'text'};
       });
     }}]
@@ -108,12 +113,15 @@ async function manifest(catalog,light){
 }
 // The Studio catalog can change without a Pages deploy. Only an exact model
 // digest can select a local copy, even if a contributor reused a room ID.
-function roomPacks(rooms,write=save){
+function roomPacks(rooms,write=save,mobile=false){
   const packs={};
   for(const {id,sha256} of rooms){
     const data=fs.readFileSync(path.join(__dirname,'../../scenes',id,'room.glb'));
     if(crypto.createHash('sha256').update(data).digest('hex')!==sha256)throw Error('Room changed during build: '+id);
-    packs[sha256]=[compressed(data,write),data.length];
+    if(mobile){
+      const phone=require('../../tools/pack-mobile-room.cjs').packMobileRoom(data);
+      packs[sha256]=[compressed(phone,write),phone.length,crypto.createHash('sha256').update(phone).digest('hex')];
+    }else packs[sha256]=[compressed(data,write),data.length];
   }
   return packs;
 }
@@ -130,7 +138,7 @@ function online(surfaces,desktop,mobile){
   }
   const boot=renderTemplate('cloudflare/boot.js');
   const rooms=require('../../tools/scenes.cjs').catalog(false,process.env.GITHUB_SHA||'main');
-  return '<script>'+audioManifest(save)+'globalThis.__ubcRoomPacks='+JSON.stringify(roomPacks(rooms))+';globalThis.__playUBCRooms='+JSON.stringify(rooms).replaceAll('<','\\u003c')+';globalThis.__ubcSurfaces23='+JSON.stringify(surfaces)+';('+boot+')('+JSON.stringify(desktop)+','+JSON.stringify(mobile)+')</script>';
+  return '<script>'+audioManifest(save)+'globalThis.__ubcRoomPacks='+JSON.stringify(roomPacks(rooms))+';globalThis.__ubcMobileRoomPacks='+JSON.stringify(roomPacks(rooms,save,true))+';globalThis.__playUBCRooms='+JSON.stringify(rooms).replaceAll('<','\\u003c')+';globalThis.__ubcSurfaces23='+JSON.stringify(surfaces)+';('+boot+')('+JSON.stringify(desktop)+','+JSON.stringify(mobile)+')</script>';
 }
 // Keep the offline sheet self-contained, but serve it once by content hash
 // on Pages. It is requested only when the touch adapter paints an icon.
