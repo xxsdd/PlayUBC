@@ -1,3 +1,4 @@
+import lampSites from './curbside-lamps.js';
 import {terracePlanting} from './terrace-planting.js'
 import {banks} from './terrace-flora.js'
 import {plants as flora,markPlant,plantAt,shrubAt,named} from './plants29.js'
@@ -465,21 +466,19 @@ function trolleyLoop(g){
       }
     }
   }
-  for(let t=8;t<r.L;t+=26){
-    const y=wireY(t)
-    for(const d of [4.13,-18.66]){
-      const base=ground(t,d)
-      B(t,base+3.96,d,.163,8.03,.163,night)
-      B(t,base+.22,d,.31,.47,.31,night)
-      B(t,base+5.32,d+(d>0?-1:1),.085,.096,2.07,silver)
-      B(t,base+5.232,d+(d>0?-2:2),.51,.099,.62,night)
-      B(t,base+5.16,d+(d>0?-2:2),.43,.046,.56,'#fff2cc','light')
-      B(t+.47,base+4.19,d,.856,1.54,.059,'#173761')
-      for(const side of [-1,1])g.sign('UBC',P(t+.47,base+4.13,d+.038*side),.68,.41,r.angle+(side<0?Math.PI:0),'#e4ecef','#173761')
-    }
-    wire(P(t,y+.22,4.13),P(t,y+.22,-18.66))
+  // The boulevard lamps double as suspension posts for the trolley wires.
+  const anchors=lampSites.filter(p=>p[4]===3)
+  const [x0,z0]=r.at(0),[x1,z1]=r.at(1)
+  for(let i=0;i<anchors.length;i+=2){
+    const [ax,az]=anchors[i],[bx,bz]=anchors[i+1]
+    const t=((ax+bx)*.5-x0)*(x1-x0)+((az+bz)*.5-z0)*(z1-z0)
+    if(t<0||t>r.L)continue
+    const y=wireY(t),a=[ax,y+.22,az],b=[bx,y+.22,bz]
+    wire(a,b)
     for(const side of [-1,1]){
-      wire(contact(t,side),P(t,y+.22,1.55+side*.343),.053)
+      const point=contact(t,side),dx=bx-ax,dz=bz-az
+      const u=((point[0]-ax)*dx+(point[2]-az)*dz)/(dx*dx+dz*dz)
+      wire(point,[ax+dx*u,y+.22,az+dz*u],.053)
       B(t,y+.06,1.55+side*.343,.22,.073,.092,night)
     }
   }
