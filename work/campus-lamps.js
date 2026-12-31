@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {ground,canWalk} from './simulation.js';
-import lampSites from './campus-lamp-sites.json';
+import {lampModel} from './lamp-models.js';
+import lampSites from './curbside-lamps.js';
 import {architecturalFixtures} from './library-scene.js';
 import {localStreetLighting} from './local-street-light.js';
 
@@ -51,22 +52,23 @@ function lampHalos(scene,fixtures){
 }
 
 export function campusLamps(scene,poolMaterial){
-  // Inferred verge placements, tested against all crossing routes, tree trunks
-  // and water offline in bake-campus-lamps.py. Recheck terrain on load.
-  // Move three poles clear of the new Kenny stairs and hospital link.
-  const changes=new Map([['-130.67,236.25',[-127.196,241.107,2.0602,3.9]],
-    ['-492.83,434.05',[-494.79,423.468,2.061,3.9]],
-    ['-457.38,430.59',[-467.037,430.932,2.062,3.9]],
-    ['201.33,354.12',[210.34,364.94,-1.072,6.6]]]);
-  const lamps=lampSites.map(p=>changes.get(p[0]+','+p[1])??p).filter(([x,z])=>canWalk([x,z]));
-  const dummy=new T.Object3D(),metal=new T.MeshStandardMaterial({color:'#565e5b',roughness:.70});
-  const housing=new T.MeshStandardMaterial({color:'#414a48',roughness:.64});
+  // [world x, world z, yaw towards road, optical height, optional reference ID].
+  // Both sides of a Mall station must remain clear if terrain changes.
+  const lamps=[];
+  for(let i=0;i<lampSites.length;i++){
+    const p=lampSites[i];
+    if(p[4]===1||p[4]===3){
+      const opposite=lampSites[++i];
+      if(canWalk(p.slice(0,2))&&canWalk(opposite.slice(0,2)))lamps.push(p,opposite);
+    }else if(canWalk(p.slice(0,2)))lamps.push(p);
+  }
+  const dummy=new T.Object3D(),metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.70});
   const emitter=new T.MeshStandardMaterial({color:'#d5cec0',emissive:0xffdfaa,emissiveIntensity:0});
   // The ideal point approximation can be just centimetres from the
   // hardware. Roll off the singular hot spot on painted parts only. The
   // luminous lens, nearby trees and every daylight pass remain unaffected.
   const lampPower={value:0};
-  for(const coating of [metal,housing])coating.onBeforeCompile=shader=>{
+  metal.onBeforeCompile=shader=>{
     shader.uniforms.lampPower28=lampPower;
     shader.fragmentShader='uniform float lampPower28;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       float paintPeak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
@@ -74,14 +76,12 @@ export function campusLamps(scene,poolMaterial){
       outgoingLight*=mix(1.,(.14+paintKnee/(1.+2.8*paintKnee))/max(.14,paintPeak),lampPower28);
       #include <opaque_fragment>`);
   };
-  function inst(geometry,material){const mesh=new T.InstancedMesh(geometry,material,lamps.length);scene.add(mesh);return mesh;}
-  const posts=inst(new T.CylinderGeometry(.075,.125,1,8),metal),arms=inst(new T.BoxGeometry(),metal);
-  const heads=inst(new T.BoxGeometry(),housing),glass=inst(new T.BoxGeometry(),emitter);
-  const bases=inst(new T.CylinderGeometry(.153,.175,.22,12),housing);
-  const collars=inst(new T.CylinderGeometry(.113,.128,.24,14),metal);
-  const trims=inst(new T.CylinderGeometry(.101,.111,.075,14),housing);
-  const hardware=[bases,posts,arms,heads,collars,trims];
-  for(const m of hardware)m.receiveShadow=true;
+  const batches=[],hardware=[],groups=new Map();
+  function inst(geometry,material,ids=null){
+    const mesh=new T.InstancedMesh(geometry,material,ids?ids.length:lamps.length);
+    mesh.frustumCulled=false;scene.add(mesh);batches.push({mesh,ids});
+    return mesh;
+  }
   const groundShade=inst(new T.PlaneGeometry(1.35,1.35).rotateX(-Math.PI/2),
     new T.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,
       vertexShader:`varying vec2 st;void main(){st=uv-.5;
@@ -100,22 +100,20 @@ export function campusLamps(scene,poolMaterial){
     const x=.882948*u+.469472*v,z=-.469472*u+.882948*v;
     fixtures.push({x,z,y:ground(x,z)+h,height:h,energy,road:false});
   }
-  function part(mesh,i,x,y,z,a,sx,sy,sz){dummy.position.set(x,y,z);dummy.rotation.set(0,a,0);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);}
   for(const [i,l] of lamps.entries()){
-    const [x,z,a,height]=l,y=ground(x,z),dx=Math.sin(a),dz=Math.cos(a),reach=height>5?1.7:.63;
-    part(posts,i,x,y+height/2,z,0,1,height,1);
-    part(bases,i,x,y+.094,z,0,1,1,1);
-    part(collars,i,x,y+.27,z,0,1,1,1);
-    part(trims,i,x,y+height-.247,z,0,1,1,1);
+    const [x,z,a,height,type=0]=l,y=ground(x,z),dx=Math.sin(a),dz=Math.cos(a);
+    const key=type+'/'+height;
+    if(!groups.has(key))groups.set(key,{...lampModel(type,height,metal,emitter),ids:[]});
+    const {ids,sources}=groups.get(key);
+    ids.push(i);
     dummy.rotation.set(-Math.atan(ground(x,z+.5)-ground(x,z-.5)),0,Math.atan(ground(x+.5,z)-ground(x-.5,z)));
     dummy.position.set(x,y+.021,z);dummy.scale.setScalar(1);dummy.updateMatrix();
     groundShade.setMatrixAt(i,dummy.matrix);
-    part(arms,i,x+dx*reach/2,y+height-.07,z+dz*reach/2,a,.09,.11,reach);
-    part(heads,i,x+dx*reach,y+height-.07,z+dz*reach,a,.48,.15,.83);
-    part(glass,i,x+dx*reach,y+height-.166,z+dz*reach,a,.43,.074,.73);
-    const aim=height>5?1.85:.94;
-    fixtures.push({x:x+dx*reach,y:y+height-.22,z:z+dz*reach,dx,dz,height,road:true,aim,
-      energy:height>5?113:height>4?49:37});
+    for(const src of sources){
+      fixtures.push({x:x+dx*src.z,y:y+src.y-.045,z:z+dz*src.z,dx,dz,
+        height:src.y,road:true,aim:src.aim,energy:src.energy});
+    }
+    const {z:reach,aim}=sources[0];
     const cx=x+dx*(reach+aim),cz=z+dz*(reach+aim),span=height>5?25:height>4?19:16;
     // Share one 5x5 terrain lattice across each decal's 32 triangles.
     for(let row=0;row<=4;row++)for(let col=0;col<=4;col++){
@@ -136,26 +134,37 @@ export function campusLamps(scene,poolMaterial){
   const pools=new T.Mesh(g,distant);pools.userData.lightPool=true;pools.renderOrder=1;scene.add(pools);
   // Batch the hardware but only submit nearby poles. A padded range prevents
   // rebuilding or uploading the matrices on every frame of a bicycle ride.
-  const batches=[...hardware,glass,groundShade].map(mesh=>{
-    mesh.frustumCulled=false;
-    return {mesh,original:mesh.instanceMatrix.array.slice()};
-  });
+  for(const {parts,ids} of groups.values()){
+    for(const [geometry,material] of parts){
+      const mesh=inst(geometry,material,ids);
+      if(material!==emitter){mesh.receiveShadow=true;hardware.push(mesh);}
+      ids.forEach((id,i)=>{
+        const [x,z,a]=lamps[id];
+        dummy.position.set(x,ground(x,z),z);dummy.rotation.set(0,a,0);dummy.updateMatrix();
+        mesh.setMatrixAt(i,dummy.matrix);
+      });
+    }
+  }
+  for(const b of batches)b.original=b.mesh.instanceMatrix.array.slice();
+  const visible=new Uint8Array(lamps.length);
   let lastX=Infinity,lastZ=Infinity;
   function nearby(eye){
     if((eye.x-lastX)**2+(eye.z-lastZ)**2<16**2)return;
     lastX=eye.x;lastZ=eye.z;
-    let count=0,n=0;
+    let n=0;
     for(let i=0;i<lamps.length;i++){
       const [x,z]=lamps[i],d=(x-lastX)**2+(z-lastZ)**2;
-      if(d>290**2)continue;
-      for(const {mesh,original} of batches){
-        const target=mesh.instanceMatrix.array;
-        for(let j=0;j<16;j++)target[count*16+j]=original[i*16+j];
-      }
-      count++;
+      visible[i]=d<=290**2;
       if(d<=210**2)for(let j=0;j<96;j++)g.index.array[n++]=indices[i*96+j];
     }
-    for(const {mesh} of batches){
+    for(const {mesh,ids,original} of batches){
+      const target=mesh.instanceMatrix.array;
+      let count=0;
+      for(let i=0;i<original.length/16;i++){
+        if(!visible[ids?ids[i]:i])continue;
+        for(let j=0;j<16;j++)target[count*16+j]=original[i*16+j];
+        count++;
+      }
       mesh.count=count;
       mesh.instanceMatrix.clearUpdateRanges();
       if(count)mesh.instanceMatrix.addUpdateRange(0,count*16);
@@ -168,7 +177,7 @@ export function campusLamps(scene,poolMaterial){
   const updateLocal=localStreetLighting(scene,fixtures),halos=lampHalos(scene,fixtures);
   return (map,night,eye,time)=>{
     if(!map)nearby(eye);
-    for(const {mesh} of batches)mesh.visible=!map;
+    for(const {mesh} of batches)mesh.visible=!map&&mesh.count>0;
     for(const m of hardware)m.castShadow=!map&&night<.012;
     lampPower.value=map?0:night;
     updateLocal(map,night,eye,time);
