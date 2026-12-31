@@ -17,32 +17,45 @@ export function northFlags(mask,x,y){
   return mask.flags?mask.flags[p]:classify(mask.data,p*4);
 }
 
-export function readNorthMask(texture){
-  const image=texture.image,{width,height}=image;
-  const phone=!!globalThis.__ubcMobile;
+// Both surveys arrive during play on a slow connection. Publish only a
+// complete raster, but give input and rendering time between strips.
+async function readSurvey(image,cover){
+  const {width,height}=image;
+  if(image.decode)await image.decode().catch(()=>{});
   const canvas=document.createElement('canvas');
   canvas.width=width;
-  canvas.height=phone?Math.min(128,height):height;
+  canvas.height=Math.min(128,height);
   try{
-    const ctx=canvas.getContext('2d',{willReadFrequently:phone});
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
     if(!ctx)return;
-    if(!phone){
-      ctx.drawImage(image,0,0);
-      return ctx.getImageData(0,0,width,height);
-    }
-    // Read strips from the original PNG before shrinking the shader image.
-    // A full-size canvas plus its RGBA readback would cost almost 28 MiB.
-    const flags=new Uint8Array(width*height);
+    const pixels=new Uint8Array(width*height);
+    let start=performance.now();
     for(let y=0;y<height;y+=canvas.height){
+      if(y&&performance.now()-start>=3){
+        if(globalThis.scheduler?.yield)await globalThis.scheduler.yield();
+        else await new Promise(resolve=>setTimeout(resolve,0));
+        start=performance.now();
+      }
       const h=Math.min(canvas.height,height-y);
       ctx.clearRect(0,0,width,h);
       ctx.drawImage(image,0,y,width,h,0,0,width,h);
       const {data}=ctx.getImageData(0,0,width,h);
-      for(let i=0,p=y*width;i<data.length;i+=4)flags[p++]=classify(data,i);
+      for(let i=0,p=y*width;i<data.length;i+=4)pixels[p++]=cover?classify(data,i):data[i];
     }
-    return {width,height,flags};
+    return pixels;
   }finally{
     canvas.width=canvas.height=1;
-    if(phone)fitPhoneTexture(texture,1024);
   }
+}
+
+export async function readNorthMask(texture){
+  const {image}=texture;
+  const flags=await readSurvey(image,true);
+  if(globalThis.__ubcMobile)fitPhoneTexture(texture,1024);
+  if(flags)return {width:image.width,height:image.height,flags};
+}
+
+export async function readLandMask(image){
+  const data=await readSurvey(image,false);
+  if(data)return {width:image.width,height:image.height,data};
 }

@@ -1,7 +1,7 @@
 import {snowLevel} from './campus-weather.js';
 import * as T from 'three';
 import {fitPhoneTexture} from './phone-textures.js';
-import {readNorthMask,northFlags,NO_GRASS,LAWN} from './north-mask.js';
+import {readNorthMask,readLandMask,northFlags,NO_GRASS,LAWN} from './north-mask.js';
 import {finishQuality} from './lighting-budget.js';
 import {surveyMaps,trackSurvey,markSurvey} from './surface23.js';
 import {materialScan} from './scan-materials.js';
@@ -93,16 +93,26 @@ export function corridorGrassAt(x,z){
 export function campusGroundShader(shader){
   shader.uniforms.groundQuality=finishQuality;
   if(!maps){
-    const loader=new T.TextureLoader(),land=loader.load(habitatURI,t=>{
-      // The red channel stores categorical IDs. Never average two land types.
-      fitPhoneTexture(t,1024,true);
-      bindPavingLand(t.image);
-    });
-    land.minFilter=land.magFilter=T.NearestFilter;land.generateMipmaps=false;
-    const corridor=loader.load(corridorURI,t=>{
-      coverPixels=readNorthMask(t);
-      bindPavingRaster(coverPixels);
-    });
+    const loader=new T.TextureLoader(),images=new T.ImageLoader();
+    // The shader only uses the red channel. Keep PNG row order and the
+    // same flip as TextureLoader, including on non-aligned mobile widths.
+    const land=new T.DataTexture(null,1,1,T.RedFormat);
+    land.flipY=true;
+    images.loadAsync(habitatURI).then(async image=>{
+      const source={image};
+      fitPhoneTexture(source,1024,true);
+      const raster=await readLandMask(source.image);
+      if(!raster)return;
+      bindPavingLand(raster);
+      land.image=raster;land.needsUpdate=true;
+    }).catch(e=>console.warn('Land survey unavailable',e));
+    const corridor=new T.Texture();
+    images.loadAsync(corridorURI).then(async image=>{
+      const source={image};
+      const survey=await readNorthMask(source);
+      if(survey){coverPixels=survey;bindPavingRaster(survey)}
+      corridor.image=source.image;corridor.needsUpdate=true;
+    }).catch(e=>console.warn('Corridor survey unavailable',e));
     corridor.anisotropy=globalThis.__ubcMobile?2:8;
     const contact=loader.load(occlusionURI,t=>fillGroundLights(t,world.terrain,world.trees));
     contact.colorSpace=T.NoColorSpace;contact.anisotropy=2;

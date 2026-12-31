@@ -136,29 +136,52 @@ function bedSurface(chips,fallen){
   };
   return mat;
 }
-function dressBeds(root,inBed,cells,material){
+function* dressBeds(root,inBed,cells,material){
   const grid=new Map(),p=new T.Vector3();
   const height=(u,v)=>{
     p.set(u,0,v).applyMatrix4(root.matrixWorld);
     return ground(p.x,p.z);
   };
-  function tile(x,z,n){
-    let occupied=0;
-    for(let j=0;j<n;j++)for(let i=0;i<n;i++)if(inBed(x+i,z+j))occupied++;
-    if(!occupied)return;
+  // One nibble per 2×2 quadrant, in the same X-major order as the
+  // subdivisions below. A partial tile always splits, regardless of slope.
+  function quadrant(x,z){
+    return +inBed(x,z) | inBed(x,z+1)<<1 | inBed(x+1,z)<<2 | inBed(x+1,z+1)<<3;
+  }
+  function tile(x,z,n,bits){
+    if(!bits)return;
+    if(n===4&&bits!==0xffff){
+      tile(x,z,2,bits&15);tile(x,z+2,2,bits>>4&15);
+      tile(x+2,z,2,bits>>8&15);tile(x+2,z+2,2,bits>>12);
+      return;
+    }
+    if(n===2&&bits!==15){
+      if(bits&1)tile(x,z,1,1);
+      if(bits&2)tile(x,z+1,1,1);
+      if(bits&4)tile(x+1,z,1,1);
+      if(bits&8)tile(x+1,z+1,1,1);
+      return;
+    }
     const u=x/5-86,v=z/5-525,w=n/5;
     const y=height(u+w/2,v+w/2);
     const a=height(u,v),b=height(u+w,v),c=height(u,v+w),d=height(u+w,v+w);
-    // Split further at an irregular boundary or a change in slope.
-    if(n>1&&(occupied<n*n||Math.abs((a+b+c+d)/4-y)>.008)){
-      for(const i of [0,n/2])for(const j of [0,n/2])tile(x+i,z+j,n/2);
+    // Only a full tile needs the five terrain samples before splitting.
+    if(n>1&&Math.abs((a+b+c+d)/4-y)>.008){
+      const half=n/2,full=n===4?15:1;
+      tile(x,z,half,full);tile(x,z+half,half,full);
+      tile(x+half,z,half,full);tile(x+half,z+half,half,full);
       return;
     }
     const key=Math.floor(u/24)+','+Math.floor(v/24);
     if(!grid.has(key))grid.set(key,[]);
     grid.get(key).push([u+w/2,v+w/2,w,y,a,b,c,d]);
   }
-  for(let y=900;y<1680;y+=4)for(let x=170;x<1110;x+=4)tile(x,y,4);
+  for(let y=900;y<1680;y+=4){
+    for(let x=170;x<1110;x+=4){
+      const bits=quadrant(x,y) | quadrant(x,y+2)<<4 | quadrant(x+2,y)<<8 | quadrant(x+2,y+2)<<12;
+      if(bits)tile(x,y,4,bits);
+    }
+    yield;
+  }
   const m=new T.Matrix4();
   for(const rows of grid.values()){
     const geometry=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);
@@ -174,6 +197,7 @@ function dressBeds(root,inBed,cells,material){
     part.computeBoundingSphere();root.add(part);
     const center=part.boundingSphere.center.clone().applyMatrix4(root.matrixWorld);
     cells.push({part,center,radius:part.boundingSphere.radius,soil:true});
+    yield;
   }
 }
 export function gardenBeds(root){
@@ -184,23 +208,13 @@ export function gardenBeds(root){
       '#include <normal_fragment_begin>\nnormal=normalize(normal+mat3(viewMatrix)*vec3(0.,1.24,0.));');
   };
   const chips=surveyMaps('mulch'),fallen=surveyMaps('litter');
-  let ready=false,soilReady=false,soilDrawn=false;
-  if(chips&&fallen)Promise.all([chips.ready,fallen.ready]).then(ok=>{soilReady=ok.every(Boolean);});
-  return position=>{
-    const mask=plantingMask();if(!mask)return;
-    const inBed=(x,y)=>!!(northFlags(mask,x,y)&BED);
-    if(soilReady&&!soilDrawn){
-      soilDrawn=true;root.updateMatrixWorld(true);
-      dressBeds(root,inBed,cells,bedSurface(chips,fallen));
-    }
-    if(!ready){
-      ready=true;
-      const obj=new T.Object3D(),point=new T.Vector3(),shade=new T.Color();
-      let seed=4707;
-      const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
-      root.updateMatrixWorld(true);
-      const grid=new Map();
-      for(let v=-342;v< -191;v++)for(let u=-48;u<134;u++){
+  function* placeShrubs(inBed){
+    const obj=new T.Object3D(),point=new T.Vector3(),shade=new T.Color();
+    let seed=4707;
+    const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+    const grid=new Map();
+    for(let v=-342;v< -191;v++){
+      for(let u=-48;u<134;u++){
         const a=u+random(),b=v+random();
         const x=Math.floor((a+86)*5),y=Math.floor((b+525)*5);
         if(!inBed(x,y)||!inBed(x+2,y)||!inBed(x-2,y)||!inBed(x,y+2)||!inBed(x,y-2))continue;
@@ -237,22 +251,53 @@ export function gardenBeds(root){
           grid.get(key).push([a,base-.035,b,w,w*(.65+.16*cluster+random()*.5),random()*6.28,random()]);
         }
       }
-      for(const [key,rows] of grid){
-        if(!rows.length)continue;
-        const fernPlot=key.endsWith('f');
-        const part=new T.InstancedMesh(fernPlot?leaves:g,fernPlot?green:mat,rows.length);
-        rows.forEach(([u,y,v,w,h,angle,tone],i)=>{
-          obj.position.set(u,y,v);obj.scale.set(w,h,w);obj.rotation.y=angle;obj.updateMatrix();
-          part.setMatrixAt(i,obj.matrix);
-          part.setColorAt(i,shade.setRGB(.60+tone*.61,.68+tone*.55,.81+tone*.26));
-        });
-        part.receiveShadow=true;part.computeBoundingSphere();root.add(part);
-        bindInstances(part,(i,x,z)=>{
-          point.set(x,0,z).applyMatrix4(root.matrixWorld)
-          return [fernPlot?flora.fern:shrubAt(point.x,point.z),point.x,point.z]
-        })
-        const center=part.boundingSphere.center.clone().applyMatrix4(root.matrixWorld);
-        cells.push({part,center,radius:part.boundingSphere.radius,fernPlot});
+      if((v+342)%4===3)yield;
+    }
+    for(const [key,rows] of grid){
+      if(!rows.length)continue;
+      const fernPlot=key.endsWith('f');
+      const part=new T.InstancedMesh(fernPlot?leaves:g,fernPlot?green:mat,rows.length);
+      rows.forEach(([u,y,v,w,h,angle,tone],i)=>{
+        obj.position.set(u,y,v);obj.scale.set(w,h,w);obj.rotation.y=angle;obj.updateMatrix();
+        part.setMatrixAt(i,obj.matrix);
+        part.setColorAt(i,shade.setRGB(.60+tone*.61,.68+tone*.55,.81+tone*.26));
+      });
+      part.receiveShadow=true;
+      // bindInstances computes the bounding sphere before seasonal scaling.
+      bindInstances(part,(i,x,z)=>{
+        point.set(x,0,z).applyMatrix4(root.matrixWorld)
+        return [fernPlot?flora.fern:shrubAt(point.x,point.z),point.x,point.z]
+      })
+      root.add(part);
+      const center=part.boundingSphere.center.clone().applyMatrix4(root.matrixWorld);
+      cells.push({part,center,radius:part.boundingSphere.radius,fernPlot});
+      yield;
+    }
+  }
+  let soilReady=false,soilDrawn=false,started=false;
+  if(chips&&fallen)Promise.all([chips.ready,fallen.ready]).then(ok=>{soilReady=ok.every(Boolean);});
+  // Resume only while this district is active. A yield is a short scanline
+  // or one completed mesh, never a partially populated instance buffer.
+  const jobs=[];
+  return position=>{
+    if(!started||(soilReady&&!soilDrawn)){
+      const mask=plantingMask();if(!mask)return;
+      const inBed=(x,y)=>!!(northFlags(mask,x,y)&BED);
+      root.updateWorldMatrix(true,false);
+      if(soilReady&&!soilDrawn){
+        soilDrawn=true;
+        jobs.push(dressBeds(root,inBed,cells,bedSurface(chips,fallen)));
+      }
+      if(!started){
+        started=true;
+        jobs.push(placeShrubs(inBed));
+      }
+    }
+    if(jobs.length){
+      const deadline=performance.now()+2;
+      for(let i=0;i<32&&jobs.length;i++){
+        if(jobs[0].next().done)jobs.shift();
+        if(performance.now()>=deadline)break;
       }
     }
     for(const {part,center,radius,fernPlot,soil} of cells){

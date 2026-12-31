@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {RedFormat} from 'three';
 import {tideField} from './shore-tide.js';
-import {northFlags,readNorthMask,NO_GRASS,LAWN,MULCH,PAVED,LEAF_GRASS,BED,SLAB} from './north-mask.js';
+import {northFlags,readNorthMask,readLandMask,NO_GRASS,LAWN,MULCH,PAVED,LEAF_GRASS,BED,SLAB} from './north-mask.js';
 
 function fixture(t){
   const canvases=[],reads=[];
@@ -38,7 +38,18 @@ function fixture(t){
   return {canvases,reads};
 }
 
-test('north survey keeps every original grass, bed, litter and paving cutoff across strip boundaries',t=>{
+test('land survey keeps exact red IDs in source order across unaligned rows and partial strips',async t=>{
+  const {reads,canvases}=fixture(t);
+  const width=113,height=265;
+  const data=Uint8ClampedArray.from({length:width*height*4},(_,i)=>i%251);
+  const pack=await readLandMask({width,height,data});
+  assert.deepEqual(reads,[[0,128],[128,128],[256,9]]);
+  assert.equal(pack.width,width);assert.equal(pack.height,height);
+  assert.deepEqual(pack.data,Uint8Array.from(data.filter((_,i)=>i%4===0)));
+  assert.equal(canvases[0].height,1);
+});
+
+test('north survey keeps every original grass, bed, litter and paving cutoff across strip boundaries',async t=>{
   const {reads}=fixture(t);
   const pixels=[];
   for(const a of [0,57,58,107,108,127,128,227,228,255])
@@ -46,11 +57,13 @@ test('north survey keeps every original grass, bed, litter and paving cutoff acr
       for(const g of [0,1,24,25,200,201,240,241,255])
         for(const b of [0,1,22,23,24,25,47,48,255])pixels.push(r,g,b,a);
   const image={width:27,height:300,data:new Uint8ClampedArray(pixels)},texture={image};
-  const full=readNorthMask(texture);
+  const full=await readNorthMask(texture);
   assert.equal(texture.image,image);
   globalThis.__ubcMobile=true;
-  const compact=readNorthMask(texture);
-  assert.deepEqual(reads,[[0,300],[0,128],[128,128],[256,44]]);
+  const compact=await readNorthMask(texture);
+  const strips=[[0,128],[128,128],[256,44]];
+  assert.deepEqual(reads,[...strips,...strips]);
+  assert.equal(full.flags.byteLength,pixels.length/4);
   assert.equal(compact.flags.byteLength,pixels.length/4);
   assert.equal(compact.data,undefined);
   for(let p=0;p<compact.flags.length;p++){
@@ -58,6 +71,7 @@ test('north survey keeps every original grass, bed, litter and paving cutoff acr
     const r=pixels[i],g=pixels[i+1],b=pixels[i+2],a=pixels[i+3];
     const f=northFlags(compact,x,y);
     assert.equal(f,northFlags(full,x,y));
+    assert.equal(f,northFlags(image,x,y));
     assert.equal(f&NO_GRASS?false:f&LAWN?true:undefined,g+b>24||a<128?false:r>200?true:undefined);
     assert.equal(Boolean(f&MULCH),a<58&&r+g+b<23);
     assert.equal(Boolean(f&BED),a<108&&r+g+b<48);
@@ -67,7 +81,7 @@ test('north survey keeps every original grass, bed, litter and paving cutoff acr
   }
 });
 
-test('mobile separates the original 20 cm mask from the downsized GPU image',t=>{
+test('mobile separates the original 20 cm mask from the downsized GPU image',async t=>{
   const {reads,canvases}=fixture(t);
   globalThis.__ubcMobile=true;
   const png=readFileSync(new URL('./north-cover.png',import.meta.url));
@@ -75,7 +89,7 @@ test('mobile separates the original 20 cm mask from the downsized GPU image',t=>
   const data=new Uint8ClampedArray(width*height*4);
   data.set([0,255,0,255],data.length-4);
   const texture={image:{width,height,data}};
-  const mask=readNorthMask(texture);
+  const mask=await readNorthMask(texture);
   assert.deepEqual([mask.width,mask.height],[1340,2710]);
   assert.equal(mask.flags.byteLength,width*height);
   assert.ok(northFlags(mask,width-1,height-1)&SLAB);

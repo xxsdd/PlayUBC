@@ -358,21 +358,36 @@ function environment(renderer,scene){
   const source=new T.DataTexture(data,width,height,T.RGBAFormat,T.FloatType);
   source.mapping=T.EquirectangularReflectionMapping;
   source.colorSpace=T.LinearSRGBColorSpace;
-  const pm=new T.PMREMGenerator(renderer);
   const cache=[null,null];
-  let current;
+  let pm;
+  renderer.domElement.addEventListener('webglcontextrestored',()=>{
+    // Restored targets have no PMREM pixels, even if the sky is unchanged.
+    for(const saved of cache)if(saved){
+      if(scene.environment===saved.target.texture)scene.environment=null;
+      saved.target.dispose();
+    }
+    cache.fill(null);
+    source.dispose();
+    pm?.dispose();
+    pm=null;
+  });
+  // Compare against the last bake, so sub-threshold clock ticks accumulate.
+  // A .0015 chord is under 1/16 of a 256-wide equirectangular texel.
+  const close=(a,b)=>Math.abs(a-b)<=.002;
+  const sameColour=(a,b)=>close(a.r,b.r)&&close(a.g,b.g)&&close(a.b,b.b);
   const radiance=new T.Color(),nadir=new T.Color();
   return (s,night)=>{
     const {sunDir,top,horizon,cloudCover,twilight,sunOn}=s;
     const dir=sunDir.value,day=1-night,cloud=cloudCover.value;
     const phase=night>.5?1:0;
     const saved=cache[phase];
-    if(saved&&saved.x===dir.x&&saved.y===dir.y&&saved.z===dir.z&&saved.cloud===cloud&&
-       saved.day===day&&saved.rim===twilight.value&&saved.on===sunOn.value&&
-       saved.top.equals(top.value)&&saved.horizon.equals(horizon.value)){
-      if(saved!==current||!scene.environment){
-        scene.environment=saved.target.texture;scene.environmentIntensity=saved.gain;current=saved;
-      }
+    const directional=day!==0||sunOn.value!==0||twilight.value!==0;
+    scene.environmentIntensity=.108+.322*day+.08*twilight.value;
+    if(saved&&saved.rooms===!!night&&saved.directional===directional&&
+       (!directional||saved.dir.distanceToSquared(dir)<=.0015*.0015)&&
+       close(saved.cloud,cloud)&&close(saved.day,day)&&close(saved.rim,twilight.value)&&close(saved.on,sunOn.value)&&
+       sameColour(saved.top,top.value)&&sameColour(saved.horizon,horizon.value)){
+      scene.environment=saved.target.texture;
       return;
     }
     nadir.setRGB(.14,.16,.105).multiplyScalar(.07+.93*day);
@@ -403,12 +418,12 @@ function environment(renderer,scene){
       }
     }
     source.needsUpdate=true;
+    pm??=new T.PMREMGenerator(renderer);
     const next=pm.fromEquirectangular(source,saved?.target);
     if(saved&&saved.target!==next)saved.target.dispose();
     scene.environment=next.texture;
-    scene.environmentIntensity=.108+.322*day+.08*twilight.value;
-    current=cache[phase]={x:dir.x,y:dir.y,z:dir.z,day,cloud,rim:twilight.value,on:sunOn.value,
-      top:top.value.clone(),horizon:horizon.value.clone(),target:next,gain:scene.environmentIntensity};
+    cache[phase]={dir:dir.clone(),directional,rooms:!!night,day,cloud,rim:twilight.value,on:sunOn.value,
+      top:top.value.clone(),horizon:horizon.value.clone(),target:next};
   };
 }
 
