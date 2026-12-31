@@ -55,20 +55,21 @@ const farKinds=detailedKinds.filter(kind=>kind!==5);
 const conifer=kind=>kind===2||kind===6||kind===7;
 const fullCrown=typeof location!=='undefined'&&new URLSearchParams(location.search).get('quality')==='ultra';
 const formKind=[0,6,7,8,9,4];
-function twigImage(leafy=false){
+function twigImage(){
   const canvas=document.createElement('canvas');canvas.width=256;canvas.height=300;
   const d=canvas.getContext('2d'),rand=rng(310);
   function fork(x,y,a,len,w,depth){
     const endX=x+Math.sin(a)*len,endY=y-Math.cos(a)*len;
     d.lineCap='round';d.strokeStyle=depth<2?'#837463':'#705c4b';d.lineWidth=w;
     d.beginPath();d.moveTo(x,y);d.quadraticCurveTo(x+(endX-x)*.38+rand()*4,y+(endY-y)*.48,endX,endY);d.stroke();
-    if(leafy&&depth<=2){
-      for(let n=0;n<8;n++){const f=rand(),px=x+(endX-x)*f+(rand()-.5)*19,py=y+(endY-y)*f+(rand()-.5)*11;
-        d.fillStyle=['#637c42','#7c9052','#475f36','#95a45c'][n%4];d.beginPath();d.ellipse(px,py,3+rand()*3,1.8+rand()*1.6,a+rand()-.5,0,Math.PI*2);d.fill();}
-    }
-    if(depth){fork(endX,endY,a+.25+rand()*.43,len*.70,w*.66,depth-1);fork(endX,endY,a-.26-rand()*.49,len*.73,w*.70,depth-1);}
+    if(!depth)return;
+    // Let one leader continue through each fork. Offset the shorter spur
+    // and taper it earlier, avoiding a symmetric fan of detached dots.
+    const side=rand()<.5?1:-1;
+    fork(endX,endY,a+side*(.08+rand()*.28),len*.78,w*.77,depth-1);
+    fork(endX,endY,a-side*(.38+rand()*.54),len*(.52+rand()*.18),w*.63,depth-1);
   }
-  fork(128,300,0,103,5.2,6);const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;return tex;
+  fork(128,300,-.06,76,5.8,6);const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;return tex;
 }
 // Solve diffuse sky visibility once per template, rather than mistaking
 // the underside of every outer branch for an open part of the crown. We
@@ -137,7 +138,7 @@ function crownSky(geometry,sprays,areaFactor){
 }
 export function treeShape(fir,fine,seed,leafy,broad=false,avenueOak=false,kind=0){
   const rand=rng(seed),detail=rng(38851+seed),wood=[],v=[],uv=[],cc=[],indices=[];
-  const leafArea=[];
+  const leafArea=[],sprayCodes=[],sprayRandom=rng(7143+seed*101+kind);
   // A shaft continuing the previous stem shares its actual end section.
   // Two uncapped tubes meeting at different angles leave a bright wedge,
   // especially where the surveyed oak buttress turns into the curved bole.
@@ -315,6 +316,10 @@ export function treeShape(fir,fine,seed,leafy,broad=false,avenueOak=false,kind=0
     }
   }
   function panel(a,b,width,bow,tone,atlasSlot){
+    // Low six bits belong to the entire spray, including its folded tips.
+    // Keep this RNG separate from the survey dimensions and limb placement.
+    const rank=Math.floor(sprayRandom()*64);
+    const code=rank+64*(atlasSlot??3);
     if(fir||leafy)leafArea.push([a,b,width,bow,fir?.58:atlasSlot===1?1.13:.30]);
     const dir=b.clone().sub(a),right=new T.Vector3(-dir.z,.006,dir.x).normalize().multiplyScalar(width);
     if(fir){
@@ -351,6 +356,7 @@ export function treeShape(fir,fine,seed,leafy,broad=false,avenueOak=false,kind=0
       sprayBounds.expandByPoint(vertex);
       const sunward=.84+.17*row/2;
       v.push(...vertex.toArray());uv.push(atlasSlot===undefined?side:(atlasSlot+side)*.5,row/2);
+      sprayCodes.push(code);
       const group=tone*(side===.5?1.15:1.+(side-.5)*.21*gold);
       cc.push(group*sunward*(1+gold*.32),group*(.91+.1*row/2+gold*.10),group*(1.04-.12*row/2-gold*.15));
       if(row<2&&col<ribs-1){
@@ -375,6 +381,7 @@ export function treeShape(fir,fine,seed,leafy,broad=false,avenueOak=false,kind=0
       for(const [along,across,arch,lit] of [[0,0,0,.72],[.43,-.31,0,.91],[.50,0,.13,1.18],[.43,.31,0,.77],[1,0,-.075,1.04]]){
         const point=root.clone().addScaledVector(lengthDir,span*along).addScaledVector(lateral,span*across).addScaledVector(bend,span*arch);
         v.push(point.x,point.y,point.z);uv.push(.77+across*.022,.5+(.5-along)*.026);
+        sprayCodes.push(128+rank);
         cc.push(hue*lit*1.09,hue*lit,hue*lit*.89);
       }
       indices.push(k,k+1,k+2,k,k+2,k+3,k+1,k+4,k+2,k+2,k+4,k+3);
@@ -459,6 +466,7 @@ export function treeShape(fir,fine,seed,leafy,broad=false,avenueOak=false,kind=0
   // and keep the main scaffold stable between normal and high quality.
   for(const fan of fringe)panel(...fan);
   const crown=new T.BufferGeometry();crown.setIndex(indices);crown.setAttribute('position',new T.Float32BufferAttribute(v,3));crown.setAttribute('uv',new T.Float32BufferAttribute(uv,2));crown.setAttribute('color',new T.Float32BufferAttribute(cc,3));crown.computeVertexNormals();
+  crown.setAttribute('sprayCode',new T.Uint8BufferAttribute(sprayCodes,1));
   // A reduced template represents the same leaf area with fewer sprays.
   if(leafArea.length)crownSky(crown,leafArea,fine?1:avenueOak?1.48:kind===7?1.38:fir?1.83:2.53);
   const trunk=mergeGeometries(wood);wood.forEach(g=>g.dispose());crown.userData.surveySize=surveySize;return [trunk,crown];

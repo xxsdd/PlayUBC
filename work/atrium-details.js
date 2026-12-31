@@ -4,6 +4,7 @@ import * as T from 'three';
 // a replacement room with another layout never inherits floating fixtures.
 const sites={
   'fsc-atrium':[[5.74,6],[-5.74,-6],[7.77,9.37]],
+  'sauder-atrium':[[-4.127,3.764],[3.239,5.546],[4.778,-9.258]],
   'pharm-atrium':[[4.43,-5.4],[5.98,-.7],[-3.55,-3]],
   'lsc-concourse':[[-7.1,6.3],[-3,6.3],[8,1.34]],
   'life-commons':[[3,24],[-2.9,28],[-4.55,27]]
@@ -15,7 +16,7 @@ function kit(model,batch,mesh){
   const base=batch(),trim=batch(),tint=new T.Color();
   const cube=new T.BoxGeometry(),caps=new Map(),sphere=new T.SphereGeometry(1,8,5);
   const point=new T.Vector3(),axis=new T.Vector3(),up=new T.Vector3(0,1,0);
-  const rot=new T.Quaternion(),identity=new T.Quaternion();
+  const rot=new T.Quaternion(),identity=new T.Quaternion(),across=new T.Vector3(1,0,0);
   function put(buf,geo,color,x,y,z,w,h,d,q=identity){
     const start=buf.positions.length/3,p=geo.attributes.position;
     tint.setHex(color);
@@ -34,6 +35,7 @@ function kit(model,batch,mesh){
   }
   return {
     box(x,y,z,w,h,d,col,metal=false){put(metal?trim:base,cube,col,x,y,z,w,h,d)},
+    slope(x,y,z,w,h,d,angle,col){put(base,cube,col,x,y,z,w,h,d,rot.setFromAxisAngle(across,angle))},
     disc(x,y,z,r,h,col,metal=false,n=16){put(metal?trim:base,barrel(n),col,x,y,z,r,h,r)},
     rod(x,y,z,X,Y,Z,r,col,n=6){
       axis.set(X-x,Y-y,Z-z);const length=axis.length();
@@ -191,7 +193,93 @@ function clearOrbs(model,stands){
   geo.setIndex(keep);return true;
 }
 
-function pharmacy(k,model){
+// Follow the eight folded triangles and their existing opal light seams.
+// Separate UVs at the folds let the grain turn with each panel. The source
+// oak map is shared with the stair treads, so leave its pixels untouched.
+function ashPanels(shell){
+  const part=shell.children.find(o=>o.material?.name==='Sawn ash soffit');
+  const g=part?.geometry;
+  if(g?.index?.count!==24||g.attributes.position.count!==13||!g.attributes.uv)return false;
+  const s=256,data=new Uint8Array(s*s*4);
+  let seed=317;
+  const random=()=>((seed=seed*16807%2147483647)/2147483647);
+  for(let y=0;y<s;y+=8){
+    for(let a=-Math.floor(64*random());a<s;){
+      const length=61+Math.floor(92*random()),tone=.64+.35*random(),phase=6*random();
+      for(let v=0;v<8;v++){
+        const strip=tone+(random()-.5)*.07-(v===0?.105:0);
+        for(let x=Math.max(0,a);x<Math.min(a+length,s);x++){
+          const l=strip+.038*Math.sin(x*.098+phase+v*.47)+(random()-.5)*.045-(x===a?.14:0);
+          const j=4*((y+v)*s+x);
+          data[j]=Math.min(255,255*l);data[j+1]=Math.min(255,251*l);data[j+2]=Math.min(255,241*l);data[j+3]=255;
+        }
+      }
+      a+=length;
+    }
+  }
+  const map=new T.DataTexture(data,s,s);
+  map.name='Folded ash boards';map.wrapS=map.wrapT=T.RepeatWrapping;
+  map.anisotropy=4;map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;
+  map.magFilter=T.LinearFilter;map.needsUpdate=true;
+  const flat=g.toNonIndexed(),{uv,position}=flat.attributes;
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i),z=position.getZ(i),panel=Math.floor(i/3);
+    const a=(panel<4?1:-1)*(panel%4<2?1:-1)*(panel%2?.56:-.58);
+    uv.setXY(i,(x*Math.cos(a)+z*Math.sin(a))/4.7,(z*Math.cos(a)-x*Math.sin(a))/3.7);
+  }
+  flat.setIndex(Array.from({length:24},(_,i)=>i));
+  g.copy(flat);part.material.map=map;
+  return true;
+}
+
+// A single static, original display per room. No network calls, live data
+// or dynamic lights. The gallery display sits on a solid mezzanine end.
+function mediaWall(model,batch,mesh,pharm){
+  if(typeof document==='undefined')return;
+  const sheet=document.createElement('canvas');sheet.width=512;sheet.height=pharm?160:288;
+  const c=sheet.getContext('2d');
+  if(!c)return;
+  const gradient=c.createLinearGradient(0,0,512,sheet.height);
+  gradient.addColorStop(0,'#07162c');gradient.addColorStop(.68,pharm?'#04425e':'#296488');gradient.addColorStop(1,'#12253d');
+  c.fillStyle=gradient;c.fillRect(0,0,512,sheet.height);
+  if(pharm){
+    // Intertwining backbones and shaded beads, with depth conveyed by
+    // the changing line weight, brightness and apparent radius.
+    const dot=(x,y,r)=>{
+      const halo=c.createRadialGradient(x-r*.25,y-r*.33,r*.05,x,y,r);
+      halo.addColorStop(0,'#ffffff');halo.addColorStop(.31,'#8efdf2');halo.addColorStop(1,'#0b6894');
+      c.fillStyle=halo;c.beginPath();c.arc(x,y,r,0,tau);c.fill();
+    };
+    for(let i=0;i<80;i++)dot((i*307)%512,(i*97)%160,1+i%3);
+    for(let i=0;i<=32;i++){
+      const x=i*16,y=78+18*Math.cos(i*.293),dy=47*Math.sin(i*.35),depth=Math.cos(i*.35);
+      c.strokeStyle='#66e7ff';c.lineWidth=1.9;c.beginPath();c.moveTo(x,y-dy);c.lineTo(x,y+dy);c.stroke();
+      for(const sign of [-1,1])dot(x,y+sign*dy,9+4*depth*sign);
+    }
+  }else{
+    for(let j=0;j<3;j++){
+      c.fillStyle=['#6298af','#477895','#19395e'][j];
+      c.beginPath();c.moveTo(0,288);
+      for(let i=0;i<=64;i++)c.lineTo(i*8,122+j*36+37*Math.cos(i*.17+j)+10*Math.sin(i*7.3));
+      c.lineTo(512,288);c.fill();
+    }
+    for(let i=0;i<48;i++){
+      c.fillStyle=i%4?'#75cbd4':'#ebe5ad';c.fillRect(20+i*10,268,6,-42-30*Math.sin(i*.35)-20*Math.cos(i*.84));
+    }
+    c.fillStyle='#081a23';c.fillRect(254,0,4,288);c.fillRect(0,142,512,4);
+  }
+  const tex=new T.CanvasTexture(sheet);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
+  const buf=batch();
+  for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
+    if(pharm)buf.positions.push(8.985+(u-.5)*5.46,6.16+(v-.5)*1.7,-2.647);
+    else buf.positions.push(-5.557,1.8+(v-.5)*1.206,5.18-(u-.5)*2.144);
+    buf.uv.push(u,v);buf.colors.push(1,1,1);
+  }
+  buf.indices.push(0,1,2,0,2,3);
+  model.add(mesh(buf,new T.MeshBasicMaterial({map:tex}),'Atrium display'));
+}
+
+function pharmacy(k,model,batch,mesh){
   const stands=Array.from({length:6},(_,j)=>[j%2?5.98:4.43,-5.4+j*.94]);
   if(!clearOrbs(model,stands))return;
   const ink=0x233739,brass=0xb2935c;
@@ -228,6 +316,92 @@ function pharmacy(k,model){
     for(let i=0;i<6;i++)k.rod(...loop[i],...loop[(i+1)%6],.023,0xbfa676);
   });
   for(const x of [-4.53,4.53])for(const z of [-9,0,9])fern(k,x,.779,z,.327,x+z);
+  if(!ashPanels(model))return;
+  // Reveal at the edge of the walnut gallery and the front of each
+  // oak nosing, offset from the original riser by a few millimetres.
+  for(let j=0;j<26;j++){
+    const y=.1726923*(1+j),z=2.525-j*.29;
+    k.box(-3.53,y-.024,z+.005,2.064,.034,.013,0x51321e);
+    k.box(-3.53,y+.002,z-.033,2.015,.005,.028,0x9e845e,true);
+  }
+  for(const sign of [-1,1]){
+    k.box(sign*7.799,4.128,-4.658,9.96,.105,.077,ink,true);
+    for(const z of [-9,0,9]){
+      const x=sign*7.55;
+      k.box(x,.136,z+.381,4.17,.056,.042,0x362521);
+      k.box(x,.376,z+.4,4.19,.05,.034,0x995a34);
+      for(let j=-2;j<=2;j++){
+        const u=x+.794*j;
+        k.box(u,.485,z+.411,.783,.128,.018,0x334149);
+        k.box(u,.813,z-.283,.78,.438,.026,0x314149);
+        k.box(u,1.023,z-.271,.744,.009,.009,0x7c8480);
+        k.box(u,.549,z+.423,.766,.009,.01,0x77817d);
+      }
+    }
+  }
+  for(const [x,y,z,w] of [[-9.74,7.36,-6.745,7.568],[8.985,6.16,-2.745,6.06]]){
+    k.box(x,y,z+.016,w,1.976,.026,0x203139,true);
+    for(let j=-3;j<=3;j++)k.box(x+j*w/7,y,z+.04,.034,1.96,.042,0x101d28,true);
+    for(const d of [-1,1])k.box(x,y+d*.998,z+.055,w,.066,.11,0x17232c,true);
+  }
+  k.box(8.985,6.16,-2.685,5.573,1.82,.069,0x14202b,true);
+  mediaWall(model,batch,mesh,true);
+}
+
+function sauder(k,model,shell,batch,mesh){
+  const faces=name=>shell.children.find(o=>o.material?.name===name)?.geometry.index?.count;
+  if(faces('cloth')!==4848*3||faces('wood')!==1512*3||faces('plain')!==11544*3)return;
+  const alu=0x899292,ink=0x283030;
+  for(let i=0;i<8;i++){
+    const z=-11.362+3.781*i;
+    for(const d of [-1,1]){
+      // Return flanges either side of each existing linear lamp. Preserve
+      // the opening onto the roof and the full underside of its diffuser.
+      k.box(0,4.181,z+d*.098,7.268,.106,.075,0xf0ecde);
+      k.box(0,4.212,z+d*.147,7.27,.018,.025,0x68665c,true);
+      k.box(d*3.746,4.163,z,.196,.14,.308,alu,true);
+    }
+    if(i%2)continue;
+    for(const sign of [-1,1]){
+      const a=sign*Math.atan2(3.21,3.844);
+      for(const side of [-1,1]){
+        // Folded lips on the two splayed members, matching their slope.
+        k.slope(-3.851,2.32-sign*side*.105,z+sign*1.607+side*.126,.106,4.91,.041,a,0xcada34);
+      }
+      k.slope(-3.876,2.32,z+sign*1.607,.032,4.91,.253,a,0xbccc2d);
+    }
+  }
+  for(const [j,z] of [-9.258,-2.446,4.285,10.993].entries()){
+    // Existing five-place banquettes: dark kick, lipped cherry fascia,
+    // stitched cushion panels and polished sleds.
+    k.box(4.128,.252,z,.097,.049,4.719,0x35251b);
+    k.box(4.111,.313,z,.065,.067,4.715,0x925335);
+    for(let i=-2;i<=2;i++){
+      k.box(5.131,.77,z+i*.949,.022,.427,.897,0x343c3b);
+      k.box(5.116,.983,z+i*.949,.009,.011,.884,0x686e66);
+      k.box(4.14,.487,z+i*.949,.021,.082,.887,0x373b39);
+    }
+    for(const side of [-1,1]){
+      const row=z+side*2.195,t=z+side*1.261;
+      k.box(4.778,.033,row,1.07,.026,.05,alu,true);
+      for(const x of [4.272,5.284])k.box(x,.149,row,.044,.242,.05,alu,true);
+      k.disc(3.239,.641,t,.454,.021,0x634535,false,20);
+      k.disc(3.239,.099,t,.093,.026,alu,true,12);
+      k.disc(3.239,.614,t,.17,.046,alu,true,16);
+      if((j%2?1:-1)!==side)continue;
+      const x=3.285;
+      k.box(x,.696,t,.224,.007,.312,0x504236);
+      k.box(x,.707,t,.216,.017,.309,0xe3d9be);
+      k.box(x,.717,t,.224,.005,.312,[0x284e65,0x745043,0x2c5c57,0x694a28][j]);
+      k.box(x,.72,t+.067,.195,.002,.013,0xb6a278);
+      k.disc(3.129,.696,t+.247,.056,.007,0x574531,false,12);
+      k.disc(3.129,.763,t+.247,.045,.13,0xf0e9db,false,12);
+      k.disc(3.129,.757,t+.247,.047,.062,0x92663f,false,12);
+      k.disc(3.129,.834,t+.247,.05,.014,ink,false,12);
+    }
+  }
+  k.box(-5.634,1.8,5.18,.145,1.313,2.254,ink,true);
+  mediaWall(model,batch,mesh,false);
 }
 
 function lifeSciences(k){
@@ -339,11 +513,12 @@ function commons(k,model){
 export function addAtriumDetails(info,model,batch,mesh){
   const anchors=Object.hasOwn(sites,info.id)&&sites[info.id];
   if(!anchors||!anchors.every(([x,z])=>info.solids?.some(([a,b,c,d])=>x>=a&&x<=c&&z>=b&&z<=d)))return;
-  const timber=info.id==='life-commons'?'Natural maple':'oak';
+  const timber=info.id==='life-commons'?'Natural maple':info.id==='sauder-atrium'?'wood':'oak';
   const shell=model.children[0]?.isGroup?model.children[0]:model;
   if(!shell.children.some(o=>o.isMesh&&o.geometry.index&&o.material?.name===timber))return;
   const k=kit(model,batch,mesh);
-  if(info.id==='pharm-atrium')pharmacy(k,model);
+  if(info.id==='pharm-atrium')pharmacy(k,model,batch,mesh);
+  if(info.id==='sauder-atrium')sauder(k,model,shell,batch,mesh);
   if(info.id==='fsc-atrium'){forestry(k);herbarium(model,batch,mesh,k)}
   if(info.id==='life-commons')commons(k,shell);
   if(info.id==='lsc-concourse')lifeSciences(k);

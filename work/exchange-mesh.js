@@ -158,7 +158,9 @@ function finish(key,labels,site,skins,fixtures){
   const lamps=key==='light',clear=key==='clear',pond=key==='pond',pane=key==='window',logo=key==='sign';
   const m=new T.MeshStandardMaterial({
     vertexColors:true,roughness:pane?.23:clear?.19:lamps?.37:.83,side:logo?T.FrontSide:T.DoubleSide,
-    transparent:clear,depthWrite:!clear,opacity:clear?.29:1,
+    // The carriage is viewed through a display case with both faces in view.
+    // Use the material uniform so this can still share the campus glass shader.
+    transparent:clear,depthWrite:!clear,opacity:clear?(site==='VBL10051'?.095:.29):1,
     ...(logo?{map:labels,...(site==='VBL10065'?{alphaTest:.27}:{})}:{}),
   });
   if(clear)m.forceSinglePass=true;
@@ -225,7 +227,7 @@ function finish(key,labels,site,skins,fixtures){
     `;
     else if(clear)code=`
       float f=pow(1.-max(0.,dot(normalize(vViewPosition),normal)),3.);
-      diffuseColor.a=clamp((skin>15.5?.41:.21)+f*.52,0.,.84);
+      diffuseColor.a=clamp((skin>15.5?.41:.21)*(opacity/.29)+f*.52,0.,.84);
       totalEmissiveRadiance+=terminalNight*vec3(.092,.104,.106);
     `;
     else if(lamps||logo)code='totalEmissiveRadiance+=diffuseColor.rgb*('+ (logo?'.23+.36':'.65+1.7')+'*terminalNight);';

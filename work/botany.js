@@ -81,13 +81,31 @@ export function foliageSheet(){
    c.closePath();c.fillStyle=type==='flower'?['#fff2ed','#ffdbe1','#ffe8e7'][i%3]:['#718e42','#506e35','#90a45a','#647f42'][i%4];c.fill()
    c.beginPath();c.moveTo(0,.88);c.lineTo(0,-.76);c.lineWidth=.042;c.strokeStyle='#ffffc04d';c.stroke();c.restore()
   }
-  for(let center of [128,384]){
+  for(const center of [128,384]){
+   // Curve the leader and offset each lateral fork. Keep both ends inside
+   // their own half of the atlas, including the widest maple blades.
+   const hand=center===128?1:-1
+   const mid=y=>center+hand*11*Math.sin((256-y)*.0134)
+   c.strokeStyle='#655239';c.lineWidth=4;c.beginPath();c.moveTo(center,256)
+   for(let y=248;y>=24;y-=8)c.lineTo(mid(y),y)
+   c.stroke()
    for(let j=0;j<9;j++){
-    const side=j%2?1:-1,y=222-j*23,end=center+side*(81-j*4)
-    c.beginPath();c.moveTo(center,256);c.lineTo(center,y);c.lineTo(end,y-36);c.strokeStyle='#655239';c.lineWidth=3;c.stroke()
-    for(let i=0;i<6;i++)leaf(center+(end-center)*i/5,y-36*i/5,side*(.3+i%2*1.3),16+6*Math.sin(i+j)**2,i+j)
+    const side=hand*(j%2?1:-1),phase=j*2.39+id*.49+hand
+    const y=231-j*22+5*Math.sin(phase),reach=(77-j*3.6)*(1+.14*Math.sin(phase))
+    const rise=Math.min(y-25,35+14*Math.cos(phase)),count=j>5?4:6
+    let x0=mid(y),y0=y
+    for(let i=1;i<=count;i++){
+     const t=i/count,x=mid(y)+side*reach*t,h=y-rise*t*(.65+.35*t)
+     c.beginPath();c.moveTo(x0,y0);c.lineTo(x,h);c.strokeStyle='#655239';c.lineWidth=3.4-1.2*t;c.stroke()
+     const a=side*((i%2?.22:1.42)+.31*Math.sin(i*2.1+phase))
+     const r=16+6*Math.cos(phase+i)**2
+     leaf(x+Math.sin(a)*r*.37,h-Math.cos(a)*r*.37,a,r,i+j)
+     x0=x;y0=h
+    }
    }
-   leaf(center,24,0,22,2);leaf(center+10,128,0,22,3)
+   leaf(mid(24),24,0,22,2)
+   // Folded 3D leaflets also sample this solid patch on the second spray.
+   leaf(center+10,128,0,22,3)
   }
   c.restore()
  })
@@ -109,7 +127,11 @@ export function setBotany(t,batch,day){
  tint.g*=1+variation*.46
  tint.b*=1-variation*.67
  if(fall)tint.lerp(shade.set('#'+m.autumn).multiplyScalar(4.2),fall)
- if(dry>0)tint.setRGB(2.15,.74,.37)
+ if(dry>0){
+  tint.setRGB(2.15,.74,.37)
+  // Only the curled tips remain on dormant oak and beech twigs.
+  if(green===dry&&!flower)tile=8
+ }
  if(flower)tint.lerp(shade.set('#'+m.petal),flower)
  if(density<.0001){tint.setRGB(1,1,1);tile=-1}
  if(batch.stem)batch.meshes[0].setColorAt(i,shade.set('#'+m.bark).multiplyScalar(1.92))

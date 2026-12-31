@@ -181,6 +181,14 @@ export async function createRoom(info,signal){
   const pace=roomPacing();
   const detailed=roomTier(mobile,lightingBudget,true)===2;
   const {model,bake,glazed,probes}=await loadModel(info,signal,mobile,detailed);
+  // The original Beaty placard intersects the case rail. Move only that
+  // unlit quad, before both mobile compaction and desktop case dressing.
+  if(info.id==='beaty-museum'){
+    const nameplate=model.children.find(o=>o.material?.isMeshBasicMaterial&&o.material.map&&
+      o.geometry.attributes.position.count===4&&Math.abs(o.position.x+6.85)<.001&&
+      Math.abs(o.position.y-2.3)<.001&&Math.abs(o.position.z+12.8)<.001);
+    if(nameplate){nameplate.position.x=-6.615;nameplate.updateMatrix()}
+  }
   if(mobile&&info.id==='rec-north'&&!signal?.aborted)compactMobileGym(model);
   if(detailed&&!signal?.aborted)await prepareRoomSurfaces(model,signal);
   const water=roomWater(info,model,mobile);

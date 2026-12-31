@@ -76,11 +76,14 @@ export function addStudyDetails(info,model,batch,mesh){
     case 'ikb-chapman':if(!anchor(part('shade'),-3.2695,6.834,9.454))return;break;
     case 'asian-library':if(!anchor(part('plain'),-4.7885,1.039,11.2195))return;break;
     case 'allard-law':if(!anchor(part('plain'),-8.155,1.029,-.944))return;break;
+    case 'lsc-concourse':
+      if(!anchor(part('stone'),-2.77,1.11,6.84)||!anchor(part('oak'),-7.93,0,5.88))return;
+      break;
     case 'koerner-library':if(!anchor(part('fire'),4.455,.52,-5.489))return;break;
     case 'sauder-atrium':if(!uncoverAtrium(part))return;break;
     default:return;
   }
-  const body=batch(),prints=batch(),tint=new T.Color();
+  const body=batch(),prints=batch(),shade=batch(),tint=new T.Color();
   const charcoal=0x28282a,black=0x181d1f,steel=0x90a3a6,bronze=0x977043,brass=0xe1b471,paperTint=0xead8b8;
   // Hard normals at folds. Shaded profiles and rebates share one material.
   let x=0,y=0,z=0,c=1,s=0;
@@ -119,6 +122,29 @@ export function addStudyDetails(info,model,batch,mesh){
     face([l,b,v],[r,b,v],[r,t,v],[l,t,v],0xffffff,prints);
     const a=tile%4*.25,k=Math.floor(tile%8/4)*.5;
     prints.uv.push(a+.004,k+.003,a+.246,k+.003,a+.246,k+.497,a+.004,k+.497);
+  }
+  // Printed inlays and the two illuminated menu boards share one small
+  // sheet per room. Leave a gutter to keep the mip levels from bleeding.
+  function panel(u,h,v,w,H,left,top,width,height){
+    if(typeof document==='undefined')return;
+    const l=u-w/2,r=u+w/2,b=h-H/2,t=h+H/2;
+    face([l,b,v],[r,b,v],[r,t,v],[l,t,v],0xffffff,prints);
+    const U=left/1024,V=1-top/512,R=U+width/1024,B=V-height/512;
+    prints.uv.push(U,B,R,B,R,V,U,V);
+  }
+  // One feathered contact patch per footprint, including the open reveal
+  // below the main desks. Each rectangle sits on the actual support.
+  function pad(u,h,v,w,d,spread){
+    const base=shade.positions.length/3;
+    for(const r of [0,spread])for(const [i,j] of [[-1,1],[1,1],[1,-1],[-1,-1]]){
+      const a=u+i*(w/2+r),b=v+j*(d/2+r);
+      shade.positions.push(x+c*a+s*b,y+h+.002,z+c*b-s*a);
+      shade.colors.push(.018,.011,.007,r?0:.53);
+    }
+    for(let i=0;i<4;i++){
+      const a=base+i,b=base+(i+1)%4;
+      shade.indices.push(a,a+4,b+4,a,b+4,b);
+    }
   }
   // A slot scanner with recessed dark glazing, card reader and receipt slot.
   function scanner(){
@@ -209,6 +235,57 @@ export function addStudyDetails(info,model,batch,mesh){
     }
   }
   if(id==='allard-law'){
+    if(anchor(part('plain'),-2.8495,.924,-2.425)&&anchor(part('plain'),.392,.002,-.525)){
+      // The wall behind the desk steps by 102 mm. A continuous timber
+      // backing spans the recess between the two existing door frames.
+      at(.39,1.04,-.65,-Math.PI/2);
+      box(0,.56,-.058,2.62,1.12,.128,0x35241c);
+      for(const side of [-1,1])box(side*1.291,.56,.125,.043,1.125,.26,0x795133);
+      for(let r=0;r<4;r++){
+        const h=.014+r*.36;
+        box(0,h,.125,2.55,.028,.25,0x875635);
+        box(0,h+.006,.254,2.55,.006,.009,brass);
+        if(r===3)break;
+        // Leather bindings, grouped by series with staggered top edges.
+        for(let k=0;k<3;k++){
+          const u=(k-1)*.835,series=(k+2*r)%4;
+          if(r===1&&k===1){
+            for(let j=-1;j<=1;j++){
+              const stack=j*.267;
+              for(let n=0;n<3+j;n++)book(stack+.009*Math.sin(n+j),h+.014+n*.028,.134,.234,.185,
+                n%2?0x254446:0x753a2a);
+            }
+            continue;
+          }
+          const leather=[0x784137,0x354e4e,0x623536,0x293749][series];
+          for(let i=0;i<10;i++){
+            const a=u+(i-4.5)*.081,H=.298-.011*series+.005*Math.sin(i*9),v=.223+.006*Math.cos(i*5);
+            box(a,h+.014+H*.5,v-.101,.078,H,.202,leather);
+            panel(a,h+.014+H*.5,v+.001,.078,H,16+124*series,218,88,284);
+          }
+        }
+      }
+      // Edge the existing counter and expose the core between the
+      // small fluted corner panels. Preserve the lower accessible top.
+      at(-2.79,0,-.733,-Math.PI/2);
+      pad(0,0,-.37,3.31,.874,.136);
+      box(0,.515,.031,3.28,.634,.04,0x53311f);
+      for(const side of [-1,1]){
+        for(let i=0;i<10;i++)box(side*(.992+i*.065),.515,.07,.046,.635,.044,i%3?0xa3643e:0xb47748);
+        box(side*.938,.515,.067,.014,.632,.031,bronze);
+      }
+      box(0,.512,.072,1.81,.445,.058,brass);
+      box(0,.512,.099,1.786,.422,.023,0x183637);
+      panel(0,.512,.112,1.77,.41,8,8,1008,196);
+      box(0,.808,.066,3.316,.012,.031,brass);
+      for(const [cx,cz] of [[-2.435,-3.13],[-2.375,1.58]]){
+        at(cx,1.097,cz,-Math.PI/2);
+        pad(0,0,-.025,.325,.167,.033);
+        box(0,.011,-.025,.36,.022,.175,charcoal);
+        box(0,.129,-.05,.335,.216,.028,bronze);
+        panel(0,.129,-.034,.326,.205,538,218,458,284);
+      }
+    }
     // Return desk and the end of self checkout. Thin desk trims, places
     // for forms, two supported privacy screens and a reader for each end.
     at(-7.55,1.029,-1.448,.13);scanner();
@@ -254,6 +331,49 @@ export function addStudyDetails(info,model,batch,mesh){
       box(-.083,2.343,i*1.07,.097,.021,1.68,0xffe1b3);
       for(let j=-1;j<=1;j+=2)box(-.083,2.46,i*1.07+j*.763,.021,.089,.021,steel);
     }
+  }
+  if(id==='lsc-concourse'){
+    // A self-supporting sign rail behind the pastry stand and urns.
+    // Its uprights fit in the 18 cm strip along the back of the worktop.
+    at(-5.38,1.11,6.34);
+    pad(0,-1.11,0,5.123,.96,.14);
+    pad(.17,0,0,1.72,.59,.044);
+    pad(-1.54,0,0,1.164,.58,.048);
+    for(const side of [-1,1]){
+      const u=side*2.36;
+      pad(u,0,-.403,.156,.127,.021);
+      box(u,.019,-.403,.158,.038,.133,black);
+      box(u,.798,-.403,.068,1.58,.068,0x264242);
+      for(const h of [.078,.873,1.506])box(u,h,-.403,.078,.021,.078,brass);
+      const center=side*1.128;
+      box(center,1.15,-.396,2.24,.841,.09,0x805434);
+      box(center,1.155,-.349,2.162,.762,.016,brass);
+      panel(center,1.155,-.339,2.145,.744,8,side<0?8:191,1008,172);
+      box(center,.737,-.298,2.24,.035,.149,charcoal);
+      box(center,.716,-.283,2.15,.009,.088,0xffdfa6);
+    }
+    box(0,1.61,-.329,4.926,.096,.334,0x4b3528);
+    box(0,1.61,-.157,4.93,.014,.017,brass);
+    // Detailed timber end grain, skirting and counter nosing.
+    box(2.557,-.57,0,.017,1.011,.921,0x503629);
+    for(let j=-6;j<=6;j++)box(2.581,-.555,.069*j,.041,.932,.043,j%3?0xb88452:0xc79a69);
+    box(2.577,-1.071,0,.041,.078,.919,black);
+    box(2.611,-.055,0,.009,.013,.993,bronze);
+    box(0,-.055,.501,5.226,.013,.009,bronze);
+    // Screen, customer-facing contactless reader and printed receipt.
+    at(-3.165,1.11,6.414,.685);
+    pad(0,0,-.07,.281,.191,.044);
+    box(0,.015,-.07,.286,.03,.192,black);
+    box(0,.146,-.083,.075,.251,.076,steel);
+    box(0,.289,-.06,.403,.274,.054,black);
+    panel(0,.289,-.031,.373,.246,12,373,201,130);
+    box(0,.043,.153,.114,.086,.164,charcoal);
+    box(0,.087,.153,.115,.022,.174,steel,-.25);
+    box(0,.098,.123,.089,.009,.084,0x196164,-.25);
+    for(let j=-1;j<=1;j++)box(j*.032,.094,.206,.024,.011,.019,[0x943726,0xdbab4d,0x419466][j+1],-.25);
+    box(-.26,.07,-.042,.145,.14,.172,black);
+    box(-.26,.143,-.042,.115,.008,.029,steel);
+    box(-.26,.181,-.042,.089,.069,.002,paperTint);
   }
   if(id==='ikb-chapman'){
     // The original decagonal diffuser sits inside an octagonal shade.
@@ -342,11 +462,70 @@ export function addStudyDetails(info,model,batch,mesh){
   }
   if(body.indices.length)model.add(mesh(body,new T.MeshStandardMaterial({
     vertexColors:true,roughness:.48,metalness:.28}),'Architectural fittings'));
+  if(shade.indices.length)model.add(mesh(shade,new T.MeshBasicMaterial({
+    vertexColors:true,transparent:true,depthWrite:false}),'Counter contacts'));
   if(prints.indices.length){
     if(id==='ikb-chapman')model.add(mesh(prints,new T.MeshBasicMaterial({map:desktops()}),'Reading room monitors'));
+    else if(id==='allard-law'||id==='lsc-concourse')model.add(mesh(prints,new T.MeshStandardMaterial({
+      map:counterPrints(id),roughness:.57,emissive:0x0a0704}),'Counter inlays'));
     else if(typeof document!=='undefined')model.add(mesh(prints,new T.MeshStandardMaterial({
       map:covers(),roughness:.62}),'New arrivals'));
   }
+}
+
+// Keep the type on the physical inserts sharp at oblique viewing angles.
+// The map is generated once at entry, with no external fonts or images.
+function counterPrints(id){
+  const c=document.createElement('canvas');c.width=1024;c.height=512;
+  const g=c.getContext('2d');
+  function fill(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h)}
+  function type(str,x,y,font,col,align='center'){
+    g.fillStyle=col;g.textAlign=align;g.font=font;g.fillText(str,x,y);
+  }
+  const chalk='#ffefcf',gold='#d9b671',ink='#153538';
+  fill(0,0,1024,512,ink);
+  if(id==='allard-law'){
+    type('Law Library',512,130,'bold 103px Georgia',chalk);
+    for(const x of [67,849])fill(x,102,108,3,gold);
+    type('A L L A R D    H A L L',513,173,'bold 21px Arial',gold);
+    for(let i=0;i<4;i++){
+      const x=60+i*124;
+      fill(x-48,213,96,299,['#783b2d','#234342','#5f2d27','#273748'][i]);
+      for(const h of [235,240,317,322,402,474])fill(x-41,h,82,3,gold);
+      type(['B.C.','LAW','R.S.','S.C.'][i],x,291,'bold 28px Georgia',chalk);
+      type('§',x,386,'36px Georgia',gold);
+    }
+    fill(528,214,492,298,'#1d3941');
+    fill(608,390,322,3,gold);
+    type('Returns',767,367,'bold 80px Georgia',chalk);
+    type('B O O K S    &    J O U R N A L S',767,440,'bold 19px Arial',gold);
+  }else{
+    const menus=[['Coffee','Espresso','Americano','Cappuccino','Flat White'],
+      ['Bakery','Croissant','Banana Bread','Oat Bar','Blueberry Muffin']];
+    for(const [i,[title,...items]] of menus.entries()){
+      g.setTransform(2,0,0,1,8,8+i*183);
+      fill(-2,-3,508,178,i?'#2b3939':'#123f42');
+      fill(167,22,1,128,gold);
+      type(title,84,95,'italic bold 38px Georgia',chalk);
+      type('L  S  C',84,54,'bold 12px Arial',gold);
+      fill(47,118,73,2,gold);
+      for(let j=0;j<4;j++){
+        const h=43+j*33;
+        type(items[j],191,h,'bold 20px Arial',chalk,'left');
+        fill(191,h+8,275,1,'#65807b');
+        type('0'+(j+1),463,h,'15px Georgia',gold,'right');
+      }
+    }
+    g.resetTransform();
+    fill(8,369,210,140,'#22454c');
+    for(let i=0;i<4;i++)for(let j=0;j<3;j++)
+      fill(21+j*39,382+i*29,34,24,i===0?'#c39b63':'#578184');
+    for(let i=0;i<6;i++)fill(147,385+i*13,54-i%3*8,4,chalk);
+    fill(147,467,54,24,'#70dbb4');
+  }
+  const tex=new T.CanvasTexture(c);
+  tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
+  return tex;
 }
 
 function desktops(){

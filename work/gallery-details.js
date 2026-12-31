@@ -518,7 +518,81 @@ function plates(){
   const tex=new T.CanvasTexture(sheet);tex.colorSpace=T.SRGBColorSpace;return tex;
 }
 
-function beaty(model,{face,shaft},batch,mesh){
+// The lower gallery's blue whale plate sits just inside the edge of the
+// pedestrian floor. Keep the entire shadow box behind that same boundary.
+function whaleMount(model,{origin,box,face}){
+  const sign=model.children.find(o=>o.material?.isMeshBasicMaterial&&o.material.map&&
+    o.geometry.attributes.position.count===4&&Math.abs(o.position.x+6.615)<.001&&
+    Math.abs(o.position.y-2.3)<.001&&Math.abs(o.position.z+12.8)<.001);
+  if(!sign)return;
+  origin(-6.615,2.3,-12.8,Math.PI/2);
+  const brass=0xb69a68,teal=0x213c47,bone=0xffe6b7;
+  box(0,-.49,-.109,4.98,3.41,.137,0x27272a);
+  box(0,-.48,-.027,4.09,2.62,.039,teal);
+  box(0,-1.251,-.004,3.998,.927,.019,0x15303e);
+  for(const d of [-1,1]){
+    box(2.019*d,-.47,.003,.036,2.60,.052,brass);
+    for(let j=0;j<5;j++)box((2.102+j*.081)*d,-.49,-.014,.049,3.29,.055,j%2?0x815134:0x70462f);
+  }
+  for(const y of [-1.755,-.769,.769])box(0,y,.004,4.074,.032,.048,brass);
+  box(0,.84,-.007,4.19,.082,.073,iron);
+  box(0,.805,.024,3.973,.017,.016,0xffedc9);
+
+  // A low-relief lateral study. Tapered, angled facets catch the light
+  // differently along the rostrum, rib cage, pectoral fin and caudal spine.
+  function strip(points,depth,col){
+    const edge=([x,y,w],d)=>[x,y-1.232+w*d,depth+.004*d];
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i];
+      face(edge(a,-1),edge(b,-1),edge(b,1),edge(a,1),col);
+    }
+  }
+  strip([[-1.87,.015,.014],[-1.36,.106,.033],[-1.05,.13,.05],[-.93,.111,.102],[-.784,.095,.062]],.017,bone);
+  strip([[-1.87,-.016,.013],[-1.44,-.064,.02],[-1.12,-.062,.025],[-.925,.019,.032]],.019,0xe1c396);
+  const curve=t=>.105+.085*Math.sin(t*Math.PI*2.2)-.092*t;
+  for(let j=0;j<51;j++){
+    const t=j/51,x=-.77+3.28*t-.65*t*t,w=(3.28-1.3*t)/51,h=.053-.039*t;
+    const y=curve(t),a=x+w*.084,b=x+w*.91;
+    strip([[a,y,h],[b,y,h*.93]],.014,j%2?bone:0xf0d49b);
+    if(j<40)strip([[a+w*.27,y+h,.008],[b+.025,y+h+.138*Math.sin(.25+j*.071),.002]],.018,bone);
+    if(j<14){
+      const r=.18+.19*Math.sin(.35+j*.22);
+      strip([[a,y-.03,.019],[a+.058,y-r*.38,.017],[a+.041,y-r*.76,.013],[a-.02,y-r,.007]],.019,0xe6ce9e);
+    }
+  }
+  strip([[-.744,-.07,.048],[-.593,-.103,.065],[-.452,-.191,.026],[-.262,-.248,.03]],.026,bone);
+  for(let j=0;j<4;j++)strip([[-.265,-.221-.016*j,.006],[.144-.054*j,-.271-.025*j,.003]],.026,bone);
+  origin(0,0,0);
+}
+
+// Recessed drawers, display hoods, framing and end returns share the main
+// gallery's joinery batch. Follow the decreasing clearance below the ramp.
+function rampCases(model,{box},maps,plate){
+  const headers=model.children.filter(o=>o.material?.isMeshBasicMaterial&&maps.includes(o.material.map)&&
+    Math.abs(o.position.x+4.775)<.001&&Math.abs(o.position.y-1.06)<.001);
+  if(headers.length!==4)return;
+  for(const card of headers){
+    const z=card.position.z,index=maps.indexOf(card.material.map);
+    plate(-4.658,1.239,z,-.49,.67,plateStart[index]+(z>0&&index===3?1:0));
+    card.visible=false;
+    box(-4.739,1.239,z,.145,1.407,1.053,0x3b2f26);
+    box(-4.732,.275,z,.166,.449,3.233,0x212526);
+    for(const d of [-1,1]){
+      box(-4.654,1.239,z+d*.506,.053,1.398,.025,0xb19464);
+      box(-4.654,1.239+d*.686,z,.053,.03,1.036,0xb19464);
+    }
+    for(const y of [.172,.384])for(const offset of [-1,0,1]){
+      box(-4.636,y,z+offset*1.063,.034,.198,1.047,offset===0?0x5e4633:0x543e2d);
+      box(-4.603,y+.038,z+offset*1.063,.042,.027,.289,0xc2a775);
+    }
+    box(-4.666,.514,z,.255,.04,3.254,0x977454);
+    box(-4.677,1.991,z,.257,.042,3.254,0x73563c);
+    box(-4.559,1.961,z,.032,.069,3.254,0xb09063);
+    for(const u of [-1.57,-.545,.545,1.57])box(-4.72,1.237,z+u,.171,1.40,.051,0x73553c);
+  }
+}
+
+function beaty(model,tools,batch,mesh){
   // Match the supplied unlit collection plates only. Smaller, tilted labels
   // elsewhere in the building belong to the historic installation.
   const cards=model.children.filter(o=>o.isMesh&&o.material.isMeshBasicMaterial&&o.material.map&&
@@ -526,6 +600,8 @@ function beaty(model,{face,shaft},batch,mesh){
     Math.abs(o.geometry.attributes.position.getY(0)-.695)<.001);
   const maps=[...new Set(cards.map(o=>o.material.map))];
   if(cards.length!==66||maps.length!==6)return;
+  const {face,shaft}=tools;
+  whaleMount(model,tools);
   const tex=plates();
   if(!tex)return;
   // Only the room-facing half is visible. Keep three faces for each
@@ -542,14 +618,19 @@ function beaty(model,{face,shaft},batch,mesh){
     }
   }
   const b=batch();
-  for(const card of cards){
-    const {x,y,z}=card.position,i=maps.indexOf(card.material.map),idx=b.positions.length/3;
-    const page=plateStart[i]+(Math.round((z+15.2)/2.25)+Math.round(x))%(plateStart[i+1]-plateStart[i]);
+  function plate(x,y,z,w,h,page){
+    const idx=b.positions.length/3;
     for(const [dx,dy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
-      b.positions.push(x,y+dy*.695,z+dx*.497);
+      b.positions.push(x,y+dy*h,z+dx*w);
       b.colors.push(1,1,1);b.uv.push((page%4+.5+.494*dx)/4,1-(Math.floor(page/4)+.5-.496*dy)/4);
     }
     b.indices.push(idx,idx+1,idx+2,idx,idx+2,idx+3);
+  }
+  rampCases(model,tools,maps,plate);
+  for(const card of cards){
+    const {x,y,z}=card.position,i=maps.indexOf(card.material.map);
+    const page=plateStart[i]+(Math.round((z+15.2)/2.25)+Math.round(x))%(plateStart[i+1]-plateStart[i]);
+    plate(x,y,z,.497,.695,page);
     card.visible=false;
     for(const d of [-1,1]){
       rail(x,y,z+.498*d,.011,.706,0x957f62,true);
