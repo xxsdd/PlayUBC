@@ -98,6 +98,12 @@ function online(surfaces,desktop,mobile){
   const rooms=require('../../tools/scenes.cjs').catalog(false,process.env.GITHUB_SHA||'main');
   return '<script>'+audioManifest(save)+'globalThis.__playUBCRooms='+JSON.stringify(rooms).replaceAll('<','\\u003c')+';globalThis.__ubcSurfaces23='+JSON.stringify(surfaces)+';('+boot+')('+JSON.stringify(desktop)+','+JSON.stringify(mobile)+')</script>';
 }
+// Keep the offline sheet self-contained, but serve it once by content hash
+// on Pages. It is requested only when the touch adapter paints an icon.
+function externalizeTouchArt(html,write=save){
+  return html.replace(/(--moon-sheet:\s*url\()data:image\/webp;base64,([A-Za-z0-9+/=]+)\)/g,
+    (_,start,data)=>start+write(Buffer.from(data,'base64'),'webp')+')');
+}
 async function build(){
 fs.mkdirSync(assets,{recursive:true});
 const catalog=require('./studio/catalog.cjs').prepare();
@@ -105,7 +111,8 @@ const desktop=await manifest(catalog,false),mobile=await manifest(catalog,true);
 fs.mkdirSync(path.join(dest,'create'),{recursive:true});
 fs.copyFileSync(path.join(__dirname,'../../docs/create.html'),path.join(dest,'create/index.html'));
 fs.cpSync(path.join(__dirname,'guide'),path.join(dest,'places'),{recursive:true});
-const {game}=gameDocument('',(_,surfaces)=>online(surfaces,desktop,mobile));
+const {game:documentHTML}=gameDocument('',(_,surfaces)=>online(surfaces,desktop,mobile));
+const game=externalizeTouchArt(documentHTML);
 // Keep the texture and JS downloads off the Functions request budget. An
 // explicit 404 prevents missing asset URLs from falling back to the game.
 fs.writeFileSync(path.join(dest,'_routes.json'),JSON.stringify({version:1,include:['/*'],exclude:['/game/*','/create','/create/*']}));
@@ -128,5 +135,5 @@ fs.writeFileSync(path.join(trials,'index.html'),game.replace('<html ','<html dat
 fs.writeFileSync(path.join(trials,'404.html'),'Unavailable');
 fs.writeFileSync(path.join(trials,'_headers'),"/*\n  X-Robots-Tag: noindex\n  Referrer-Policy: no-referrer\n  Content-Security-Policy: default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; worker-src blob:; form-action 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'\n");
 }
-module.exports={gameBundle};
+module.exports={gameBundle,externalizeTouchArt};
 if(require.main===module)build().catch(e=>{console.error(e);process.exitCode=1});
