@@ -18,8 +18,9 @@ function compressed(data,write=save){
   return write(zlib.gzipSync(data,{level:9}),'bin');
 }
 async function gameBundle(entry,light,write=save){
-  const {packModel}=await import('./model-planes.mjs');
+  const {packModel,packSurface}=await import('./model-planes.mjs');
   const models=new Set(),ground=new Set();
+  let people;
   const result=await require('esbuild').build({
     ...(entry?{stdin:{contents:entry,resolveDir:path.join(__dirname,'..')}}:{entryPoints:[path.join(__dirname,'../game.js')]}),bundle:true,write:false,
     platform:'browser',format:'iife',minify:true,target:'es2021',legalComments:'inline',
@@ -39,14 +40,24 @@ async function gameBundle(entry,light,write=save){
         const ext=path.extname(file).slice(1);
         let data=fs.readFileSync(file);
         if(ext==='bin'){
+          const outfit=path.basename(file)==='campus-people.bin';
+          if(outfit){
+            people={legacy:compressed(data,write)};
+            data=require('./people-bundle.cjs').splitPeople(data,part=>compressed(part,write));
+          }
           const planes=file.endsWith('-model.bin')&&data.length%4===0;
-          const key=compressed(planes?packModel(data):data,write);
+          const street=path.basename(file)==='site-surfaces.bin';
+          const key=compressed(planes?packModel(data):street?packSurface(data):data,write);
+          if(outfit)people.base=key;
           models.add(key);
           // Preserve the ESM wrapper. A raw CommonJS Uint8Array makes Studio's
           // interop helper enumerate millions of individual byte offsets.
           const view='globalThis.__ubcModels['+JSON.stringify(key)+']';
-          if(planes)return {resolveDir:__dirname,contents:
-            'import {unpackModel} from "./model-planes.mjs"; export default unpackModel('+view+')'};
+          if(planes||street){
+            const read=planes?'unpackModel':'unpackSurface';
+            return {resolveDir:__dirname,contents:
+              'import {'+read+'} from "./model-planes.mjs"; export default '+read+'('+view+')'};
+          }
           return {contents:'export default '+view};
         }
         // Four-channel scan atlases are unpacked at their manifest dimensions.
@@ -64,7 +75,18 @@ async function gameBundle(entry,light,write=save){
             '-frames:v','1','-f','image2pipe','-vcodec',ext==='jpg'?'mjpeg':'png','-'],
             {windowsHide:true,maxBuffer:16*1024*1024});
         }
-        const url=write(data,ext);
+        // This is the photographic underlay, not a measurement mask.
+        // Keep the full 3600 x 4563 grid and upload it only once. A late
+        // switch from a low-res texture can hitch during the first walk.
+        let format=ext;
+        if(!light&&name==='ground.jpg'){
+          const webp=require('node:child_process').execFileSync('ffmpeg',[
+            '-v','error','-i',file,'-frames:v','1','-c:v','libwebp','-quality','86',
+            '-compression_level','5','-f','webp','-'
+          ],{windowsHide:true,maxBuffer:16*1024*1024});
+          if(webp.length<data.length){data=webp;format='webp'}
+        }
+        const url=write(data,format);
         if(['ground.jpg','turf-mask.png','paving-mask.png'].includes(path.basename(file)))ground.add(url);
         return {contents:url,loader:'text'};
       });
@@ -72,7 +94,7 @@ async function gameBundle(entry,light,write=save){
   });
   const source=result.outputFiles[0].contents;
   console.log(light?'mobile':'desktop',entry?'Studio':'fallback','JS',source.length,'bytes,',models.size,'models');
-  return {entry:compressed(source,write),models,ground};
+  return {entry:compressed(source,write),models,ground,people};
 }
 async function manifest(catalog,light){
   const base=await gameBundle(null,light),studio=await gameBundle(catalog(light),light);
@@ -81,7 +103,7 @@ async function manifest(catalog,light){
   if(!light)for(const file of ['ambient24-cells.json','daylight-cells.json']){
     legacyCells['./'+file]=compressed(fs.readFileSync(path.join(__dirname,'..',file)));
   }
-  return {entry:base.entry,studio:studio.entry,models,legacyCells,ground:[...base.ground].sort()};
+  return {entry:base.entry,studio:studio.entry,models,people:studio.people,legacyCells,ground:[...base.ground].sort()};
 }
 function online(surfaces,desktop,mobile){
   for(const info of Object.values(surfaces)){

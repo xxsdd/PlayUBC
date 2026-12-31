@@ -62,6 +62,7 @@ The Studio runs on a separate origin. The fragment carries a bearer invitation a
 - POST /api/publish accepts {id,version}. The link must own the preview and the version must match the base. HTTP 409 protects intervening changes. POST /api/restore accepts {version,revision} and appends a restoration. Revision 0 is the original.
 - The owner can POST /api/invite and /api/revoke with a label or invitation ID respectively. Revoking an invitation prevents subsequent writes and leaves previous releases intact.
 - The public GET /build/live endpoint returns the published pointer. GET /build/:id/:target returns compressed JavaScript bytes for desktop or mobile. No editor keys or source snapshots are embedded in public responses. Use a new page load to pick up changes.
+- The live pointer always uses no-store. A successful desktop or mobile response for the current published build ID may be cached privately for 24 hours. Each published ID identifies immutable bytes. New releases and rollbacks change the pointer. Unpublished previews, editor responses and errors continue to use no-store.
 
 ## Community landmark guide
 

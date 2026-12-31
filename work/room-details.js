@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {addEsbDetails} from './esb-displays.js';
 
 const pi=Math.PI,ink=0x273038,silver=0xb6c2c7,paper=0xf8f3df,ochre=0xc8813f;
 const covers=[0x325759,0x994939,0xd49641,0x334963,0x697858,0x525469];
@@ -193,6 +194,7 @@ function mesh(batch,material,name){
 }
 
 export function addRoomDetails(info,model){
+  if(info.id==='esb-atrium')return addEsbDetails(info,model,batch,mesh);
   const body=batch(),print=batch(),metal=batch(),shade=batch();
   const tint=new T.Color();
   let x,y,z,c,s,serial=0;

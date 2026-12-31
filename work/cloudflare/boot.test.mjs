@@ -80,6 +80,7 @@ test('Studio assets preserve module shape and exact model, image and probe bytes
   const source=`globalThis.__playData={
     "./inlet.bin":require("./inlet.bin"),
     "./east-model.bin":require("./east-model.bin"),
+    "./site-surfaces.bin":require("./site-surfaces.bin"),
     "./mainmall-model.bin":require("./mainmall-model.bin"),
     "./buchanan-model.bin":require("./buchanan-model.bin"),
     "./library-model.bin":require("./library-model.bin"),
@@ -88,7 +89,7 @@ test('Studio assets preserve module shape and exact model, image and probe bytes
   };`;
   for(const mobile of [false,true]){
     const {entry,models}=await gameBundle(source,mobile,write);
-    assert.equal(models.size,5);
+    assert.equal(models.size,6);
     const context={__ubcModels:{}};
     for(const path of models)context.__ubcModels[path]=new Uint8Array(gunzipSync(files.get(path)));
     runInContext(gunzipSync(files.get(entry)).toString(),createContext(context));
@@ -96,6 +97,7 @@ test('Studio assets preserve module shape and exact model, image and probe bytes
     assert.equal(model.__esModule,true);
     assert.ok(model.default instanceof Uint8Array);
     assert.ok(read('../inlet.bin').equals(model.default));
+    assert.ok(read('../site-surfaces.bin').equals(data['./site-surfaces.bin'].default));
     for(const id of ['east','mainmall','buchanan','library']){
       const name=id+'-model.bin';
       assert.ok(read('../'+name).equals(data['./'+name].default),name);
@@ -114,10 +116,11 @@ test('Studio assets preserve module shape and exact model, image and probe bytes
   }
 });
 
-async function boot({mobile=false,trial=false,legacy=false,outage=false}={}){
+async function boot({mobile=false,trial=false,legacy=false,outage=false,people=false}={}){
   const calls=[],progress=[],id='00000000-0000-0000-0000-000000000012';
   const bundle=name=>({
     models:[name+'.mesh'],studio:name+'.studio',entry:name+'.entry',ground:[],
+    ...(people?{people:{base:name+'.mesh',legacy:'original.mesh'}}:{}),
     legacyCells:{'./daylight-cells.json':'legacy.cells'}
   });
   const dataset={};
@@ -137,21 +140,29 @@ async function boot({mobile=false,trial=false,legacy=false,outage=false}={}){
         if(outage)throw Error('offline');
         return Response.json({id,community:'test'});
       }
-      if(path.endsWith('.mesh'))return new Response(gzipSync(Buffer.from([42])));
+      if(path.endsWith('.mesh'))return new Response(gzipSync(Buffer.from([path==='original.mesh'?89:42])));
       if(path==='legacy.cells')return new Response(gzipSync('{"0,0":"inline"}'));
       if(path.startsWith('/build/'))return new Response(gzipSync(
+        (people?'/* campus-people.bin */'+(legacy?'':'/*! playubc-people-stream-v1 */'):'')+
         (legacy?'':'/*! playubc-probe-urls-v1 */')+'globalThis.probe=__playData["./daylight-cells.json"]["0,0"]'
       ));
       return new Response(gzipSync('globalThis.byte=Object.values(__ubcModels)[0][0];globalThis.__playData={"./daylight-cells.json":{"0,0":"URL"}}'));
     }
   });
   await runInContext('('+read('boot.js')+')',context)(bundle('desktop'),bundle('mobile'));
-  assert.equal(context.byte,42);
+  assert.equal(context.byte,people&&legacy&&!outage?89:42);
   assert.equal('__ubcModels' in context,false);
   assert.equal(progress.at(-1),13);
   assert.equal(dataset.release,outage?undefined:id);
   return {context,calls};
 }
+
+test('previous Studio builds get full outfits while streaming and packaged builds use the compact pack',async()=>{
+  for(const options of [{legacy:true},{},{legacy:true,outage:true},{mobile:true,trial:true}]){
+    const {calls}=await boot({...options,people:true});
+    assert.equal(calls.includes('original.mesh'),!!options.legacy&&!options.outage);
+  }
+});
 
 test('fetch shared models alongside the release lookup and download old grids only for old overlays',async()=>{
   const live=await boot();

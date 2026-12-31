@@ -4,16 +4,22 @@ import {facadeLights,campusShell} from './entry-glazing.js';
 // One projection for the entire bank of glass. Drawing a texture in local
 // UV coordinates here would repeat the furniture in every separate pane.
 export function openingGeometry(id,reverse){
-  const p=[],g=[],indices=[];
-  for(const [l,r,b,t,,offset=0] of [[-1.31,1.31,-.035,3.11],...facadeLights(id,reverse)]){
-    const i=p.length/3,z=i?offset+.024:0;
+  const p=[],g=[],frame=[],indices=[];
+  for(const [l,r,b,t,n=1,offset=0] of [[-1.31,1.31,-.035,3.11],...facadeLights(id,reverse)]){
+    const i=p.length/3,z=i?offset+.032:0;
     p.push(l,b,z, r,b,z, r,t,z, l,t,z);
     indices.push(i,i+1,i+2,i,i+2,i+3);
-    for(let j=0;j<4;j++)g.push(i?1:0);
+    // The same number and spacing of mullions as frameLights. Track
+    // distances to the channels in metres, independent of camera zoom.
+    for(let j=0;j<4;j++){
+      g.push(i?1:0);
+      frame.push(j===1||j===2?n:0,(r-l)/n,j<2?0:t-b,j<2?t-b:0);
+    }
   }
   const geom=new T.BufferGeometry();
   geom.setAttribute('position',new T.Float32BufferAttribute(p,3));
   geom.setAttribute('pane',new T.Float32BufferAttribute(g,1));
+  geom.setAttribute('channel',new T.Float32BufferAttribute(frame,4));
   geom.setIndex(indices);
   return geom;
 }
@@ -44,18 +50,35 @@ export function doorView(renderer,outside,ground,phone){
   const coeff=new T.Vector4(),corner=new T.Vector4(),point=new T.Vector3();
   const bounds=new T.Matrix4(),frustum=new T.Frustum();
   const surface=new T.Mesh(new T.BufferGeometry(),new T.ShaderMaterial({
-    side:T.DoubleSide,uniforms:{picture:{value:null},entering:{value:0},exposure:{value:1}},
-    vertexShader:'attribute float pane;varying float glass;varying vec4 projected;void main(){glass=pane;projected=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=projected;}',
+    side:T.DoubleSide,uniforms:{picture:{value:null},entering:{value:0},exposure:{value:1},
+      rows:{value:new T.Vector2(1,0)}},
+    vertexShader:`attribute float pane;attribute vec4 channel;
+      varying float glass;varying vec4 projected,frame;
+      void main(){
+        glass=pane;frame=channel;
+        projected=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        gl_Position=projected;
+      }`,
     fragmentShader:`uniform sampler2D picture;
       uniform float entering,exposure;
-      varying vec4 projected;
+      uniform vec2 rows;
+      varying vec4 projected,frame;
       varying float glass;
       void main(){
-        gl_FragColor=texture2D(picture,.5+.5*projected.xy/projected.w);
+        vec2 uv=.5+.5*projected.xy/projected.w;
+        uv.y=uv.y*rows.x+rows.y;
+        gl_FragColor=texture2D(picture,uv);
         // Both the inexpensive direct pass and the finished room arrive
         // in linear light. At the sill neither needs a second tone curve.
         gl_FragColor.rgb*=exposure;
-        gl_FragColor.rgb=mix(gl_FragColor.rgb,gl_FragColor.rgb*vec3(.85,.925,.937)+vec3(.013,.024,.029),glass);
+        // The present glass material supplies all reflected light. Only
+        // slight absorption and the shadow of the gasket belong here.
+        // Do not tint the walking lane or lift the blacks after dark.
+        if(glass>.5){
+          float jamb=abs(fract(frame.x+.5)-.5)*frame.y;
+          float edge=min(jamb,min(frame.z,frame.w));
+          gl_FragColor.rgb*=vec3(.96,.988,.981)*mix(.75,1.,smoothstep(.024,.112,edge));
+        }
         // Values above one in the floating-point street target mark
         // finished room pixels (below zero is reserved for water).
         gl_FragColor.a=entering==2.?2.:1.;
@@ -65,6 +88,22 @@ export function doorView(renderer,outside,ground,phone){
   }));
   surface.name='Doorway view';surface.renderOrder=1;
   let target,oldKey='',last=0,layout='',shell=[],active=null,distant=false;
+  // Far away most room pixels would be covered by the solid building.
+  // Project every opening, including the recessed side bays. Use two
+  // discrete heights with hysteresis, never resize on each camera move.
+  function stripCentre(){
+    const p=surface.geometry.attributes.position;
+    bounds.multiply(surface.matrixWorld);
+    let low=1,high=0;
+    for(let i=0;i<p.count;i++){
+      corner.set(p.getX(i),p.getY(i),p.getZ(i),1).applyMatrix4(bounds);
+      if(corner.w<=.01)return -1;
+      const y=.5+.5*corner.y/corner.w;
+      low=Math.min(low,y);high=Math.max(high,y);
+    }
+    const half=surface.material.uniforms.rows.value.x>1;
+    return high-low<(half?.46:.38)?(high+low)*.5:-1;
+  }
   function hide(){
     surface.removeFromParent();
     active?.setCampus?.(null);active=null;shell=[];layout='';
@@ -132,18 +171,28 @@ export function doorView(renderer,outside,ground,phone){
     // user hovers near the resolution boundary. Keep the sill full size.
     distant=!room&&range>(distant?12:15);
     const width=phone?512:Math.min(distant?768:1536,Math.max(640,renderer.domElement?.width||1280));
-    target.setSize(width,Math.round(width/Math.max(phone?.59:.82,camera.aspect)));
+    const through=high&&!room&&!phone&&peek.model.glazed&&range<16;
+    // A live background shares the original campus lens and needs all rows.
+    const centre=!room&&!through&&(distant||phone)?stripCentre():-1;
+    const full=Math.max(1,Math.round(width/Math.max(phone?.59:.82,camera.aspect)));
+    const rows=centre<0?full:Math.ceil(full*.5);
+    const bottom=T.MathUtils.clamp(Math.round(centre*full-rows*.5),0,full-rows);
     if(windows)room.setCampus(target.texture);
     // Only draw a second view for a visible opening. Hold a distant
     // thumbnail between frames but track every frame for the crossing.
     const key=[layout,dx,dz,height,pitch,heading,camera.aspect,fov,width,high,night].join('|');
     const water=d.room.id==='ubc-aquatic'&&!room;
-    if(oldKey&&(oldKey===key&&now-last<(room?250:water?30:65)||range>6&&now-last<(phone?65:16)))return;
+    if(oldKey&&target.width===width&&target.height===rows&&
+      (oldKey===key&&now-last<(room?250:water?30:65)||range>6&&now-last<(phone?65:16)))return;
+    target.setSize(width,rows);
+    surface.material.uniforms.rows.value.set(full/rows,-bottom/rows);
     oldKey=key;last=now;
     eye.position.set(dx,height+(room?base:0),dz);
     eye.rotation.set(pitch,heading+turn-angle-Math.PI,0,'YXZ');
     eye.fov=fov;eye.aspect=camera.aspect;eye.near=.035;eye.far=room?Math.max(7500,camera.far):320;
-    eye.updateProjectionMatrix();eye.updateMatrixWorld();
+    if(rows===full)eye.clearViewOffset();
+    else eye.setViewOffset(full*camera.aspect,full,0,full-rows-bottom,full*camera.aspect,rows);
+    eye.updateMatrixWorld();
     // Once inside, glazing can face every direction. A door near plane
     // would also cut away buildings and trees visible through side glass.
     const acrossDoor=room&&surface.visible&&Math.cos(heading-angle)>.32&&range<13;
@@ -159,7 +208,6 @@ export function doorView(renderer,outside,ground,phone){
       m[2]=coeff.x;m[6]=coeff.y;m[10]=coeff.z+1;m[14]=coeff.w;
       eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
     }
-    const through=high&&!room&&!phone&&peek.model.glazed&&range<16;
     const previous=renderer.getRenderTarget(),shadow=renderer.shadowMap;
     const auto=shadow.autoUpdate,update=shadow.needsUpdate;
     try{

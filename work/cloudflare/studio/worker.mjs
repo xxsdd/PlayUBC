@@ -4,7 +4,8 @@ import {setup,readPart,expire,stage,receive} from './segments.mjs';
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; sandbox"};
 const json=(data,status=200)=>Response.json(data,{status,headers});
 const error=(status,message)=>json({error:message},status);
-const bytes=data=>new Response(data,{headers:{...headers,'Content-Type':'application/octet-stream'}});
+const bytes=(data,published=false)=>new Response(data,{headers:{...headers,'Content-Type':'application/octet-stream',
+  'Cache-Control':published?'private, max-age=86400, immutable':'no-store'}});
 const hash=async key=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key))),n=>n.toString(16).padStart(2,'0')).join('');
 const random=()=>crypto.randomUUID().replaceAll('-','')+crypto.randomUUID().replaceAll('-','');
 const validLabel=s=>typeof s==='string'&&/^[a-zA-Z0-9 ._()-]{1,54}$/.test(s)&&s.trim().length>0;
@@ -57,7 +58,7 @@ export class Releases{
     const build=path.match(/^\/build\/([a-f0-9-]{36})\/(desktop|mobile)$/);
     if(build){
       const data=readPart(this,build[1],build[2]);
-      return data?bytes(data):error(404,'Expired preview.');
+      return data?bytes(data,this.head().id===build[1]):error(404,'Expired preview.');
     }
     const digest=await hash((request.headers.get('Authorization')||'').slice(7));
     const owner=!!this.env.OWNER_HASH&&digest===this.env.OWNER_HASH;
