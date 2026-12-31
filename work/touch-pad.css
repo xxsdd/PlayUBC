@@ -1,134 +1,258 @@
-/* Only mounted for phone input. Existing menus, atlas and join prompts use
-   the normal action bar, and a collapsed overlay never intercepts a drag. */
-.thumb-dial,nav button[data-id="jump"]{display:none}
-.console[data-pad]{
-  --gap:max(17px,env(safe-area-inset-bottom));--edge:max(5px,env(safe-area-inset-right));
-  --u:clamp(49px,min(8vw,16.8dvh),77px);
-  inset:0;transform:none;max-width:none;width:auto;pointer-events:none;
-  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+/* Eastern Glow · phone only. Keep the host's normal join, atlas, editor
+   and settings states. Fixed slots use the same touch targets as gameplay. */
+.thumb-dial,.moon-summary,.moon-more,.moon-chat,.moon-round,nav button[data-id="jump"],
+nav .moon-art,.moon-horse{display:none}
+body[data-touch-mode]{
+  --left:max(12px,env(safe-area-inset-left));--right:max(12px,env(safe-area-inset-right));
+  --top:max(12px,env(safe-area-inset-top));--foot:max(18px,env(safe-area-inset-bottom));
+  --map:clamp(80px,11.7vw,124px);--tool-x:calc(var(--right) + var(--map) + 9px);
+  --tool-y:var(--top);--step:clamp(44px,5.45vw,52px);
+  --ink-disc:radial-gradient(circle at 45% 41%,#184251e3,#092330f7 64%,#23606df5);
+  --moon-edge:0 0 0 1px #bdedebbf,0 3px 7px #07172069,inset 0 0 8px #70e7d329;
+  --tool-bg:#0d2739df;--cream:#ecfcf8;
 }
+body[data-touch-mode] .world{--map-width:var(--map)}
+body[data-touch-mode] .locator{top:var(--top);right:var(--right);padding:2px;border:0;border-radius:9px;background:#f8fff3d9;box-shadow:0 2px 6px #00172245}
+body[data-touch-mode] .locator canvas{border-radius:7px}
+body[data-touch-mode] .locator b{top:5px;right:5px;font-size:9px;line-height:14px}
+body[data-touch-mode] .locator strong{display:none}
+body[data-touch-mode] .readouts{top:var(--top);left:var(--left);gap:5px;z-index:3;pointer-events:none}
+body[data-touch-mode] .readouts>*{pointer-events:auto}
+body[data-touch-mode] .readouts .moon-summary{
+  display:grid;grid-template-columns:44px minmax(0,auto);grid-template-rows:auto auto;gap:0 10px;
+  align-items:center;order:-2;position:relative;isolation:isolate;max-width:min(40vw,370px);
+  border:0;padding:0 10px 0 0;background:none;color:white;text-align:left;cursor:pointer;
+  font:600 18px/1.23 'Segoe UI',system-ui,sans-serif;text-shadow:0 1px 3px #021a25,0 1px 6px #001624;
+}
+.moon-summary:before{content:"";position:absolute;inset:-4px -12px -4px -3px;border-radius:32px;background:linear-gradient(90deg,#081f2c94 40%,transparent);z-index:-1}
+.moon-summary strong{align-self:end;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:650}
+.moon-summary small{align-self:start;font:600 12px/1.55 system-ui;letter-spacing:.1px;font-variant-numeric:tabular-nums;white-space:pre;color:#d8fff6}
+.moon-summary small:after{content:"";display:inline-block;width:5px;height:5px;border:solid #b9efdf;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);vertical-align:3px;margin-left:8px}
+.moon-summary[aria-expanded=true] small:after{transform:rotate(225deg);vertical-align:0}
+.moon-emblem{width:42px;aspect-ratio:1;display:grid;place-items:center;isolation:isolate;grid-row:1/3;border-radius:50%;background:var(--ink-disc);box-shadow:var(--moon-edge)}
+body[data-touch-mode]:not([data-moon-panel=weather]) .readouts :is(.clockbox,.online){display:none}
+body[data-touch-mode] .readouts .clockbox{max-height:calc(100dvh - var(--top) - 128px);overflow:auto;overscroll-behavior:contain}
+body[data-touch-mode] .readouts .online{padding:6px 10px;font-size:13px}
+body[data-touch-mode] #arrival{position:fixed;top:0;left:0;bottom:auto;clip-path:inset(100%);pointer-events:none;opacity:0;transition:none}
+body[data-touch-mode] .credit{font-size:9px;background:#081e2a88;padding:1px 5px}
+body[data-touch-mode] #guide[inert]{
+ top:calc(var(--top) + 55px);left:var(--left);right:auto;width:max-content;max-width:min(40vw,360px);
+ background:linear-gradient(90deg,#061c2cd4 15%,#09203394 85%,transparent);
+ border:0;border-left:2px solid #91e3d9ac;border-radius:0;box-shadow:none;padding:5px 22px 5px 9px;pointer-events:none;
+ font:500 12px/1.65 'Segoe UI',system-ui,sans-serif;max-height:none;text-shadow:0 1px 3px #001b26;
+}
+body[data-touch-mode] #guide[inert] output{color:white;overflow:hidden}
+#guide[inert] output div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#guide[inert] output b{color:#91ebd7;font-weight:650;margin-right:8px}
+#guide[inert] output div:nth-child(even) b{color:#a5daff}
+body[data-moon-panel=weather] #guide[inert],body.bike-trial #guide[inert]{visibility:hidden}
+body:has(.moon-summary):has(#guide:not([hidden],[inert])) .console:not(.joining){visibility:hidden}
+body:has(.moon-summary) #guide:not([inert]){top:var(--chat-top);max-height:max(94px,calc(100dvh - var(--chat-top) - 16px))}
+.console[data-pad]{
+  --u:clamp(53px,min(7.6vw,16dvh),78px);
+  --moon-edge-x:calc(var(--right) + 1.08 * var(--u));--low:calc(var(--foot) + 1.14 * var(--u));
+  --ride:clamp(46px,7.35vw,70px);--dock:calc(var(--moon-edge-x) + .93 * var(--u));
+  inset:0;transform:none;max-width:none;width:auto;pointer-events:none;touch-action:none;user-select:none;
+  -webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+}
+body[data-touch-mode] .console[data-pad]:has(nav.duel){bottom:0}
 .console[data-pad] nav{display:block;position:absolute;inset:0;pointer-events:none;isolation:auto;background:none;border:0;box-shadow:none;padding:0;max-width:none;width:100%;height:auto}
 .console[data-pad] nav:before,.console[data-pad] nav:after{display:none}
-.console[data-pad] .status{position:absolute;left:50%;bottom:var(--gap);transform:translateX(-50%);max-width:36vw;pointer-events:none;font-size:11px;margin:0}
+.console[data-pad] .status{
+  position:absolute;left:50%;top:calc(var(--top) + 61px);transform:translateX(-50%);margin:0;
+  max-width:min(38vw,360px);pointer-events:none;font-size:11px;line-height:1.28;gap:5px;padding:5px 9px;
+}
+.console[data-pad] .status:has(#velocity:empty + #tip:empty){display:none}
+.console[data-pad] .status:not(:has(#tip:not(:empty))):has(#velocity:not(:empty)){top:auto;bottom:var(--foot);background:#041e2bb0;border:none;box-shadow:none}
 .console[data-pad] .thumb-dial{
   position:absolute;display:grid;place-items:center;left:0;top:0;
-  width:clamp(86px,min(18vw,35dvh),160px);aspect-ratio:1;border-radius:50%;color:#ffffffdf;
-  transform:translate(max(13vw,calc(55px + env(safe-area-inset-left))),calc(100dvh - var(--gap) - max(59px,22dvh))) translate(-50%,-50%);
-  background:radial-gradient(circle,#10233230 22%,#0c1c2985 64%,#f2faff42 69%,transparent 70%);
-  border:1px solid #ecfeff96;box-shadow:inset 0 0 0 4px #07172241,0 1px 6px #0002;
-  pointer-events:none
+  width:clamp(95px,min(13vw,28dvh),144px);aspect-ratio:1;border-radius:50%;
+  transform:translate(max(13vw,calc(56px + var(--left))),calc(100dvh - var(--low))) translate(-50%,-50%);
+  background:radial-gradient(circle,#09202e22 28%,#0b263661 78%);border:1px solid #a6efe7c4;
+  box-shadow:inset 0 0 10px #86dfdc33,0 1px 4px #051c2d55;pointer-events:none
 }
-.thumb-dial svg{position:absolute;width:100%;height:100%}
-.thumb-dial i{position:absolute;inset:17%;border:1px dashed #fff7;border-radius:50%}
-.thumb-dial b{position:absolute;width:40%;aspect-ratio:1;border-radius:50%;background:linear-gradient(#f0fcffde,#91afbec7);border:1px solid #ffffffcf;box-shadow:inset 0 0 0 4px #17344421,0 2px 6px #08192180}
-.thumb-dial.moving b{background:linear-gradient(#f8fffd,#5ceac6)}
-.thumb-dial.moving{border-color:#c7fff1}
+.thumb-dial i{position:absolute;inset:4px;border-radius:50%;border:2px solid #abfaf0cc;mask:repeating-conic-gradient(from -15deg,#000 0 30deg,transparent 30deg 90deg)}
+.thumb-dial b{position:absolute;display:grid;place-items:center;width:46%;aspect-ratio:1;border-radius:50%;background:var(--ink-disc);box-shadow:var(--moon-edge);isolation:isolate}
+.thumb-dial.moving b{box-shadow:var(--moon-edge),0 0 13px #67efe98c}
+.thumb-dial.moving{border-color:#cbfff0}
 .console[data-pad] nav :is(button,label){
-  --bg:radial-gradient(ellipse at 64% 90%,#375a6a,#0d2437ef 72%);
-  --rim:#e3f2f8a8;--fg:#fff7df;
-  --d:max(44px,calc(var(--u) * var(--scale,.87)));
-  position:absolute;right:calc(var(--edge) + var(--rx) * var(--u));
-  bottom:calc(var(--gap) + var(--ry) * var(--u));
-  transform:translate(50%,50%);width:var(--d);height:var(--d);min-height:0;min-width:0;
-  pointer-events:auto;touch-action:none;background:none;color:var(--fg);font-size:0;
-  padding:0;margin:0;gap:0;border-radius:50%;border:0;
-  -webkit-tap-highlight-color:transparent;
+  position:absolute;pointer-events:auto;touch-action:none;color:var(--cream);min-height:0;min-width:0;padding:0;margin:0;gap:0;
+  border:0;font-size:0;-webkit-tap-highlight-color:transparent;isolation:isolate;
 }
-.console[data-pad] nav :is(kbd,button span){display:none}
-.console[data-pad] nav :is(button,label)>svg{width:50%;height:50%}
-.console[data-pad] nav :is(i,button:not(:has(i)),label){
-  background:var(--bg);border:1.6px solid var(--rim);color:var(--fg);border-radius:50%;
-  box-shadow:0 0 0 1.5px #061621c4,0 3px 8px #0006,inset 0 0 0 2px #06162166,inset 0 1px 3px #ffffff6b;
-  outline-offset:2px;
+.console[data-pad] nav :is(kbd,button span:not(.moon-art),label small){display:none}
+.console[data-pad] nav .moon-art{display:block}
+.console[data-pad] nav button:has(>.moon-art)>svg:not(.moon-horse){display:none}
+.console[data-pad] nav button:active,.console[data-pad] nav label:active{filter:brightness(1.33)}
+.console[data-pad] nav button[data-id="boost"]{display:none}
+/* Keep the original nav and play-tools nodes. Their click, hold and
+   select handlers survive changes of orientation or opening a panel. */
+body[data-touch-mode] .readouts .play-tools{display:contents}
+body[data-touch-mode] :is(.console[data-pad] nav :is([data-id=map],[data-id=chat],[data-id=settings],[data-id=arena-score],[data-id=arena-exit],[data-id=arena-view]),.play-tools button,.moon-more,.moon-chat){
+  position:absolute;pointer-events:auto;touch-action:manipulation;isolation:isolate;
+  right:calc(var(--tool-x) + var(--slot) * var(--step));top:var(--tool-y);
+  width:44px;height:44px;min-height:0;min-width:0;border:0;padding:1px;
+  border-radius:50%;color:var(--cream);cursor:pointer;place-items:center;
+  background:var(--tool-bg);box-shadow:inset 0 0 0 1px #bbfaf527,0 2px 5px #07182a3b;
 }
-.console[data-pad] nav button i{
-  width:98%;height:98%;margin:0;outline:none;font-size:17px;transform:none;
+body[data-touch-mode] .world .readouts .play-tools button{position:fixed!important}
+body[data-touch-mode] .play-tools [aria-keyshortcuts=P]{--slot:3}
+body[data-touch-mode] .play-tools [aria-keyshortcuts=P] svg{display:none}
+.console[data-pad] nav [data-id=map]{--slot:4}
+.console[data-pad] nav [data-id=chat]{--slot:2}
+.console[data-pad] nav [data-id=settings]{--slot:1}
+.console[data-pad=roam] .moon-more{display:grid;--slot:0}
+.moon-more svg{width:23px}
+body[data-touch-mode] .moon-more[aria-expanded=true]{background:#21525e;box-shadow:var(--moon-edge)}
+body[data-touch-mode=duel] .play-tools button,body[data-touch-mode]:not([data-moon-panel=tools]) .play-tools button:not([aria-keyshortcuts=P]),
+body[data-touch-mode]:not([data-moon-panel=tools]) .console[data-pad] nav :is(label,[data-id=camera]){display:none}
+body[data-moon-panel=tools] :is(.play-tools button:not([aria-keyshortcuts=P]),.console[data-pad] nav :is(label,[data-id=camera])){
+  --mx:clamp(70px,11vw,91px);
+  top:calc(var(--tool-y) + 53px);right:calc(var(--right) + var(--mx) * var(--item));
+  height:63px;width:var(--mx);border-radius:0;border:0;background:#0a2535f7;padding:6px 3px;
+  box-shadow:none;display:flex;flex-direction:column;gap:5px;font:600 11px/1.1 system-ui;justify-content:center;align-items:center;
 }
-.console[data-pad] nav i svg{width:74%;height:74%;fill:currentColor;stroke:none;filter:drop-shadow(0 1px 2px #07111d75)}
-.console[data-pad] nav :is(.lit i,.lit i.clone,[aria-pressed="true"]){border-color:#91ffde;box-shadow:0 0 10px #49edb3,inset 0 0 10px #44dca2}
-.console[data-pad] nav button:active{transform:translate(50%,50%) scale(.93);filter:brightness(1.4)}
-.console[data-pad] .clone svg:first-child,.console[data-pad] .lit .clone svg:nth-child(2){display:none}
-.console[data-pad] .lit .clone svg:first-child{display:block}
-.console[data-pad] nav button small{
-  position:absolute;z-index:2;bottom:-4px;left:50%;transform:translateX(-50%);margin:0;font:700 clamp(10px,1.45vw,13px)/1.22 "Segoe UI",sans-serif;
-  padding:1px 5px;height:auto;min-height:0;width:auto;white-space:nowrap;border-radius:20px;background:#071a2cef;box-shadow:0 0 0 1px #aecbd64f
+body[data-moon-panel=tools] .console[data-pad] nav label{--item:3;border-radius:12px 0 0 12px}
+body[data-moon-panel=tools] .console[data-pad] nav [data-id=camera]{--item:0;border-radius:0 12px 12px 0}
+body[data-moon-panel=tools] .console[data-pad] nav [data-id=camera] span{display:block}
+body[data-moon-panel=tools] .play-tools button[aria-keyshortcuts=L]{--item:2}
+body[data-moon-panel=tools] .play-tools button[aria-keyshortcuts=T]{--item:1}
+body[data-moon-panel=tools] .play-tools button[aria-keyshortcuts=L]:after{content:"Passport"}
+body[data-moon-panel=tools] .play-tools button[aria-keyshortcuts=T]:after{content:"Bike trial"}
+body[data-moon-panel=tools] :is(.play-tools,.console[data-pad] nav) svg{width:22px;height:22px;color:#9ce6e0}
+body[data-moon-panel=tools] .console[data-pad] .status{visibility:hidden}
+body.bike-trial[data-touch-mode] .moon-more{display:none}
+body[data-touch-mode=duel] .moon-chat:not([hidden]){display:grid;--slot:1}
+.console[data-pad] nav [data-id=arena-view]{--slot:3}
+.console[data-pad] nav [data-id=arena-score]{--slot:2}
+.console[data-pad] nav [data-id=arena-exit]{--slot:0}
+body:has(#guide[inert]:not([hidden])) :is(.moon-chat,nav [data-id=chat]):after{
+  content:"";width:7px;height:7px;border-radius:50%;background:#92ffeb;box-shadow:0 0 5px #58ede9;position:absolute;right:4px;top:4px
 }
-.console[data-pad] nav button small:empty,.console[data-pad] nav button :is(i.jump,i.exit,i.view,i.score)~small{display:none}
-.console[data-pad] nav [data-id="arena-bolt"],.console[data-pad] nav [data-id="jump"],.console[data-pad][data-travel="moto"] nav [data-id="boost"],.console[data-pad][data-travel="ferrari"] nav [data-id="boost"]{
-  --rx:1.49;--ry:1.2;--scale:1.28;--rim:#ffe49e;--bg:radial-gradient(ellipse at 64% 90%,#ed9122,#7a261a 72%)
+.console[data-pad] nav :is([data-id=bike],[data-id=moto],[data-id=ferrari],[data-id=horse]){
+  display:flex;flex-direction:column;width:var(--ride);height:clamp(52px,15dvh,66px);right:calc(var(--dock) + var(--slot) * var(--ride));
+  bottom:calc(var(--foot) + 6px);border:0;border-radius:0;box-shadow:none;padding:3px 0;
+  gap:1px;background:#092434ef;font:600 11px/1.18 system-ui;text-shadow:0 1px 2px #061828;
 }
-.console[data-pad] nav [data-id="arena-bolt"] small{bottom:2px}
-.console[data-pad] nav [data-id="jump"] svg{fill:currentColor;stroke:none;width:72%;height:72%}
-.console[data-pad] nav [data-id="arena-jump"],.console[data-pad] nav [data-id="boost"]{--rx:.59;--ry:2.22;--scale:.79}
-.console[data-pad] nav [data-id="arena-flame"],.console[data-pad] nav [data-id="bike"]{--rx:3;--ry:.91;--scale:.97;--rim:#ffda99}
-.console[data-pad] nav [data-id="arena-flame"]{--bg:radial-gradient(ellipse at bottom,#f85b2f,#56141d 80%)}
-.console[data-pad] nav [data-id="arena-clone"],.console[data-pad] nav [data-id="moto"]{--rx:2.7;--ry:2.24;--scale:.97;--rim:#ffda99}
-.console[data-pad] nav [data-id="arena-clone"]{--bg:radial-gradient(ellipse at bottom,#587fcf,#121f45 80%)}
-.console[data-pad] nav [data-id="arena-burst"],.console[data-pad] nav [data-id="ferrari"]{--rx:1.55;--ry:3.01;--scale:1;--rim:#ffe09a}
-.console[data-pad] nav [data-id="arena-burst"]{--bg:radial-gradient(ellipse at bottom,#ce4b24,#40152a 75%)}
-.console[data-pad] nav [data-id="arena-guard"],.console[data-pad] nav [data-id="camera"]{--rx:4.25;--ry:.79;--rim:#a9fff7;--bg:radial-gradient(ellipse at bottom,#1ea8ab,#0c3042 80%)}
-.console[data-pad] nav [data-id="arena-dodge"],.console[data-pad] nav [data-id="firework"]{--rx:4.02;--ry:2.02;--scale:.79}
-.console[data-pad] nav [data-id="interact"]{--rx:.57;--ry:2.23;--rim:#ffe09a}
-.console[data-pad]:is([data-travel="walk"],[data-travel="bike"],[data-travel="horse"]) nav [data-id="jump"],
-.console[data-pad] nav :is([data-id="ferrari"],[data-id="moto"],[data-id="boost"]){display:flex}
-.console[data-pad] nav [data-id="horse"]{--rx:3.68;--ry:3.15;--scale:.97;--rim:#ffda99;display:flex}
-.console[data-pad] nav [data-id="horse"]:after{content:"Horse";position:absolute;bottom:-3px;color:#fff9e9;background:#09212fea;padding:1px 5px;font:600 10px/1.18 system-ui;border-radius:8px}
-.console[data-pad]:is([data-travel="bike"],[data-travel="horse"]) nav [data-id="boost"]{display:none}
-.console[data-pad] nav :is([data-id="settings"],[data-id="chat"],[data-id="map"],label,[data-id="arena-view"],[data-id="arena-score"],[data-id="arena-exit"]){
-  --d:44px;top:calc(var(--bar,62px) - 22px);bottom:auto;right:calc(50% + var(--slot-x) * 47px);transform:translateX(50%);--bg:#09212fd9;
+.console[data-pad] nav [data-id=bike]{--slot:3;border-radius:12px 0 0 12px}
+.console[data-pad] nav [data-id=moto]{--slot:2}
+.console[data-pad] nav [data-id=ferrari]{--slot:1}
+.console[data-pad] nav [data-id=horse]{--slot:0;border-radius:0 12px 12px 0}
+.console[data-pad] nav :is([data-id=bike],[data-id=moto],[data-id=ferrari],[data-id=horse]) span:not(.moon-art){display:block}
+.console[data-pad] nav :is([data-id=bike],[data-id=moto],[data-id=ferrari]) .moon-art{--art-size:clamp(23px,7.2dvh,32px);scale:1.5}
+.console[data-pad] nav [data-id=horse] svg{display:none}
+.console[data-pad] nav [data-id=horse] svg.moon-horse{display:block;width:33px;height:clamp(23px,7.2dvh,32px);stroke:none;scale:1.14}
+.console[data-pad] nav button[aria-pressed=true]{background:#1c4959;box-shadow:inset 0 -2px #9af8e3;color:#baffea}
+body.bike-trial .console[data-pad] nav [data-id=bike]{border-radius:12px;--slot:0}
+.console[data-pad] nav :is([data-id=firework],[data-id=interact],[data-id=jump],[data-id=boost]){
+  width:var(--d);height:var(--d);background:var(--ink-disc);box-shadow:var(--moon-edge);
+  border-radius:50%;transform:translate(50%,50%);--d:max(46px,calc(.83 * var(--u)));
+  right:calc(var(--moon-edge-x) + 1.11 * var(--u));bottom:calc(var(--low) + 1.14 * var(--u))
 }
-.console[data-pad] nav :is([data-id="settings"],[data-id="chat"],[data-id="map"],label,[data-id="arena-view"],[data-id="arena-score"],[data-id="arena-exit"]):active{transform:translateX(50%) scale(.91)}
-.console[data-pad] nav label{--slot-x:2}
-.console[data-pad] nav label small{display:none}
-.console[data-pad] nav [data-id="map"]{--slot-x:1}
-.console[data-pad] nav [data-id="chat"]{--slot-x:-1}
-.console[data-pad] nav [data-id="settings"]{--slot-x:-2}
-.console[data-pad] nav [data-id="arena-view"]{--slot-x:1}
-.console[data-pad] nav [data-id="arena-score"]{--slot-x:0}
-.console[data-pad] nav [data-id="arena-exit"]{--slot-x:-1}
-.console[data-pad="duel"]{--bar:31px}
-.console[data-pad] nav .gauges{position:absolute;display:grid;left:50%;bottom:var(--gap);transform:translateX(-50%);margin:0;width:min(34vw,330px);font-size:11px;text-shadow:0 1px 3px black}
-.console[data-pad] nav .gauges span{display:none}
-body[data-touch-mode] .world{--map-width:clamp(92px,15vw,145px);--inset:7px}
-body[data-touch-mode] .locator{font-size:11px}
-body[data-touch-mode] .online{padding:5px 8px;font-size:12px;gap:6px}
-body[data-touch-mode] .online svg{width:18px;height:18px}
-body[data-touch-mode] .readouts{gap:5px}
-body[data-touch-mode] .clockbox{padding:4px 8px;font-size:19px}
-body[data-touch-mode] .clockbox small{font-size:10px}
-body[data-touch-mode] #marine-trial{top:3px;left:50%;right:auto;transform:translateX(-50%);width:min(46vw,370px);max-width:calc(100vw - 22px);height:35px;padding:0 2px;gap:2px}
-body[data-touch-mode]:has(#nextBus .nbtag[aria-expanded="true"]) :is(.console,#arrival){visibility:hidden}
-body[data-touch-mode] #marine-trial>:is(select,button){height:32px;font-size:12px}
-body[data-touch-mode] .credit{font-size:9px}
-body[data-touch-mode] #nextBus{right:50%;top:36px;transform:translateX(50%)}
-body[data-touch-mode] #nextBus .nbtag{width:44px;height:44px;border-radius:50%;padding:0;gap:0;justify-content:center;margin:auto;background:#09212fd9;border:1.6px solid #e3f2f8a8;box-shadow:0 0 0 1.5px #061621c4,0 3px 8px #0006}
-body[data-touch-mode] #nextBus .nbtag>:not(svg){display:none}
-body[data-touch-mode] #nextBus .nbtag svg{width:21px;height:21px}
-body[data-touch-mode] #nextBus section{max-height:calc(100dvh - 118px)}
-body[data-touch-mode] #arrival{bottom:max(53px,env(safe-area-inset-bottom));max-width:32vw;pointer-events:none;font-size:clamp(16px,2.4vw,24px)}
-body[data-touch-mode] #arrival:not(.show){bottom:auto;top:96px;max-width:38vw}
-@media(max-width:760px),(max-height:343px){
- .console[data-pad] nav .gauges{top:61px;bottom:auto;width:min(37vw,230px)}
- .console[data-pad] .status{bottom:var(--gap);max-width:28vw}
- body[data-touch-mode] #arrival{max-width:27vw}
- body[data-touch-mode] .world{--map-width:94px}
+.console[data-pad] nav [data-id=firework] span:not(.moon-art){
+  display:block;position:absolute;top:calc(100% + 3px);font:650 10px/1.2 system-ui;
+  background:#051b29c9;color:white;padding:1px 5px;border-radius:7px
 }
-@media(max-width:530px){
- .console[data-pad] nav .gauges{top:103px;width:min(68vw,270px)}
- .console[data-pad="duel"]{--bar:75px}
- body[data-touch-mode] #marine-trial{top:104px;width:95vw}
- body[data-touch-mode] #nextBus{top:41px}
- body[data-touch-mode] #nextBus section{max-height:calc(100dvh - 220px)}
- body[data-touch-mode] #arrival,body[data-touch-mode] #arrival:not(.show){top:auto;bottom:clamp(324px,42dvh,calc(100dvh - 232px));max-width:79vw}
- .console[data-pad="roam"]{--bar:168px}
- .console[data-pad] .thumb-dial{transform:translate(16vw,calc(100dvh - 105px)) translate(-50%,-50%)}
- .console[data-pad] .status{bottom:228px;max-width:75vw}
+.console[data-pad] nav [data-id=interact]{right:var(--moon-edge-x)}
+.console[data-pad] nav [data-id=interact] svg{display:none}
+.console[data-pad] nav [data-id=interact]:after{content:"Exit";font:650 12px/1 system-ui}
+.console[data-pad]:is([data-travel=walk],[data-travel=bike],[data-travel=horse]) nav [data-id=jump],
+.console[data-pad]:is([data-travel=moto],[data-travel=ferrari]) nav [data-id=boost]{
+  display:flex;--d:calc(1.29 * var(--u));right:var(--moon-edge-x);bottom:var(--low);
+  background:radial-gradient(circle at 56% 42%,#245a71de,#022037f5 64%,#59bac6fa);
+  box-shadow:var(--moon-edge),0 0 9px #56e1ec87
 }
-@media(max-width:490px){
- .console[data-pad]{--u:50px}
- .console[data-pad="duel"]{--bar:133px}
- .console[data-pad] nav .gauges{top:166px}
- .console[data-pad] nav :is([data-id="arena-guard"],[data-id="camera"]){--rx:1.3;--ry:4.31}
- .console[data-pad] nav :is([data-id="arena-dodge"],[data-id="firework"]){--rx:2.48;--ry:3.82}
- .console[data-pad] .status{bottom:265px}
+.console[data-pad] nav [data-id=boost] svg{width:47%;height:47%}
+/* Duel. Angled thumb arc with the action costs and cooldown on separate layers. */
+.console[data-pad=duel] .moon-round:not(:empty){
+  display:flex;align-items:center;gap:9px;position:absolute;left:50%;top:var(--top);height:40px;
+  transform:translateX(-50%);font:650 22px/1 system-ui;font-variant-numeric:tabular-nums;
+  text-shadow:0 2px 5px #00131e,0 0 12px #071720
+}
+.moon-round:before,.moon-round:after{content:"";width:6px;height:6px;background:#b1fff3;transform:rotate(45deg);box-shadow:0 0 7px #2abcca}
+.console[data-pad] nav.duel button:has(:is(.bolt,.guard,.flame,.clone,.burst,.dodge,.jump)){
+  --d:max(46px,calc(var(--u) * var(--scale,.92)));
+  width:var(--d);height:var(--d);right:calc(var(--moon-edge-x) + var(--x) * var(--u));
+  bottom:calc(var(--low) + var(--y) * var(--u));transform:translate(50%,50%);border-radius:50%;color:var(--cream)
+}
+.console[data-pad] nav [data-id=arena-bolt]{--x:0;--y:0;--scale:1.28}
+.console[data-pad] nav [data-id=arena-jump]{--x:-.46;--y:1.43;--scale:.75}
+.console[data-pad] nav [data-id=arena-burst]{--x:.81;--y:2.04;--scale:1}
+.console[data-pad] nav [data-id=arena-clone]{--x:2.03;--y:1.09}
+.console[data-pad] nav [data-id=arena-flame]{--x:2.65;--y:-.32}
+.console[data-pad] nav [data-id=arena-guard]{--x:1.32;--y:-.32}
+.console[data-pad] nav [data-id=arena-dodge]{--x:3.87;--y:-.38;--scale:.8}
+.console[data-pad] nav.duel button i{
+  width:100%;height:100%;margin:0;outline:none;border:0;border-radius:50%;
+  background:var(--ink-disc);box-shadow:var(--moon-edge);font-size:14px;transform:none
+}
+.console[data-pad] nav.duel button i.bolt{background:radial-gradient(circle at 56% 42%,#245a71de,#022037f5 64%,#59bac6fa);box-shadow:var(--moon-edge),0 0 9px #56e1ec87}
+.console[data-pad] nav.duel button i:is(.view,.score,.exit){background:transparent;box-shadow:none}
+.console[data-pad] nav.duel button i:is(.score,.exit) svg{width:52%;height:52%;color:#ccfff6}
+.console[data-pad] nav.duel button.lit i{box-shadow:0 0 0 2px #a5fff1,0 0 12px #60ffe5,inset 0 0 10px #44dca2}
+.console[data-pad] nav.duel i :is(svg,.moon-art){grid-area:1/1}
+.console[data-pad] nav.duel .clone svg,.console[data-pad] nav.duel .lit .clone .moon-art{display:none}
+.console[data-pad] nav.duel .lit .clone svg{display:block}
+.console[data-pad] nav.duel button small{
+  position:absolute;z-index:2;top:calc(100% + 2px);left:50%;transform:translateX(-50%);margin:0;
+  font:650 clamp(10px,1.36vw,13px)/1.16 system-ui;white-space:nowrap;
+  padding:1px 5px;height:auto;border-radius:8px;background:#061f30ce;text-shadow:0 1px 2px #022033
+}
+.console[data-pad] nav button small:empty,.console[data-pad] nav i:is(.jump,.exit,.view,.score)~small{display:none}
+.console[data-pad] nav.duel [data-id=arena-bolt] small{top:auto;bottom:1px}
+.console[data-pad] nav.duel .gauges{
+  position:absolute;display:grid;left:42%;bottom:var(--foot);transform:translateX(-50%);margin:0;
+  width:min(29vw,334px);font-size:11px;gap:12px;text-shadow:0 1px 3px #001925;font-variant-numeric:tabular-nums
+}
+.console[data-pad] .gauges span{display:none}
+.console[data-pad] .gauges div{padding-bottom:9px}
+.console[data-pad] .gauges div:before,.console[data-pad] .gauges div:after{transform:none;height:5px;border-radius:2px}
+@media(max-width:765px),(max-height:365px){
+  .console[data-pad]{--u:clamp(49px,min(7.6vw,15dvh),57px)}
+  body[data-touch-mode] .readouts .moon-summary{font-size:15px;max-width:36vw;gap:0 7px}
+  body[data-touch-mode] .moon-summary small{font-size:10px}
+  .console[data-pad=duel] .moon-round:not(:empty){left:43%;font-size:18px}
+  .console[data-pad] nav.duel .gauges{left:39%;width:27vw;gap:7px}
+}
+@media(min-width:601px){
+  body[data-moon-panel=tools] :is(.play-tools button:not([aria-keyshortcuts=P]),.console[data-pad] nav :is(label,[data-id=camera])){
+    right:calc(var(--tool-x) + var(--mx) * var(--item))
+  }
+}
+@media(max-width:600px) and (orientation:landscape){
+  body[data-touch-mode]{--map:66px;--right:6px;--left:6px;--top:5px;--step:44px}
+  body[data-touch-mode] .moon-emblem{width:33px}
+  body[data-touch-mode] .readouts .moon-summary{grid-template-columns:33px minmax(0,auto);max-width:calc(100vw - 310px)}
+  .console[data-pad=duel] .moon-round:not(:empty){top:44px}
+  .console[data-pad] nav.duel .gauges{width:32vw;left:39%;bottom:9px}
+}
+@media(orientation:portrait){
+  body[data-touch-mode]{--map:clamp(77px,22vw,112px);--tool-x:var(--right);--tool-y:calc(var(--top) + var(--map) * .63 + 12px);--step:clamp(44px,12.5vw,53px)}
+  body[data-touch-mode] .readouts .moon-summary{max-width:calc(100vw - var(--map) - var(--left) - var(--right) - 4px);font-size:clamp(15px,4.5vw,20px)}
+  body[data-touch-mode] .moon-summary small{font-size:11px}
+  body[data-touch-mode] .readouts:has(.moon-summary[aria-expanded=true]){z-index:7}
+  body[data-moon-panel=weather] :is(.console[data-pad],.play-tools){visibility:hidden}
+  body[data-touch-mode] #guide[inert]{top:calc(var(--tool-y) + 52px);max-width:78vw}
+  body[data-moon-panel=tools] #guide[inert]{display:none}
+  .console[data-pad]{--u:clamp(50px,13.6vw,78px);--ride:clamp(53px,16vw,76px);--low:calc(var(--foot) + min(20dvh,174px));--moon-edge-x:calc(var(--right) + var(--u));--dock:calc(50% - 2 * var(--ride))}
+  .console[data-pad] .thumb-dial{width:clamp(92px,26vw,145px);transform:translate(calc(var(--left) + clamp(51px,15vw,88px)),calc(100dvh - var(--low))) translate(-50%,-50%)}
+  .console[data-pad] nav [data-id=firework]{right:calc(var(--moon-edge-x) + 1.38 * var(--u));bottom:calc(var(--low) + .47 * var(--u))}
+  .console[data-pad] .status{top:auto;bottom:calc(var(--low) + 2.3 * var(--u));max-width:75vw}
+  .console[data-pad] .status:not(:has(#tip:not(:empty))):has(#velocity:not(:empty)){bottom:calc(var(--foot) + 78px)}
+  .console[data-pad=duel]{--low:calc(var(--foot) + 1.98 * var(--u))}
+  .console[data-pad=duel] .moon-round:not(:empty){top:var(--tool-y);left:calc(var(--left) + 44px);font-size:19px}
+  .console[data-pad] nav.duel .gauges{left:50%;width:min(78vw,336px);gap:12px;bottom:calc(var(--foot) + 4px)}
+  .console[data-pad] nav [data-id=arena-guard]{--x:1.35;--y:-.18}
+  .console[data-pad] nav [data-id=arena-flame]{--x:1.47;--y:1.22}
+  .console[data-pad] nav [data-id=arena-clone]{--x:1.49;--y:2.61}
+  .console[data-pad] nav [data-id=arena-burst]{--x:.11;--y:2.85}
+  .console[data-pad] nav [data-id=arena-jump]{--x:-.23;--y:1.46}
+  .console[data-pad] nav [data-id=arena-dodge]{--x:2.67;--y:1.58}
+  .console[data-pad=duel] .status{bottom:auto;top:calc(var(--tool-y) + 116px)}
+  body.bike-trial[data-touch-mode] .console[data-pad] nav [data-id=bike]{right:calc(50% - var(--ride) / 2)}
+  body.bike-trial[data-touch-mode] .bt-hud{top:calc(var(--tool-y) + 54px)!important}
+}
+@media(orientation:portrait) and (max-width:350px){
+  .console[data-pad]{--u:47px}
+  .console[data-pad] nav [data-id=arena-dodge]{--x:2.58;--y:1.86}
+  body[data-touch-mode] .moon-summary small{font-size:10px}
 }

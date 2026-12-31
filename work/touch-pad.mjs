@@ -1,4 +1,6 @@
 import css from './touch-pad.css';
+import sheet from './touch-moon-art.css';
+import {campusChrome,paint} from './touch-chrome.mjs';
 import art from './touch-icons.svg';
 import {centreStick,enterLandscape} from './touch-input.mjs';
 
@@ -6,7 +8,7 @@ import {centreStick,enterLandscape} from './touch-input.mjs';
 // meters and native selection controls, including their pointer captures.
 export function install({actions,stick,look,jump}){
   const style=document.createElement('style');
-  style.textContent=css;
+  style.textContent=sheet+css;
   document.head.append(style);
   const root=actions.parentElement;
   const artBox=document.createElement('div');
@@ -16,9 +18,11 @@ export function install({actions,stick,look,jump}){
   const pad=document.createElement('div');
   pad.className='thumb-dial';
   pad.setAttribute('aria-hidden','true');
-  pad.innerHTML='<svg viewBox="0 0 100 100" fill="currentColor"><path d="M50 4 56 12 50 10 44 12ZM50 96 56 88 50 90 44 88ZM4 50 12 44 10 50 12 56ZM96 50 88 44 90 50 88 56Z"/></svg><i></i><b></b>';
+  pad.innerHTML='<i></i><b></b>';
   root.append(pad);
   const knob=pad.querySelector('b');
+  paint(knob,'leaf');
+  const chrome=campusChrome(root,actions);
   addEventListener('ubc:stick',({detail:d})=>{
     pad.classList.toggle('moving',d.active);
     pad.style.transform=d.active?'translate('+d.x+'px,'+d.y+'px) translate(-50%,-50%)':'';
@@ -26,7 +30,7 @@ export function install({actions,stick,look,jump}){
   });
   const extra=document.createElement('button');
   extra.type='button';extra.dataset.id='jump';extra.setAttribute('aria-label','Jump');
-  extra.innerHTML=icon('jump');
+  paint(extra,'jump');
   extra.onpointerdown=e=>{
     if(e.button!==0||e.pointerType!=='touch')return;
     e.preventDefault();extra.setPointerCapture(e.pointerId);jump();
@@ -58,18 +62,18 @@ export function install({actions,stick,look,jump}){
   for(const name of ['pointerup','pointercancel','lostpointercapture'])
     actions.addEventListener(name,e=>aiming.delete(e.pointerId));
   actions.addEventListener('contextmenu',e=>{if(root.dataset.pad)e.preventDefault()});
-  const ids={clone:'echo',burst:'lotus',dodge:'dash',bolt:'bolt',guard:'guard',flame:'flame',jump:'jump'};
+  const ids=['clone','burst','dodge','bolt','guard','flame','jump','view'];
   let deck;
   function decorate(){
     const first=actions.firstElementChild;
     if(first===deck)return;
     deck=first;
-    for(const [k,id] of Object.entries(ids)){
+    for(const k of ids){
       const tile=actions.querySelector('i.'+k);
       if(!tile)continue;
       tile.querySelector('svg')?.remove();
       tile.style.removeProperty('background-image');
-      tile.insertAdjacentHTML('afterbegin',icon(id));
+      paint(tile,k==='view'?'camera':k);
       if(k==='clone')tile.insertAdjacentHTML('afterbegin',icon('swap'));
     }
   }
@@ -92,6 +96,7 @@ export function install({actions,stick,look,jump}){
     sync(enabled,arena,mode){
       const state=enabled?(arena?'duel':'roam'):'';
       if(state!==(root.dataset.pad||'')){
+        chrome(state);
         if(state)root.dataset.pad=state;
         else if(root.hasAttribute('data-pad'))delete root.dataset.pad;
         if(!state)aiming.clear();
