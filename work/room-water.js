@@ -1,4 +1,6 @@
 import {Vector2} from 'three';
+import {lightingBudget} from './lighting-budget.js';
+import {roomTier} from './room-finish.js';
 
 // The pools use separate baked bed and normal maps. Their UVs span the
 // whole basin, +U towards +X and +V towards -Z. Express wave lengths and
@@ -6,9 +8,15 @@ import {Vector2} from 'three';
 const waves=`
   uniform float poolTime;
   uniform vec2 poolSpan;
+  #ifdef DECK_LIGHTS
+    varying vec2 deckPosition;
+  #endif
 `;
 const swell=`
   vec2 poolXY=uv*poolSpan;
+  #ifdef DECK_LIGHTS
+    deckPosition=position.xz;
+  #endif
   float poolEdge=min(min(poolXY.x,poolXY.y),min(poolSpan.x-poolXY.x,poolSpan.y-poolXY.y));
   transformed.y+=smoothstep(0.,.65,poolEdge)*(
     .005*sin(dot(poolXY,vec2(.87,.34))-poolTime*2.96)
@@ -40,6 +48,15 @@ const refractBed=`
   float focus=abs(dot(broad,vec3(.37,.31,.32))+.85*ripple.x);
   float caustic=1.-smoothstep(.02,.15,focus);
   bed*=vec3(.51,.99,1.14)*(.89+detail*(.21*caustic+.11*broad.y));
+  #ifdef DECK_LIGHTS
+    // The deck is almost level with the water. Bleed a narrow moving
+    // reflection of the white coping into the edge, not onto the tiles.
+    float shore=min(poolEdge.x,poolEdge.y);
+    float lip=1.-smoothstep(.006,.065,shore+.18*slope.y);
+    float bounce=1.-smoothstep(.02,.37,shore);
+    bed=bed*vec3(.75,1.05,1.02)+vec3(.002,.046,.044);
+    bed+=vec3(.39,.68,.71)*detail*(.28*lip+.15*bounce*caustic);
+  #endif
   diffuseColor.rgb*=bed;
 `;
 
@@ -55,11 +72,28 @@ const light=`
   float skyStrip=smoothstep(.08,.17,poolRay.y)*(1.-smoothstep(.22,.34,poolRay.y));
   float glint=smoothstep(.045,.15,abs(slope.x)+.58*abs(slope.y));
   totalEmissiveRadiance+=vec3(.63,.85,1.)*skyStrip*(.034+.36*glint)*detail;
+  #ifdef DECK_LIGHTS
+    // Reflection of the centre's overhead linear light runs. Evaluate the
+    // intersection on the ceiling from the actual reflected ray in metres.
+    vec2 raySlope=poolRay.xz/max(.18,poolRay.y);
+    vec2 roof=deckPosition+raySlope*10.2;
+    vec2 outer=deckPosition+raySlope*(poolSpan.x>35.?8.52:7.96);
+    float innerZ=poolSpan.x>35.?-1.8:-24.75;
+    float outerZ=poolSpan.x>35.?8.75:-34.4;
+    float dist=min(abs(roof.y-innerZ),abs(outer.y-outerZ));
+    float u=abs(roof.y-innerZ)<abs(outer.y-outerZ)?roof.x:outer.x;
+    float blur=clamp(fwidth(roof.y)*.5,.03,2.);
+    float tube=(1.-smoothstep(.018,.19+blur,dist))*.124/(.18+blur);
+    tube*=1.-smoothstep(1.84,2.08,abs(mod(u,8.)-4.));
+    totalEmissiveRadiance+=vec3(.67,.73,.75)*tube*detail*smoothstep(.2,.48,poolRay.y);
+  #endif
 `;
 
 export function roomWater(info,model,mobile){
   if(info.id!=='ubc-aquatic')return;
   const time={value:0};
+  const detailed=roomTier(mobile,lightingBudget,true)===2;
+  const variant=mobile?'#define LIGHT_POOL\n':detailed?'#define DECK_LIGHTS\n':'';
   let animated=false;
   model.traverse(o=>{
     const m=o.material;
@@ -73,13 +107,13 @@ export function roomWater(info,model,mobile){
     animated=true;
     m.metalness=0;
     m.roughness=.17;
-    m.customProgramCacheKey=()=>mobile?'pool-light-v1':'pool-v1';
+    m.customProgramCacheKey=()=>mobile?'pool-light-v1':detailed?'pool-deck-v2':'pool-v1';
     m.onBeforeCompile=shader=>{
       shader.uniforms.poolTime=time;
       shader.uniforms.poolSpan={value:span};
-      shader.vertexShader=waves+shader.vertexShader.replace('#include <begin_vertex>',
+      shader.vertexShader=variant+waves+shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\n'+swell);
-      shader.fragmentShader=(mobile?'#define LIGHT_POOL\n':'')+waves+shader.fragmentShader
+      shader.fragmentShader=variant+waves+shader.fragmentShader
         .replace('#include <map_fragment>',refractBed)
         .replace('#include <normal_fragment_maps>',normal)
         .replace('#include <emissivemap_fragment>',light);

@@ -26,6 +26,7 @@ async function gameBundle(entry,light,write=save){
     platform:'browser',format:'iife',minify:true,target:'es2021',legalComments:'inline',
     plugins:[{name:'campus-assets',setup(build){
       if(light)build.onResolve({filter:/^\.\/(atlas-output|finish-render)\.js$/},()=>({path:path.join(__dirname,'mobile-render.js')}));
+      if(light)build.onResolve({filter:/^\.\/room-(details|surfaces|life)\.js$/},()=>({path:path.join(__dirname,'../mobile-room.js')}));
       build.onLoad({filter:/(ambient24|daylight)-cells\.json$/},({path:file})=>{
         // Mobile uses streamTrim from the same module but never calls probeGrid.
         if(light)return {contents:'{}',loader:'json'};
@@ -105,6 +106,17 @@ async function manifest(catalog,light){
   }
   return {entry:base.entry,studio:studio.entry,models,people:studio.people,legacyCells,ground:[...base.ground].sort()};
 }
+// The Studio catalog can change without a Pages deploy. Only an exact model
+// digest can select a local copy, even if a contributor reused a room ID.
+function roomPacks(rooms,write=save){
+  const packs={};
+  for(const {id,sha256} of rooms){
+    const data=fs.readFileSync(path.join(__dirname,'../../scenes',id,'room.glb'));
+    if(crypto.createHash('sha256').update(data).digest('hex')!==sha256)throw Error('Room changed during build: '+id);
+    packs[sha256]=[compressed(data,write),data.length];
+  }
+  return packs;
+}
 function online(surfaces,desktop,mobile){
   for(const info of Object.values(surfaces)){
     for(const tier of [512,2048]){
@@ -118,7 +130,7 @@ function online(surfaces,desktop,mobile){
   }
   const boot=renderTemplate('cloudflare/boot.js');
   const rooms=require('../../tools/scenes.cjs').catalog(false,process.env.GITHUB_SHA||'main');
-  return '<script>'+audioManifest(save)+'globalThis.__playUBCRooms='+JSON.stringify(rooms).replaceAll('<','\\u003c')+';globalThis.__ubcSurfaces23='+JSON.stringify(surfaces)+';('+boot+')('+JSON.stringify(desktop)+','+JSON.stringify(mobile)+')</script>';
+  return '<script>'+audioManifest(save)+'globalThis.__ubcRoomPacks='+JSON.stringify(roomPacks(rooms))+';globalThis.__playUBCRooms='+JSON.stringify(rooms).replaceAll('<','\\u003c')+';globalThis.__ubcSurfaces23='+JSON.stringify(surfaces)+';('+boot+')('+JSON.stringify(desktop)+','+JSON.stringify(mobile)+')</script>';
 }
 // Keep the offline sheet self-contained, but serve it once by content hash
 // on Pages. It is requested only when the touch adapter paints an icon.
@@ -157,5 +169,5 @@ fs.writeFileSync(path.join(trials,'index.html'),game.replace('<html ','<html dat
 fs.writeFileSync(path.join(trials,'404.html'),'Unavailable');
 fs.writeFileSync(path.join(trials,'_headers'),"/*\n  X-Robots-Tag: noindex\n  Referrer-Policy: no-referrer\n  Content-Security-Policy: default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; worker-src blob:; form-action 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'\n");
 }
-module.exports={gameBundle,externalizeTouchArt};
+module.exports={gameBundle,externalizeTouchArt,roomPacks};
 if(require.main===module)build().catch(e=>{console.error(e);process.exitCode=1});

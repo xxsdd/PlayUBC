@@ -6,7 +6,7 @@ import {isPhone} from './quality.mjs';
 import {compactRoomAttributes} from './mobile-attributes.js';
 import {bakeIndex,roomFinish,roomPacing,roomTier,roomVolume} from './room-finish.js';
 import {addRoomDetails} from './room-details.js';
-import {addRoomSurfaces} from './room-surfaces.js';
+import {addRoomSurfaces,prepareRoomSurfaces} from './room-surfaces.js';
 import {roomLife} from './room-life.js';
 import {flightVestibule} from './entry-portals.js';
 import {roomFlight} from './room-flight.js';
@@ -63,14 +63,14 @@ function phoneTextures(parser,signal){
 
 // inspectGLB has already checked the single embedded BIN, view bounds and
 // static accessors. Pass Three the JSON so it doesn't first copy the whole BIN.
-function parsePhoneModel(loader,data,signal){
+function parseRoomModel(loader,data,signal,mobile){
   const view=new DataView(data.buffer,data.byteOffset,data.byteLength);
   const end=20+view.getUint32(12,true);
   const json=JSON.parse(new TextDecoder().decode(data.subarray(20,end)));
   const images=new Set((json.images||[]).map(image=>image.bufferView));
   for(const accessor of json.accessors)images.delete(accessor.bufferView);
-  loader.register(parser=>phoneTextures(parser,signal));
-  loader.register(()=>({name:'PlayUBCPhoneViews',loadBufferView(index){
+  if(mobile)loader.register(parser=>phoneTextures(parser,signal));
+  loader.register(()=>({name:'PlayUBCRoomViews',loadBufferView(index){
     const {byteOffset=0,byteLength}=json.bufferViews[index];
     const start=end+8+byteOffset;
     // Three immediately wraps image views in a Blob. Geometry needs its own
@@ -80,6 +80,42 @@ function parsePhoneModel(loader,data,signal){
     return Promise.resolve(data.buffer.slice(offset,offset+byteLength));
   }}));
   return loader.parseAsync(json,'');
+}
+
+// Read directly into the final allocation. In particular, never collect a
+// second full copy of a decompressed room on a memory-constrained device.
+async function downloadRoom(info,signal){
+  const entry=globalThis.__ubcRoomPacks?.[info.sha256];
+  const options={signal,credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'};
+  if(Array.isArray(entry)&&/^\/game\/[a-f0-9]{24}\.bin$/.test(entry[0])&&
+     Number.isSafeInteger(entry[1])&&entry[1]>=32&&entry[1]<=maxBytes&&typeof DecompressionStream==='function'){
+    try{
+      const res=await fetch(entry[0],options);
+      if(res.ok&&res.body){
+        const reader=res.body.pipeThrough(new DecompressionStream('gzip')).getReader();
+        const data=new Uint8Array(entry[1]);
+        let offset=0;
+        for(;;){
+          const {value,done}=await reader.read();
+          if(done)break;
+          if(offset+value.length>data.length){
+            await reader.cancel();
+            throw Error('Room exceeds catalog size');
+          }
+          data.set(value,offset);offset+=value.length;
+        }
+        if(offset===data.length)return data;
+      }
+    }catch{
+      // A stale tab may be missing an asset after a subsequent Pages deploy.
+      signal?.throwIfAborted();
+    }
+  }
+  signal?.throwIfAborted();
+  const url='https://raw.githubusercontent.com/xxsdd/PlayUBC/'+info.revision+'/scenes/'+info.id+'/room.glb';
+  const res=await fetch(url,options);
+  if(!res.ok||Number(res.headers.get('content-length'))>maxBytes)throw Error('Scene download unavailable');
+  return new Uint8Array(await res.arrayBuffer());
 }
 
 // Return only the scene. Retaining the GLTF parser also retains the raw GLB,
@@ -95,10 +131,7 @@ async function loadModel(info,signal,mobile,detailed){
       for(let i=0;i<raw.length;i++)data[i]=raw.charCodeAt(i);
     }
   }else{
-    const url='https://raw.githubusercontent.com/xxsdd/PlayUBC/'+info.revision+'/scenes/'+info.id+'/room.glb';
-    const res=await fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
-    if(!res.ok||Number(res.headers.get('content-length'))>maxBytes)throw Error('Scene download unavailable');
-    data=new Uint8Array(await res.arrayBuffer());
+    data=await downloadRoom(info,signal);
   }
   signal?.throwIfAborted();
   inspectGLB(data);
@@ -110,7 +143,7 @@ async function loadModel(info,signal,mobile,detailed){
   // Three revokes successful blob loads but the error path still owns a URL.
   manager.onError=url=>{if(url.startsWith('blob:'))URL.revokeObjectURL(url)};
   const loader=new GLTFLoader(manager);
-  const {scene,parser}=await (mobile?parsePhoneModel(loader,data,signal):loader.parseAsync(data.buffer,''));
+  const {scene,parser}=await parseRoomModel(loader,data,signal,mobile);
   const index=bakeIndex(parser.json);
   const bake=!mobile&&!signal?.aborted&&index!==undefined?await parser.getDependency('texture',index):null;
   if(bake){
@@ -135,6 +168,7 @@ export async function createRoom(info,signal){
   const pace=roomPacing();
   const detailed=roomTier(mobile,lightingBudget,true)===2;
   const {model,bake,glazed,probes}=await loadModel(info,signal,mobile,detailed);
+  if(detailed&&!signal?.aborted)await prepareRoomSurfaces(model,signal);
   const water=roomWater(info,model,mobile);
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.06,320);
   const outsideSky=new T.Color(0xdbeafa);

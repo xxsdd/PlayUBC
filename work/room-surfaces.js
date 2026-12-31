@@ -6,25 +6,32 @@ const side=256,tiles=new Map();
 function relief(kind){
   if(tiles.has(kind))return tiles.get(kind);
   let seed=184793;
-  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5;
   const heights=new Float32Array(side*side);
   const grain=kind==='oak'||kind==='metal';
-  for(let stride=32;stride>=1;stride>>=1){
-    const n=side/stride,grid=Float32Array.from({length:n*n},rand);
+  for(let power=5;power>=0;power--){
+    const stride=1<<power,n=side>>power,grid=new Float32Array(n*n);
+    for(let i=0;i<grid.length;i++)grid[i]=((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5;
     const amp=grain?(stride<8?.56:.18):.4;
+    if(!power){
+      for(let i=0;i<grid.length;i++)heights[i]+=amp*grid[i];
+      continue;
+    }
     for(let y=0;y<side;y++){
-      const row=Math.floor(y/stride)*n,next=(row+n)%(n*n),v=(y%stride)/stride;
+      const row=(y>>power)*n,next=(row+n)&(n*n-1),v=(y&(stride-1))/stride;
       for(let x=0;x<side;x++){
-        const u=(x%stride)/stride,i=Math.floor(x/stride),j=(i+1)%n;
+        const u=(x&(stride-1))/stride,i=x>>power,j=(i+1)&(n-1);
         heights[y*side+x]+=amp*((1-v)*((1-u)*grid[row+i]+u*grid[row+j])+v*((1-u)*grid[next+i]+u*grid[next+j]));
       }
     }
   }
   if(kind==='cloth'||kind==='oak'){
-    for(let i=0;i<heights.length;i++){
-      const x=i%side,y=i>>8;
-      heights[i]+=kind==='cloth'?.26*Math.cos(Math.PI*(x+y)/2)*Math.sin(Math.PI*y/3.2):
-        .23*Math.sin(2*Math.PI*x/8+1.3*Math.sin(2*Math.PI*y/side)+heights[i]*1.5);
+    for(let y=0;y<side;y++){
+      const row=kind==='cloth'?Math.sin(Math.PI*y/3.2):1.3*Math.sin(2*Math.PI*y/side);
+      for(let x=0;x<side;x++){
+        const i=y*side+x;
+        heights[i]+=kind==='cloth'?.26*Math.cos(Math.PI*(x+y)/2)*row:
+          .23*Math.sin(2*Math.PI*x/8+row+heights[i]*1.5);
+      }
     }
   }
   const bytes=new Uint8ClampedArray(4*heights.length);
@@ -50,7 +57,7 @@ function profile(material){
   const name=material.name.toLowerCase();
   if(/wood|oak|birch|maple|timber|walnut|cedar/.test(name))return ['oak',2.38,.37,.094,.36];
   if(/steel|metal|alumini?um|bronze/.test(name))return ['metal',6,.63,.046,.115];
-  if(/rug|cloth|leather|upholstery|fabric|carpet/.test(name))return ['cloth',4,4,.18,.24];
+  if(/rug|cloth|leather|upholstery|fabric|carpet|textile/.test(name))return ['cloth',2.2,2.2,.16,.37];
   if(/marble|polish|porcelain|tiled deck/.test(name))return ['stone',1.05,1.05,.025,.066];
   if(/stone|floor|concrete|lime|cement|plaster|wall|granite|ceiling|masonry|brick/.test(name)||
       (!name&&!material.metalness&&material.roughness>.5))return ['stone',1.1,1.1,.09,.168];
@@ -68,7 +75,14 @@ const tint=`
   vec3 aRoom=abs(roomAxis);
   vec2 metre=aRoom.y>max(aRoom.x,aRoom.z)?roomPoint.xz:
       (aRoom.x>aRoom.z?roomPoint.zy:roomPoint.xy);
-  vec4 grainSample=texture2D(roomGrain,metre*roomFinishParams.xy);
+  // Keep the long axis of the grain vertical on a standing timber.
+  // A small offset between parallel planes avoids identical joints.
+  vec2 sampleAt=metre*roomFinishParams.xy;
+  if(roomFinishParams.x>2.3&&roomFinishParams.y<.5){
+    float layer=dot(roomPoint,aRoom);
+    sampleAt+=vec2(.17,.39)*floor(layer*2.+.5);
+  }
+  vec4 grainSample=texture2D(roomGrain,sampleAt);
   diffuseColor.rgb*=1.+(grainSample.a-.5)*roomFinishParams.w;
 `;
 const reliefNormal=`
@@ -79,6 +93,26 @@ const reliefNormal=`
   float orientation=dot(rx,r1);
   normal=normalize(normal-sign(orientation)*(r1*gradient.x+r2*gradient.y)/max(abs(orientation),1.e-10));
 `;
+
+// Give input and paint a chance between cold bakes. Skip unused finishes,
+// and never hold up a return visit or depend on a visible animation frame.
+export async function prepareRoomSurfaces(model,signal){
+  if(tiles.size===4||typeof window==='undefined')return;
+  const needed=new Set();
+  model.traverse(o=>{
+    if(!o.isMesh||!o.geometry.attributes.normal)return;
+    for(const m of [o.material].flat()){
+      const kind=profile(m)?.[0];
+      if(kind&&!tiles.has(kind))needed.add(kind);
+    }
+  });
+  for(const kind of needed){
+    if(signal?.aborted)return;
+    if(globalThis.scheduler?.yield)await globalThis.scheduler.yield();
+    else await new Promise(resolve=>setTimeout(resolve,0));
+    if(!signal?.aborted)relief(kind);
+  }
+}
 
 export function addRoomSurfaces(model,textures){
   const maps=new Map(),seen=new Set();

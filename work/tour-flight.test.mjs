@@ -49,6 +49,27 @@ test('a flying camera clears furniture but cannot tunnel through glass or the ce
   assert.equal(fly(3.6,0,.3,0),3.6);
 });
 
+test('a transformed instance in a partial final group still stops the drone at the glass',()=>{
+  const hall=new T.Group(),at=[0,0];
+  // 86 boxes occupy 258 four-triangle packets. Only the last instance
+  // crosses this route. Its last two packets are in a separate root.
+  const glass=new T.InstancedMesh(new T.BoxGeometry(2,4,.01).toNonIndexed(),new T.MeshBasicMaterial(),86);
+  glass.position.set(1,2,1);
+  const m=new T.Matrix4();
+  for(let i=0;i<85;i++)glass.setMatrixAt(i,m.makeTranslation(10+i,0,0));
+  glass.setMatrixAt(85,m.makeTranslation(-1,0,1));
+  hall.add(glass);
+  const fly=roomFlight(hall,{bounds:[-100,-10,100,10]},at);
+  fly(1.65,0,0,1.8);
+  assert.equal(at[1],1.8);
+  fly(1.65,0,0,.06);
+  assert.equal(at[1],1.8);
+  fly(1.65,0,0,5);
+  assert.equal(at[1],1.8);
+  fly(1.65,2,0,2);
+  assert.deepEqual(at,[2,3.8]);
+});
+
 test('the doorway swaps sides without losing the camera, shadow budget or target',()=>{
   const outside=new T.Scene(),inside=new T.Scene();
   const camera=new T.PerspectiveCamera(64,16/9,.13,200);

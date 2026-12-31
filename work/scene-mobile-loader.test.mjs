@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {gzipSync,gunzipSync} from 'node:zlib';
+import {roomPacks} from './cloudflare/build.cjs';
 import {read} from '../tools/scenes.cjs';
 import {maxBytes} from './scene-format.mjs';
 import {GLTFLoader} from './scene-loader.js';
@@ -83,4 +85,56 @@ test('phone rejects oversized, malformed and mismatched rooms before invoking Th
   await assert.rejects(createRoom({...room,embedded:Buffer.alloc(64).toString('base64')}),/Invalid GLB/);
   await assert.rejects(createRoom({...room,sha256:'0'.repeat(64)}),/Unexpected scene digest/);
   assert.equal(parse.mock.callCount(),0);
+});
+
+test('hosted packs round-trip and recover from missing or partial assets on either tier',async t=>{
+  const key='/game/'+'1'.repeat(24)+'.bin';
+  let packed;
+  const index=roomPacks([room],(data,ext)=>{assert.equal(ext,'bin');packed=data;return key});
+  assert.deepEqual(index[room.sha256],[key,model.length]);
+  assert.deepEqual(gunzipSync(packed),model);
+  assert.throws(()=>roomPacks([{...room,sha256:'0'.repeat(64)}]),/changed during build/);
+  const native=globalThis.fetch,online={...room,embedded:undefined};
+  globalThis.self=globalThis;
+  globalThis.createImageBitmap=async blob=>({width:1,height:1,close(){},
+    digest:createHash('sha256').update(new Uint8Array(await blob.arrayBuffer())).digest('hex')});
+  t.after(()=>{
+    delete globalThis.self;delete globalThis.createImageBitmap;
+    delete globalThis.__ubcRoomPacks;delete globalThis.__ubcMobile;
+  });
+  const raw='https://raw.githubusercontent.com/xxsdd/PlayUBC/main/scenes/'+room.id+'/room.glb';
+  let response,calls;
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    if(url.startsWith('blob:'))return native(url,options);
+    calls.push(url);
+    if(url===key)return response();
+    assert.equal(url,raw);
+    return new Response(model);
+  });
+  for(const phone of [false,true]){
+    globalThis.__ubcMobile=phone;
+    const baseline=await fingerprint(room);
+    for(const [registry,serve,expected] of [
+      [index,()=>new Response(packed),[key]],
+      [{},null,[raw]],
+      [index,()=>new Response(null,{status:404}),[key,raw]],
+      [index,()=>new Response(packed.subarray(0,33)),[key,raw]],
+      [index,()=>new Response(gzipSync(model.subarray(0,64))),[key,raw]],
+      [{[room.sha256]:[key,64]},()=>new Response(packed),[key,raw]]
+    ]){
+      globalThis.__ubcRoomPacks=registry;response=serve;calls=[];
+      assert.equal(await fingerprint(online),baseline);
+      assert.deepEqual(calls,expected);
+    }
+  }
+  globalThis.__ubcRoomPacks=index;
+  const abort=new AbortController();
+  response=()=>{abort.abort();throw abort.signal.reason};calls=[];
+  await assert.rejects(createRoom(online,abort.signal),{name:'AbortError'});
+  assert.deepEqual(calls,[key]);
+  const wrong='a'.repeat(64);
+  globalThis.__ubcRoomPacks={[wrong]:[key,model.length]};
+  response=()=>new Response(packed);calls=[];
+  await assert.rejects(createRoom({...online,sha256:wrong}),/Unexpected scene digest/);
+  assert.deepEqual(calls,[key]);
 });

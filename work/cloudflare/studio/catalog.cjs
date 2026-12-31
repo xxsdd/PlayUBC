@@ -14,7 +14,7 @@ function geometryKeys(){
  return pinned;
 }
 function prepare(){
- const r=esbuild.buildSync({absWorkingDir:root,entryPoints:['game.js','cloudflare/mobile-render.js'],outdir:'temp',write:false,metafile:true,bundle:true,loader:{'.bin':'binary','.jpg':'file','.png':'file'}});
+ const r=esbuild.buildSync({absWorkingDir:root,entryPoints:['game.js','cloudflare/mobile-render.js','mobile-room.js'],outdir:'temp',write:false,metafile:true,bundle:true,loader:{'.bin':'binary','.jpg':'file','.png':'file'}});
  const sources={},deps=new Set();
  for(const [file,meta] of Object.entries(r.metafile.inputs)){
   // Linked checkouts can resolve shared dependencies outside the worktree.
