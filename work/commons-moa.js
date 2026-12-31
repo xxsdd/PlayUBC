@@ -112,7 +112,7 @@ export function moa(g,b){
   const T=(a,b,c,col,mat='matte')=>g.tri([a,b,c].map(P),col,mat);
   const S=(a,b,w,d,col,mat='steel')=>g.beam(P(a),P(b),w,d,col,mat);
   const sign=(a,x,y,z,w,h,fg,bg)=>g.sign(a,P([x,y,z]),w,h,yaw,fg,bg);
-  const bone=0xe8d8be,cement=0xc1b5a0,smoke=0x998e7d,coal=0x344140,
+  const bone=0xd9cdb8,cement=0xc1b5a0,smoke=0x998e7d,coal=0x344140,
         glass=0x73959b,steel=0x626564,trim=0x8a938d,lit=0xffe2ae,
         teak=0x916041,cedar=0xb4754b;
   let seed=10235;
@@ -145,18 +145,18 @@ export function moa(g,b){
     }
     for(let j=1;j<n;j++){
       const k=j/n;
-      S(p(k,lo,.035),p(k,h,.035),main ? .031 : .037,.042,steel);
+      S(p(k,lo,.035),p(k,h,.035),.016,.02,trim);
       if(main)S(p(k,lo,.02),p(k,2.47,.02),.088,.107,0x493e33);
       for(let i=1;i<count;i++){
         const y=door+i*(h-door)/count;
         const q=p(k,y,.05);
-        B(...q,.154,.159,.138,steel,'steel');
+        B(...q,.11,.13,.12,0x3d3f3d,'steel');
         B(...p(k,y,.133),.051,.052,.042,trim,'metal');
       }
     }
     for(let i=1;i<count;i++){
       const y=door+i*(h-door)/count;
-      S(p(0,y,.013),p(1,y,.013),.031,.022,trim);
+      S(p(0,y,.013),p(1,y,.013),.014,.016,trim);
     }
     if(main){
       S(p(0,2.511),p(1,2.511),.347,.477,cement,'concrete');
@@ -164,46 +164,61 @@ export function moa(g,b){
     }
   }
 
-  // Great Hall. Each pair of post-and-lintel frames is lower and wider
-  // than the one in front. The longitudinal ribs and skylight strips are
-  // visible through clear glazing. The lower sash is deliberately darker.
-  const tier=i=>({left:-3.71*i,right:width+3.71*i,z:3.119*i,h:14.93-1.57*i});
-  for(let i=0;i<7;i++){
-    const {left:l,right:r,z,h}=tier(i),soffit=h-1.565;
-    const span=r-l+7.31;
+  // Great Hall. Each frame is lower and wider than the one in front. The
+  // plan follows the survey; beam heights, the open channel section and the
+  // curved rooflights were solved from four photographs by Hellotravisss
+  // (1 November 2026, see docs/building-references.csv).
+  const tier=i=>({left:-3.71*i,right:width+3.71*i,z:3.119*i,h:15.2-1.37*i});
+  const depth=1.57,front=-.9,back=1.05,shell=.3;
+  for(let i=0;i<6;i++){
+    const {left:l,right:r,z,h}=tier(i),soffit=h-depth;
+    const span=r-l+7.4,rib=(front+back)/2;
     for(const x of [l,r]){
       const foot=grade(x,z)-.385;
-      B(x,(soffit+foot)/2,z+.097,.515,soffit-foot,1.01,bone);
-      B(x,.302+soffit,z+.10,.548,.618,1.034,cement);
-      B(x,soffit-.041,z+.121,.577,.108,1.03,smoke);
-      if(i!==6){
-        const next=tier(i+1);
-        curtain([x,z+.433],[x,next.z+.34],next.h-1.566,1);
-        // Glazed returns continue above the lower adjoining roof.
-        Q([x,next.h-1.54,z+.419],[x,soffit,z+.419],
-          [x,soffit,next.z+.223],[x,next.h-1.54,next.z+.223],glass,'poolglass');
-      }
+      B(x,(h-.2+foot)/2,z+rib,.56,h-.2-foot,back-front-shell*2-.01,bone);
+      if(i===5)continue;
+      const next=tier(i+1),a=z+back-shell,b=next.z+front+shell,low=next.h-depth;
+      curtain([x,a],[x,b],low,1);
+      // Clear returns rise above the lower beam to meet the rooflight.
+      Q([x,low+.02,a],[x,soffit,a],[x,next.h-.15,b],[x,low+.02,b],glass,'poolglass');
     }
-    B(centre,h-.782,z-.527,span,1.566,.844,bone);
-    B(centre,h-.855,z+1.407,span-.26,1.484,.768,cement);
-    B(centre,h-.014,z+.39,span-.237,.137,2.019,smoke,'stone');
-    for(let k=1;k<6;k++){
-      B(centre-span/2+k*span/6,h-.789,z-.956,.014,1.509,.017,smoke,'matte');
-    }
-    if(i===0)curtain([l+.209,z+.219],[r-.209,z+.219],soffit,4,true);
+    // An inverted channel, open below and at both ends.
+    B(centre,h-depth/2,z+front+shell/2,span,depth,shell,bone);
+    B(centre,h-depth/2,z+back-shell/2,span,depth,shell,bone);
+    B(centre,h-.13,z+rib,span,.26,back-front-shell*2,bone);
+    if(i===0)curtain([l+.28,z+.219],[r-.28,z+.219],soffit,4,true);
     else{
       const prev=tier(i-1);
-      for(const [a,b] of [[l+.21,prev.left+.15],[prev.right-.15,r-.21]])
+      for(const [a,b] of [[l+.28,prev.left-.28],[prev.right+.28,r-.28]])
         curtain([a,z+.264],[b,z+.264],soffit,2);
     }
-    const n=4+i*2;
+    if(i===5)continue;
+    // Raking fins cross the gap between beams under a quarter-round rooflight.
+    const next=tier(i+1),a=z+back,b=next.z+front,n=4+i*2;
     for(let j=0;j<=n;j++){
       const x=l+(r-l)*j/n;
-      B(x,h-.439,z+2.747,.187,.347,2.455,cement);
+      S([x,h-.72,a-.05],[x,next.h-1.2,b+.05],.26,.42,cement,'concrete');
       if(j===n)continue;
       const X=l+(r-l)*(j+1)/n;
-      Q([x,h-.28,z+1.765],[X,h-.28,z+1.765],[X,h-.28,z+3.46],[x,h-.28,z+3.46],0x839999,'skyglass');
-      if(j%2===0)B((x+X)/2,soffit-.137,z+1.636,X-x-.52,.052,.079,lit,'light');
+      const arc=k=>{const t=k*Math.PI/12;return [h-.12-(h-next.h)*(1-Math.cos(t)),a+(b-a)*Math.sin(t)];};
+      for(let k=0;k<6;k++){
+        const [y,v]=arc(k),[Y,V]=arc(k+1);
+        Q([x,y,v],[X,y,v],[X,Y,V],[x,Y,V],0x6f8a94,'skyglass');
+      }
+      for(let k=0;k<6;k+=2){
+        const [y,v]=arc(k),[Y,V]=arc(k+2);
+        S([x,y,v],[x,Y,V],.045,.045,steel);
+      }
+      if(j%2===0)B((x+X)/2,soffit-.03,z+rib,X-x-.52,.052,.079,lit,'light');
+    }
+  }
+  // Six frames, then a flat concrete roof back to the galleries.
+  {
+    const {left:l,right:r,z,h}=tier(5),low=h-depth;
+    B(centre,low-.17,(z+back+21.5)/2,r-l+.5,.34,21.5-z-back,cement);
+    for(const x of [l,r]){
+      const lo=grade(x,19)-.385;
+      B(x,(low+lo)/2,(z+back+21)/2,.34,low-lo,21-z-back+.3,bone);
     }
   }
   // Cased structural supports and a gallery backdrop provide depth through

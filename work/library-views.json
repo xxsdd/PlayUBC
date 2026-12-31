@@ -204,5 +204,20 @@
     "date": "2025-06-15T03:11:00Z",
     "cloud": 0.18,
     "mode": "bike"
+  },
+  "barber-doors": {
+    "x": -387.403,
+    "z": 10.365,
+    "bearing": 57.84,
+    "pitch": 0,
+    "hfov": 43,
+    "shift": 0.41,
+    "size": [
+      1600,
+      1200
+    ],
+    "date": "2026-12-20T12:00:00Z",
+    "cloud": 0.9,
+    "opticalHeight": 1.9
   }
 }

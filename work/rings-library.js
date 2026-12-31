@@ -1,5 +1,6 @@
 import {westCourt} from './barber-court.js';
 import {westMasonry} from './barber-front.js';
+import {porch} from './barber-porch.js';
 // Additional street-level relief for the existing Library Garden scene.
 // X runs to the right as one faces the entrance, Z points out of the wall.
 // Bind the ornament to the same frames as model-library.py and ladner-clock.
@@ -25,12 +26,10 @@ const walk=(m,[x,z],a,y)=>{
   return {point,grade,box,rod,tri,quad,path};
 };
 function barber(m){
-  const {box,rod,tri,quad,path,grade}=walk(m,worldAt(118.27,-263.4),yaw-Math.PI/2,base('VBL10080'));
-  const ash='#b2ab9f',stone='#a6a197',trim='#cac3b3',deep='#625f59';
-  const dark='#23272a',brass='#a58356',silver='#9ea8ac',glow='#ffdd92';
-  // Keep the older arched stone surround, the shield and both figures.
+  const {box,rod,quad}=walk(m,worldAt(118.27,-263.4),yaw-Math.PI/2,base('VBL10080'));
+  const dark='#23272a',brass='#a58356',deep='#625f59';
   // A dark arched transom replaces the generic lintel grid inside the reveal.
-  const frame='#805031';
+  const frame='#96552d';
   for(let i=0;i<20;i++){
     const arch=j=>{const x=(j-10)*.152;return [x,2.34+1.08*Math.sqrt(1-(x/1.525)**2),.245];};
     const a=arch(i),b=arch(i+1);
@@ -43,7 +42,6 @@ function barber(m){
     box(x,1.481,.315,.496,1.225,.028,'#323f45','darkglass');
     box(x,.572,.318,.51,.32,.04,'#56351e','wood');
     for(const h of [1.02,1.84])box(x,h,.332,.55,.063,.058,frame,'wood');
-    box(x,2.423,.297,.596,.227,.026,'#987552','warmglass');
     for(const h of [2.22,2.621])box(x,h,.356,.707,.105,.085,'#724022','wood');
     if(i===1||i===2){
       const k=x*.19;
@@ -52,127 +50,12 @@ function barber(m){
     }
   }
   for(let j=-2;j<=2;j++)box(j*.704,1.456,.329,.081,2.28,.091,'#9d663b','wood');
-  box(0,2.979,.308,.058,.731,.053,silver,'steel');
-  // The stone portal projects in front of the doors. The original
-  // heritage relief and these lanterns share the same carved front.
-  {
-  const {box,rod,tri,quad,path}=walk(m,worldAt(116.39,-263.4),yaw-Math.PI/2,base('VBL10080'));
-  // Dark soffit of the vaulted door reveal, chamfered voussoirs in front.
-  const jamb=(x,z)=>[x,2.34+Math.sqrt(Math.max(0,1.145**2-(Math.abs(x)-.385)**2)),z];
-  for(let i=0;i<24;i++){
-    const x=i*3.04/24-1.52,X=x+3.04/24;
-    quad(jamb(x,.28),jamb(X,.28),jamb(X,-1.724),jamb(x,-1.724),'#4a4438','matte');
-    quad(jamb(x,.06),jamb(X,.06),[X,3.88,.06],[x,3.88,.06],'#62594a','stone');
-  }
-  for(const d of [-1,1]){
-    box(d*1.545,1.34,-.732,.061,2.089,2.013,'#544d43','stone');
-    box(d*1.529,.412,-.744,.182,.211,2.023,stone);
-    for(let j=0;j<7;j++)box(d*1.507,.664+j*.221,-.765,.019,.011,1.828,deep);
-  }
-  // Buttresses, the two short flights of pierced stonework, and the
-  // stepped parapet directly in front of the recessed lancet.
-  const colors=['#91897d','#a39a8d','#968c80','#88857a','#aa9f92','#989285'];
-  for(const d of [-1,1]){
-    for(let k=0;k<2;k++){
-      const x=d*(3.947+2.781*k);
-      box(x,4.011,.04,.662,7.417,.527,ash);
-      for(let row=0;row<12;row++){
-        box(x,.659+row*.589,.337,.633,.576,.194,colors[(row*7+k)%6]);
-      }
-      box(x,.637,.216,.919,.644,.751,stone);
-      for(const h of [1.02,5.161,7.672])box(x,h,.294,.843,.135,.606,ash);
-      box(x,7.909,.214,.707,.318,.655,stone);
-    }
-    for(let i=0;i<4;i++){
-      const x=d*(4.365+i*.49);
-      box(x,6.329,.138,.49,.994,.121,'#44423a','matte');
-      for(const j of [-1,1]){
-        path([[x-.25,6.29,.245],[x,6.29+j*.432,.245],[x+.25,6.29,.245]],.111,.145,ash);
-      }
-    }
-    box(5.093*d,5.782,.18,2.983,.143,.38,stone);
-    box(5.093*d,6.893,.197,2.966,.172,.406,ash);
-    for(let i=0;i<4;i++){
-      const x=d*(4.149+.619*i);
-      box(x,7.201,.102,.604,.389,.305,colors[(i+1)%6]);
-    }
-    box(d*5.023,7.516,.191,2.986,.168,.453,trim);
-    // Narrow dark, recessed vertical panels in the parapet returns.
-    for(let j=0;j<3;j++){
-      const x=d*(4.515+.628*j);
-      box(x,3.226,.141,.553,3.941,.085,'#766f66');
-      for(let i=0;i<8;i++)box(x,1.504+i*.491,.206,.497,.456,.117,colors[(i+2*j)%6]);
-    }
-  }
-  for(let j=0;j<7;j++){
-    const w=3.738-.13*Math.max(0,j-4);
-    for(let i=0;i<7;i++){
-      const x=(i-3)*w/3.5;
-      box(x,5.241+j*.385,.081,2*w/7-.014,.369,.212,colors[(3*i+5*j)%6]);
-    }
-  }
-  for(const d of [-1,1]){
-    tri([0,8.473,.207],[3.883*d,7.689,.207],[0,7.689,.207],stone);
-    for(let j=0;j<3;j++)rod([0,8.453+j*.102,.305],[d*3.934,7.649+j*.102,.305],.103,.345,j===1?deep:ash);
-    // Weathered capstones either side of the peak. Separate drip edge
-    // and stone returns leave the carved crest below the gable visible.
-    const rake=(t,h,z)=>[d*3.934*t,8.657-.804*t+h,z];
-    for(let j=0;j<6;j++){
-      const a=j/6,b=(j+.984)/6;
-      quad(rake(a,.084,.345),rake(b,.084,.345),rake(b,.018,.586),rake(a,.018,.586),colors[(j+1)%6]);
-      quad(rake(a,.018,.586),rake(b,.018,.586),rake(b,-.049,.586),rake(a,-.049,.586),'#675f54');
-      quad(rake(a,-.049,.586),rake(b,-.049,.586),rake(b,-.049,.401),rake(a,-.049,.401),'#49463e');
-    }
-    for(let i=0;i<4;i++)box(d*(.49+i*.935),6.868,.188,.89,.594,.17,colors[(i+3)%6]);
-  }
-  box(0,6.022,.25,7.231,.127,.216,stone);
-  box(0,6.11,.224,7.259,.049,.235,deep);
-  // A pair of wrought lanterns, frosted hexagonal panes and tapered hoods.
-  for(const sign of [-1,1]){
-    const x=sign*3.288;
-    box(x,2.357,.14,.181,2.683,.33,dark,'metal');
-    for(let k=0;k<7;k++)box(x,1.24+.425*k,.341,.273,.063,.201,dark,'metal');
-    path([[x,2.79,.316],[x,3.394,.837],[x,3.647,.837]],.081,.085,dark,'metal');
-    rod([x,3.59,.21],[x,3.59,.848],.072,.063,dark,'metal');
-    const turn=(i,r,h)=>[x+r*Math.cos(i*Math.PI/3),h,.842+r*Math.sin(i*Math.PI/3)];
-    for(let j=0;j<6;j++){
-      const f=turn(j,.183,3.602),g=turn(j+1,.183,3.602);
-      const p=turn(j,.245,4.217),q=turn(j+1,.245,4.217);
-      quad(f,g,q,p,glow,'light');
-      rod(f,p,.036,.039,dark,'metal');rod(f,g,.063,.056,dark,'metal');
-      const r=turn(j,.298,4.212),s=turn(j+1,.298,4.212);
-      tri(r,s,[x,4.507,.842],dark,'metal');
-      rod(r,s,.042,.074,dark,'metal');
-    }
-    box(x,4.556,.842,.064,.172,.064,dark,'metal');
-  }
-  // Shape the stone reveals at the side of the carved tablets. Supporting
-  // foliate corbels, a stepped drip course, and bevels read from below.
-  for(const sign of [-1,1]){
-    const x=sign*1.244;
-    for(let i=0;i<4;i++){
-      box(x,4.21+i*.06,.421+i*.03,.57+i*.104,.053,.198+i*.063,i%2?stone:ash);
-      box(x,5.308+i*.042,.562-i*.025,.873+.033*i,.037,.211,i%2?ash:stone);
-    }
-    for(const k of [-1,1]){
-      const at=(u,h,d)=>[x+k*u,h,d];
-      path([at(.452,4.408,.514),at(.516,4.801,.472),at(.461,5.282,.482)],.074,.086,trim);
-      for(let i=0;i<6;i++){
-        const h=4.511+.127*i;
-        const a=at(.492,h,.503),b=at(.605,h+.092,.495),c=at(.51,h+.112,.504);
-        tri(a,b,at(.549,h+.068,.57),ash);
-        tri(b,c,at(.549,h+.068,.57),trim);
-      }
-    }
-    for(let i=0;i<3;i++){
-      const z=.423+i*.019;
-      rod([0,5.75+i*.084,z],[sign*2.731,5.357+i*.084,z],.065,.058,i===1?deep:trim);
-    }
-  }
-  }
+  box(0,2.485,.34,2.82,.25,.1,'#2c3a4c','wood');
+  for(const d of [-1,1])box(d*.62,2.96,.308,.075,.66,.07,'#9d663b','wood');
   const front=walk(m,worldAt(118.27,-263.4),yaw-Math.PI/2,base('VBL10080'));
   westCourt(front);
   westMasonry(front);
+  porch(front,(text,p,w,h,fg,bg)=>m.sign(text,front.point(p),w,h,yaw-Math.PI/2,fg,bg));
 }
 
 function koerner(m){

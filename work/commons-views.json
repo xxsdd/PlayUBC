@@ -448,5 +448,59 @@
       1500,
       844
     ]
+  },
+  "commons-moa-pond": {
+    "title": "MOA · 池中倒影",
+    "ref": "https://commons.wikimedia.org/wiki/File:Museum_of_Anthropology_at_UBC_-_reflected_in_the_pond.jpg",
+    "note": "按照片中的梁端、立柱和格栅竖杆反算机位。",
+    "x": -894.037,
+    "z": -257.082,
+    "bearing": 140.85,
+    "pitch": 0,
+    "hfov": 108.4,
+    "shift": 0.042,
+    "opticalHeight": 0.7,
+    "date": "2026-11-02T00:32:00Z",
+    "cloud": 0.15,
+    "size": [
+      1600,
+      1067
+    ]
+  },
+  "commons-moa-path": {
+    "title": "MOA · 小路上的梁架",
+    "ref": "https://commons.wikimedia.org/wiki/File:Museum_of_Anthropology_at_UBC_-_stepped_beams_and_path.jpg",
+    "note": "按照片中的梁端、立柱和格栅竖杆反算机位。",
+    "x": -904.278,
+    "z": -192.572,
+    "bearing": 68.9,
+    "pitch": 0,
+    "hfov": 108.4,
+    "shift": 0.208,
+    "opticalHeight": 1.5,
+    "date": "2026-11-02T00:40:00Z",
+    "cloud": 0.15,
+    "size": [
+      1600,
+      1067
+    ]
+  },
+  "commons-moa-front": {
+    "title": "MOA · 大厅正面",
+    "ref": "https://commons.wikimedia.org/wiki/File:Museum_of_Anthropology_at_UBC_-_Great_Hall_facade_across_the_pond.jpg",
+    "note": "按照片中的梁端、立柱和格栅竖杆反算机位。",
+    "x": -909.589,
+    "z": -226.684,
+    "bearing": 112.5,
+    "pitch": 0,
+    "hfov": 85.4,
+    "shift": 0.031,
+    "opticalHeight": 1.4,
+    "date": "2026-11-02T00:17:00Z",
+    "cloud": 0.15,
+    "size": [
+      1067,
+      1600
+    ]
   }
 }
