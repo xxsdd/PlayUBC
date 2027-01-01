@@ -374,7 +374,7 @@ VBL10258,3328780825,Acadia Park Residence - Melfa Lane,group,https://kartaview.o
 VBL10258,4291965336,Acadia Park Residence - Melfa Lane,group,https://kartaview.org/details/889147/2154/track-info,eeko1,2017-09-21,CC BY-SA 4.0
 VBL10260,3425760762,Acadia Park Residence - Highrise,group,https://kartaview.org/details/478739/507/track-info,phantomc2,2017-05-25,CC BY-SA 4.0
 VBL10261,1283130676,The Laureates - Apartment,observed,https://theuniversityhomes.ca/the-laureates.html,,,
-VBL10262,1291674666,Woodward Library,observed,https://about.library.ubc.ca/2019/02/11/woodward-library-to-start-space-improvements-on-february-19/,,,
+VBL10262,1291674666,Woodward Library,bespoke,https://about.library.ubc.ca/2019/02/11/woodward-library-to-start-space-improvements-on-february-19/,,,
 VBL10263,1082238087,Walter H. Gage Residence - Commonsblock,group,https://gage-apartments-at-ubc.vancouver-hotels-bc.com/es/,,,
 VBL10264,1007462601,Ivy on the Park - Townhouses,group,https://theuniversityhomes.ca/ivy-on-the-park.html,,,
 VBL10264,3269709410,Ivy on the Park - Townhouses,group,https://theuniversityhomes.ca/ivy-on-the-park.html,,,
@@ -411,7 +411,9 @@ VBL10291,568576313,Folio - Duplexes,group,https://kartaview.org/details/367398/1
 VBL10291,842289610,Folio - Duplexes,group,https://kartaview.org/details/367398/1648/track-info,phantomc2,2017-05-18,CC BY-SA 4.0
 VBL10291,1510655581,Folio - Duplexes,group,https://kartaview.org/details/367398/1648/track-info,phantomc2,2017-05-18,CC BY-SA 4.0
 VBL10291,2236352193,Folio - Duplexes,group,https://kartaview.org/details/367398/1648/track-info,phantomc2,2017-05-18,CC BY-SA 4.0
-VBL10292,2578355075,Iona Building,observed,"https://commons.wikimedia.org/wiki/File:Iona_Building,_University_of_British_Columbia.jpg",,,
+VBL10292,2578355075,Iona Building,bespoke,"https://commons.wikimedia.org/wiki/File:Iona_Building,_University_of_British_Columbia.jpg",,,
+VBL10292,2578355075,Iona Building,supplement,https://blogs.ubc.ca/kevinmilligan/2014/01/07/the-iona-building-new-home-of-the-vancouver-school-of-economics/,,,
+VBL10292,2578355075,Iona Building,supplement,https://www.library.ubc.ca/archives/bldgs/vstiona.html,,,
 VBL10293,3792828571,Wyndham Hall,observed,https://theuniversityhomes.ca/wyndham-hall.html,,,
 VBL10294,1814325534,AYO Smart Home,observed,https://gabreport.com/partner-in-reconciliation-building-for-the-indigenous-people-of-canada/,,,
 VBL10295,1553067283,Acadia Park Residence - President's Row,group,https://kartaview.org/details/1351209/317/track-info,ian-palmer,2019-03-12,CC BY-SA 4.0
@@ -505,9 +507,12 @@ VBL10388,4286151113,UBC Hospital - Purdy Pavilion,historical,https://kartaview.o
 VBL10390,1495281161,Sail - Building 2,group,https://theuniversityhomes.ca/sail.html,,,
 VBL10391,3502845599,UBC Farm - Yurt,observed,https://facilities.ubc.ca/projects/projects-on-campus/completed-projects/yurt-installation-ubc-farm/,,,
 VBL10392,2908901021,Chapel of the Epiphany,historical,https://open.library.ubc.ca/collections/arphotos/items/1.0151398,,,
-VBL10393,2372090032,Walter H. Gage Residence - East Tower,group,https://uniscope.ca/university-of-british-columbia/residences/walter-gage,,,
-VBL10394,467467897,Walter H. Gage Residence - North Tower,group,https://uniscope.ca/university-of-british-columbia/residences/walter-gage,,,
-VBL10395,2444439863,Walter H. Gage Residence - South Tower,group,https://uniscope.ca/university-of-british-columbia/residences/walter-gage,,,
+VBL10393,2372090032,Walter H. Gage Residence - East Tower,bespoke,https://uniscope.ca/university-of-british-columbia/residences/walter-gage,,,
+VBL10393,2372090032,Walter H. Gage Residence - East Tower,supplement,https://www.library.ubc.ca/archives/bldgs/waltergageresid.htm,,,
+VBL10394,467467897,Walter H. Gage Residence - North Tower,bespoke,https://uniscope.ca/university-of-british-columbia/residences/walter-gage,,,
+VBL10394,467467897,Walter H. Gage Residence - North Tower,supplement,https://www.library.ubc.ca/archives/bldgs/waltergageresid.htm,,,
+VBL10395,2444439863,Walter H. Gage Residence - South Tower,bespoke,https://uniscope.ca/university-of-british-columbia/residences/walter-gage,,,
+VBL10395,2444439863,Walter H. Gage Residence - South Tower,supplement,https://www.library.ubc.ca/archives/bldgs/waltergageresid.htm,,,
 VBL10396,3760978309,Walter H. Gage Residence - West Coast Suites (Gage Court),observed,https://www.expedia.ca/Vancouver-Hotels-West-Coast-Suites-At-UBC.h9612810.Hotel-Information,,,
 VBL10397,4217896849,Fraser River Parkade,historical,https://kartaview.org/details/472099/3053/track-info,eeko1,2017-06-21,CC BY-SA 4.0
 VBL10398,51877997,West Hampstead - Townhouses,group,https://theuniversityhomes.ca/west-hampstead.html,,,

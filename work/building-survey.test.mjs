@@ -6,12 +6,12 @@ import {readFileSync} from 'node:fs';
 
 const root=fileURLToPath(new URL('.',import.meta.url));
 const bundle=buildSync({stdin:{resolveDir:root,contents:
-  "export {world,ground,canWalk} from './simulation.js';export {foundation} from './building-foundations.js';"+
-  "export {mappedBuildings} from './campus-navigation.js';export {elevation} from './survey-faces.js';export * from './survey-shells.js';export * from './building-survey.js'"},
+  "export {world,ground,canWalk} from './simulation.js';export {foundation} from './building-foundations.js';export {spot} from './commons-ground.js';export {thresholds} from './room-sites.js';"+
+  "export {mappedBuildings} from './campus-navigation.js';export {elevation} from './survey-faces.js';export * from './survey-shells.js';export {wallKind} from './survey-gage.js';export * from './building-survey.js'"},
   platform:'node',format:'cjs',bundle:true,write:false,loader:{'.bin':'binary','.jpg':'binary','.png':'binary'}});
 const env={exports:{}};
 new Function('module',bundle.outputFiles[0].text)(env);
-const {world,ground,foundation,canWalk,survey,hipRoof,surveyedShell,apertures}=env.exports;
+const {world,ground,foundation,canWalk,survey,hipRoof,surveyedShell,apertures,wallKind,spot,thresholds}=env.exports;
 const buildings=world.buildings;
 const withId=id=>buildings.find(b=>b[6]===id);
 test('building study links start on walkable ground in both lighting conditions',()=>{
@@ -92,8 +92,8 @@ test('custom geometry has positive dimensions and finite vertices on the real te
     if(shell.vacant){assert.equal(b[6],'VBL10449');assert.equal(triangles,0);continue;}
     assert.ok(triangles>80&&triangles<18000,b[6]+' '+triangles);
   }
-  assert.equal(new Set(seen).size,95);
-  assert.equal(seen.length,113);
+  assert.equal(new Set(seen).size,100);
+  assert.equal(seen.length,118);
 });
 
 test('site corrections leave the lawn and deck lanes open but keep the projecting shop solid',()=>{
@@ -213,4 +213,75 @@ test('the East Mall porch is recessed and the garden pavilion is open only from 
   const pt=(s,d)=>[-274.5+.975*s-.224*d,1480.3+.224*s+.975*d];
   for(let i=-24;i<=109;i++)for(const d of [-.7,0,.7])assert.ok(canWalk(pt(i/10,d)));
   for(const p of [[-3.2,0],[0,2.85],[0,-2.85],[7,1.45],[7,-1.45]])assert.ok(!canWalk(pt(...p)));
+});
+test('the Iona Building walls are closed from the ground to the second floor',()=>{
+  const b=withId('VBL10292'),{base}=foundation(b),faces=[];
+  const keep=pts=>faces.push(pts);
+  surveyedShell(b).draw({base,ground,box(){},beam(){},sign(){},quad:keep,tri:keep},b);
+  const ring=b[3][0];
+  ring.forEach((a,j)=>{
+    const c=ring[(j+1)%ring.length],L=Math.hypot(c[0]-a[0],c[1]-a[1]),x=(c[0]-a[0])/L,z=(c[1]-a[1])/L;
+    if(L<1)return;
+    // Flatten nearby faces onto this wall. Windows and doorways sit behind it.
+    const flat=faces.map(f=>f.map(p=>[(p[0]-a[0])*x+(p[2]-a[1])*z,p[1],Math.abs((p[2]-a[1])*x-(p[0]-a[0])*z)]))
+      .filter(f=>f.every(p=>p[2]<1.3));
+    for(const part of [.14,.37,.63,.86])for(let h=.11;h<6;h+=.43){
+      const u=L*part,y=ground(a[0]+x*u,a[1]+z*u)+h;
+      const closed=flat.some(f=>{
+        let hit=false;
+        for(let i=0,k=f.length-1;i<f.length;k=i++)
+          if(f[i][1]>y!==f[k][1]>y&&u<(f[k][0]-f[i][0])*(y-f[i][1])/(f[k][1]-f[i][1])+f[i][0])hit=!hit;
+        return hit;
+      });
+      assert.ok(closed,`edge ${j} at ${u.toFixed(1)} m, ${h.toFixed(1)} m above ground`);
+    }
+  });
+});
+test('Gage towers keep their bay sequence when a surveyed corner is missing',()=>{
+  for(const id of ['VBL10393','VBL10394','VBL10395']){
+    const b=withId(id),ring=b[3][0],kinds=ring.map((_,j)=>wallKind(ring,j));
+    const length=j=>Math.hypot(ring[(j+1)%ring.length][0]-ring[j][0],ring[(j+1)%ring.length][1]-ring[j][1]);
+    // Four turns of: blank wall, wide bay, narrow bay, wide bay, balconies.
+    assert.deepEqual(kinds.filter(k=>k%2===0),Array.from({length:20},(_,i)=>(i*2+kinds.find(k=>k%2===0))%10),id);
+    kinds.forEach((k,j)=>{
+      if(k===2||k===6||k===8)assert.ok(length(j)>5,`${id} bay ${j}`);
+      if(k===4)assert.ok(length(j)>3.9&&length(j)<4.6,`${id} narrow bay ${j}`);
+    });
+  }
+});
+test('Woodward Library street sides are closed from the ground to the crown',()=>{
+  const b=withId('VBL10262'),{base}=foundation(b),faces=[];
+  const keep=pts=>faces.push(pts);
+  surveyedShell(b).draw({base,ground,box(){},beam(){},sign(){},quad:keep,tri:keep},b);
+  const ring=b[3][0];
+  // Follow a level line inward from the mapped overhang. It must meet a wall,
+  // window or balcony before reaching the middle of the reading floors.
+  for(const j of [4,5,7,9,11,12]){
+    const a=ring[j],c=ring[j+1],L=Math.hypot(c[0]-a[0],c[1]-a[1]),x=(c[0]-a[0])/L,z=(c[1]-a[1])/L;
+    const flat=faces.map(f=>f.map(p=>[(p[0]-a[0])*x+(p[2]-a[1])*z,p[1],(p[0]-a[0])*-z+(p[2]-a[1])*x]))
+      .filter(f=>f.every(p=>p[2]>-3&&p[2]<.5)||f.every(p=>p[2]<3&&p[2]>-.5));
+    for(const part of [.11,.33,.52,.71,.9])for(let h=.13;h<17;h+=.57){
+      const u=L*part,y=Math.max(ground(a[0]+x*u,a[1]+z*u),base-3.4)+h;
+      if(y>base+14.8)continue;
+      // The walls start 1.9 m in from the two free corners, under the overhang.
+      if(y<base+13.9&&(j===5&&u<1.95||j===11&&L-u<1.95))continue;
+      const closed=flat.some(f=>{
+        let hit=false;
+        for(let i=0,k=f.length-1;i<f.length;k=i++)
+          if(f[i][1]>y!==f[k][1]>y&&u<(f[k][0]-f[i][0])*(y-f[i][1])/(f[k][1]-f[i][1])+f[i][0])hit=!hit;
+        return hit;
+      });
+      assert.ok(closed,`edge ${j} at ${u.toFixed(1)} m, ${(y-base).toFixed(1)} m above base`);
+    }
+  }
+});
+test('Woodward Library shows a door where players step into its room',()=>{
+  const b=withId('VBL10262'),[u,v]=thresholds['Woodward Library'],[x,z]=spot(u,v),y=ground(x,z)+1.3,doors=[];
+  const keep=(pts,_,mat)=>{if(mat==='warmglass')doors.push(pts)};
+  surveyedShell(b).draw({base:foundation(b).base,ground,box(){},beam(){},sign(){},quad:keep,tri(){}},b);
+  const near=doors.filter(p=>{
+    const c=[0,1,2].map(i=>p.reduce((a,q)=>a+q[i],0)/p.length);
+    return Math.hypot(c[0]-x,c[2]-z)<2&&Math.abs(c[1]-y)<.5;
+  });
+  assert.equal(near.length,2);
 });

@@ -51,7 +51,7 @@ const entrances=new Set([
   'VBL10195','VBL10006','VBL10005','VBL10433','VBL10337','VBL10222',
   'VBL10055','VBL10014','VBL10035','VBL10432','way/671020877','way/1130828876','way/1130828891','VBL10306','VBL10274','way/671959052','way/1011390976','way/328507949','way/328507950','way/328507951','way/328507952',
   'VBL10431','VBL10009','VBL10246','VBL10108','VBL10145','VBL10428','VBL10059','VBL10032','VBL10031','VBL10022','VBL10094','VBL10043','VBL10201','VBL10421','VBL10100',
-  'VBL10212','VBL10082','VBL10426','VBL10229','VBL10441','VBL10175','VBL10383','VBL10378','VBL10162','VBL10110','VBL10424','VBL10013']);
+  'VBL10212','VBL10082','VBL10426','VBL10229','VBL10441','VBL10175','VBL10383','VBL10378','VBL10162','VBL10110','VBL10424','VBL10013','VBL10292','VBL10393','VBL10394','VBL10395','VBL10262']);
 const streetSite=site=>entrances.has(site)||Object.hasOwn(avenueSites,site)||site==='University Boulevard'||site==='Main Mall frontages';
 const warmSites=new Set(['VBL10009','VBL10067','VBL10085','VBL10087','VBL10073','VBL10099','VBL10282','VBL10235','VBL10104','VBL10119','VBL10227','VBL10256','VBL10065','VBL10407','VBL10163','VBL10047','VBL10248']);
 const customClear=new Set(['Library masonry','VBL10256','VBL10071','VBL10282','VBL10235']);
@@ -81,7 +81,7 @@ function wallScans(skins,site){
     else add('precast',-.5,1.5,3.14,.79,.49,.42);
   }
   // Six bricks across, sixteen courses vertically, approximately 96 mm pitch.
-  if(skins.has(2)&&site!=='VBL10066')add('brick',1.5,2.5,1.54,.55,.64,.69);
+  if(skins.has(2)&&site!=='VBL10066'&&site!=='VBL10262')add('brick',1.5,2.5,1.54,.55,.64,.69);
   if(street&&skins.has(5)){
     const dark=['VBL10386','VBL10283','VBL10139'].includes(site);
     add(dark?'walnut':'oak',4.5,5.5,2.28,.84,.52,.51);

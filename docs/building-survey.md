@@ -60,11 +60,23 @@ Tallwood's map edge is 56.64 m. Two reconstructions gave a pale stair core 6.40â
 * For a bespoke shell, register the exact ring in [survey-footprint.js](../work/survey-footprint.js) and the builder in [survey-shells.js](../work/survey-shells.js). Use [survey-faces.js](../work/survey-faces.js) to place details in metres. Add a separate footprint for passable overhangs in [simulation.js](../work/simulation.js). Keep rendering and collision on the same ring check.
 * From `work`, run `node --test building-survey.test.mjs`, `node build.cjs`, `node cloudflare/build.cjs` and `node cloudflare/studio/check-browser.mjs msedge`. Check the same scene in daylight, at night and at pedestrian height. Include a before/after pair with the change.
 
-For a local walk-through, append `?view=survey-fn3`, `?view=survey-phfront-night` or `?view=survey-ting` to the built game URL. [All 134 positions](../work/survey-views.json) have matching daytime and night views. These are opt-in camera studies. Opening the normal game still starts at the bus exchange.
+For a local walk-through, append `?view=survey-fn3`, `?view=survey-phfront-night` or `?view=survey-ting` to the built game URL. [All 141 positions](../work/survey-views.json) have matching daytime and night views. These are opt-in camera studies. Opening the normal game still starts at the bus exchange.
 
 Keep edits in the regular game modules under `work/`. The Studio compiler can reuse six self-contained modules from `cloudflare/studio/geometry-v1/` when their content hashes match the catalog. Treat published copies as immutable. A modified module is bundled directly in both desktop and mobile previews. Run `node --test cloudflare/studio/geometry.test.mjs` when updating this mechanism.
 
 The release includes a shared survey table, Three.js loaders and the static timetable feed in [campus-gtfs.json](../work/campus-gtfs.json). The timetable logic stays in JavaScript. Edit raw feed values in the repository and rebuild the game, trial assets and editor catalog together before publishing a new Studio snapshot. An older live Studio snapshot can supersede the fallback until updated. Neither the model weights nor the source photos, neural point clouds or Python runtime are distributed with the game. See [credits](../NOTICE.md).
+
+## Iona Building
+
+The Iona Building (`?view=survey-iona`, `?view=survey-iona-door`, `?view=survey-iona-north`) follows published photographs of all four sides, listed in the register. No photograph is included in the repository. The surveyed outline and the 30.6 m roof height come from the map data. Storey heights were scaled from the 12 m entrance front. Depths and heights of the stepped blocks beside the tower, the roof pitch and the corner turrets above the roof are estimates. The accessible ramp, planters and stair tower skylight on the lawn are not modelled.
+
+## Walter Gage towers
+
+The three towers (`?view=survey-gage`, `?view=survey-gage-south`) share one builder. Each side repeats the same order of walls: blank, wide bay, narrow bay, wide bay, splayed balconies. The order, window divisions and seventeen residential rows follow street level photographs. The outlines and total heights come from the map data, and storey heights are fitted to them. Ground floor glazing, the entrance position and the rooftop plant room are estimates.
+
+## Woodward Library
+
+The library (`?view=survey-woodward`, `?view=survey-woodward-mall`) follows the UBC Library photograph in the register and street level views from Health Sciences Mall and Hospital Lane. The mapped outline is the edge of the overhanging concrete storey, so the painted brick walls stand 1.9 m behind it. Levels were scaled from the south corner to the mapped height. The northwest side is partly hidden by trees. Its glazed recess, the two stair towers and the low link to the Instructional Resources Centre are estimates. The real entrance is inside that centre. The door on Health Sciences Mall is kept only to mark the playable entrance to the Memorial Room.
 
 ## Photo matched models
 
