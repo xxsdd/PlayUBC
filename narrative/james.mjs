@@ -28,7 +28,7 @@ export function james(T){
  b.ball(pants,0,.002,0,.19,.098,.125)
  b.tube(navy,0,.299,0,.224,.203,.485,.696)
  b.ball(navy,0,.517,0,.228,.084,.153)
- b.tube(trim,0,.046,0,.207,.207,.088,.70)
+ b.tube(trim,0,.052,0,.211,.211,.079,.70)
  b.tube(skin,.0,.605,0,.071,.078,.15)
  b.tube(trim,0,.574,0,.132,.113,.079,.9)
  b.box(0xaec6e3,0,.56,.12,.082,.072,.018)
@@ -66,27 +66,34 @@ export function james(T){
   a=part(leg);a.tube(pants,0,-.196,0,.102,.079,.44,1.13);a.finish()
   a=part(shin);a.ball(pants,0,0,0,.08,.078,.09)
   a.tube(pants,0,-.19,0,.079,.069,.385,1.12)
-  a.ball(shoe,0,-.399,.043,.077,.063,.148)
-  a.tube(0x121318,0,-.45,.045,.076,.076,.028,1.94);a.finish()
-  limbs.push({s,leg,shin,arm,elbow})
+  a.finish()
+  const ankle=joint(shin,'Ankle'+s,0,-.399)
+  a=part(ankle)
+  a.ball(shoe,0,0,.043,.077,.063,.148)
+  a.tube(0x121318,0,-.051,.045,.076,.076,.028,1.94);a.finish()
+  limbs.push({s,leg,shin,arm,elbow,ankle})
  }
  b.finish();h.finish()
  let cycle=0,walk=0,t=0
  function step(_,speed,unused,dt=.016){
   dt=Math.min(.08,dt);t+=dt;walk+=((speed?1:0)-walk)*(1-Math.exp(-12*dt))
   cycle+=dt*3.8*walk
-  hips.position.y=.865-.028*walk*Math.sin(cycle)**2
+  let reach=0
   body.rotation.x=.035+.012*Math.sin(t*2)
   body.rotation.y=.07*walk*Math.sin(cycle)
   head.rotation.y=.27*(1-walk)*Math.sin(.86*t)+.045*Math.sin(t*2)
   head.rotation.x=-.036+.035*Math.cos(t*1.7)
-  for(const {s,leg,shin,arm,elbow} of limbs){
+  for(const {s,leg,shin,arm,elbow,ankle} of limbs){
    const swing=s*walk*Math.sin(cycle),bend=Math.max(0,-s*Math.cos(cycle))*walk
    leg.rotation.x=.265*swing-.22*bend
    shin.rotation.x=.49*bend
+   const footPitch=leg.rotation.x+shin.rotation.x
+   ankle.rotation.x=-footPitch
+   reach=Math.max(reach,.414*Math.cos(leg.rotation.x)+.399*Math.cos(footPitch)+.065)
    arm.rotation.z=s*.144;arm.rotation.x=-.26*swing+.07
    elbow.rotation.x=-.19-.14*bend
   }
+  hips.position.y=.985*reach
  }
  step(0,0,false,0)
  hips.scale.setScalar(.985);return {group,step}
