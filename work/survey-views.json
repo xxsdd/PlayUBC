@@ -266,5 +266,19 @@
   "survey-d636a":{"x":-13,"z":-458,"bearing":296.565,"pitch":3,"hfov":75,"opticalHeight":2.1,"cloud":0.1,"date":"2026-10-10T21:00:00Z"},
   "survey-d636a-night":{"x":-13,"z":-458,"bearing":296.565,"pitch":3,"hfov":75,"opticalHeight":2.1,"cloud":0.1,"date":"2026-10-11T05:00:00Z"},
   "survey-d600b":{"x":559,"z":1746,"bearing":135.868,"pitch":-6,"hfov":77,"opticalHeight":2.18,"cloud":0.1,"date":"2026-10-10T21:00:00Z"},
-  "survey-d600b-night":{"x":559,"z":1746,"bearing":135.868,"pitch":-6,"hfov":77,"opticalHeight":2.18,"cloud":0.1,"date":"2026-10-11T05:00:00Z"}
+  "survey-d600b-night":{"x":559,"z":1746,"bearing":135.868,"pitch":-6,"hfov":77,"opticalHeight":2.18,"cloud":0.1,"date":"2026-10-11T05:00:00Z"},
+  "survey-iona":{"x":-195,"z":-347,"bearing":20,"pitch":13,"hfov":80,"opticalHeight":1.7,"cloud":0.1,"date":"2026-06-20T20:00:00Z"},
+  "survey-iona-night":{"x":-195,"z":-347,"bearing":20,"pitch":13,"hfov":80,"opticalHeight":1.7,"cloud":0.1,"date":"2026-06-21T07:00:00Z"},
+  "survey-iona-door":{"x":-152,"z":-368,"bearing":338,"pitch":20,"hfov":75,"opticalHeight":1.7,"cloud":0.1,"date":"2026-06-20T20:00:00Z"},
+  "survey-iona-door-night":{"x":-152,"z":-368,"bearing":338,"pitch":20,"hfov":75,"opticalHeight":1.7,"cloud":0.1,"date":"2026-06-21T07:00:00Z"},
+  "survey-iona-north":{"x":-190,"z":-428,"bearing":145,"pitch":10,"hfov":80,"opticalHeight":1.7,"cloud":0.1,"date":"2026-06-20T20:00:00Z"},
+  "survey-iona-north-night":{"x":-190,"z":-428,"bearing":145,"pitch":10,"hfov":80,"opticalHeight":1.7,"cloud":0.1,"date":"2026-06-21T07:00:00Z"},
+  "survey-gage":{"x":-196,"z":-240,"bearing":66,"pitch":22,"hfov":92,"opticalHeight":1.7,"cloud":0.1,"date":"2026-06-20T20:00:00Z"},
+  "survey-gage-night":{"x":-196,"z":-240,"bearing":66,"pitch":22,"hfov":92,"opticalHeight":1.7,"cloud":0.1,"date":"2026-06-21T07:00:00Z"},
+  "survey-gage-south":{"x":-110,"z":-177,"bearing":18,"pitch":24,"hfov":88,"opticalHeight":1.7,"cloud":0.1,"date":"2026-06-20T20:00:00Z"},
+  "survey-gage-south-night":{"x":-110,"z":-177,"bearing":18,"pitch":24,"hfov":88,"opticalHeight":1.7,"cloud":0.1,"date":"2026-06-21T07:00:00Z"},
+  "survey-woodward":{"x":28,"z":356,"bearing":350,"pitch":22,"hfov":95,"opticalHeight":1.7,"cloud":0.1,"date":"2026-06-20T20:00:00Z"},
+  "survey-woodward-night":{"x":28,"z":356,"bearing":350,"pitch":22,"hfov":95,"opticalHeight":1.7,"cloud":0.1,"date":"2026-06-21T07:00:00Z"},
+  "survey-woodward-mall":{"x":-10.5,"z":331,"bearing":66,"pitch":16,"hfov":90,"opticalHeight":1.7,"cloud":0.1,"date":"2026-06-20T20:00:00Z"},
+  "survey-woodward-mall-night":{"x":-10.5,"z":331,"bearing":66,"pitch":16,"hfov":90,"opticalHeight":1.7,"cloud":0.1,"date":"2026-06-21T07:00:00Z"}
 }

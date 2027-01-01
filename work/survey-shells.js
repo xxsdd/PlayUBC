@@ -13,6 +13,9 @@ import {pharmacy} from './survey-pharmacy.js';
 import {brock} from './survey-brock.js';
 import {orchard} from './survey-orchard.js';
 import {ting} from './survey-ting.js';
+import {iona} from './survey-iona.js';
+import {gage} from './survey-gage.js';
+import {woodward} from './survey-woodward.js';
 
 import {campus} from './survey-campus.js';
 import {sports} from './survey-sports.js';
@@ -120,6 +123,8 @@ const shells={
   VBL10212:{draw:tallwood}, VBL10339:{draw:energy}, VBL10162:{draw:institute},
   VBL10082:{draw:fnh,flatRoof:true}, VBL10110:{draw:pharmacy}, VBL10441:{draw:recreation},
   VBL10383:{draw:hall}, VBL10378:{draw:hall}, VBL10426:{draw:artsCentre},
-  VBL10214:{draw:stadium}, VBL10229:{draw:maths,flatRoof:true}, VBL10175:{draw:residence}
+  VBL10214:{draw:stadium}, VBL10229:{draw:maths,flatRoof:true}, VBL10175:{draw:residence},
+  VBL10292:{draw:iona}, VBL10262:{draw:woodward},
+  ...Object.fromEntries(['VBL10393','VBL10394','VBL10395'].map(id=>[id,{draw:gage,flatRoof:true,eaves:48.3}]))
 };
 export const surveyedShell=b=>surveyedFootprint(b)?shells[b[6]]:null;
