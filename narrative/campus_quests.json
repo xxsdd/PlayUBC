@@ -1,0 +1,502 @@
+[
+  {
+    "id": "history_old_steps",
+    "title": "The Worn Steps",
+    "location": "Irving",
+    "npc": "Emily",
+    "opening": "These steps have outlasted generations of students.",
+    "objective": "Find the matching viewpoint in an archived photograph.",
+    "evidence": "The railing differs, but the stonework matches.",
+    "resolution": "Record the match without guessing the date."
+  },
+  {
+    "id": "history_five_virtues",
+    "title": "Five Virtues",
+    "location": "CK Choi Building",
+    "npc": "Lin",
+    "opening": "Can you help me understand these inscriptions?",
+    "objective": "Examine the five stones and consult the interpretive material.",
+    "evidence": "The inscriptions describe ethical virtues.",
+    "resolution": "Write a translation with a note about context."
+  },
+  {
+    "id": "history_lost_path",
+    "title": "A Path Remembered",
+    "location": "West Mall",
+    "npc": "Alex",
+    "opening": "I remember a path that isn't on this map.",
+    "objective": "Compare the two maps.",
+    "evidence": "The old path ends at a newer building.",
+    "resolution": "Mark the former route."
+  },
+  {
+    "id": "history_old_music",
+    "title": "A Familiar Melody",
+    "location": "Music Building",
+    "npc": "Nora",
+    "opening": "My grandmother studied music here.",
+    "objective": "Locate a public recital programme.",
+    "evidence": "A programme includes the piece she remembers.",
+    "resolution": "Send Nora the catalogue reference."
+  },
+  {
+    "id": "history_garden_view",
+    "title": "The Same Horizon",
+    "location": "Rose Garden",
+    "npc": "Daniel",
+    "opening": "The mountains haven't moved, at least.",
+    "objective": "Align the historic photograph with the horizon.",
+    "evidence": "The foreground has changed.",
+    "resolution": "Save a paired photograph."
+  },
+  {
+    "id": "history_names",
+    "title": "Behind the Names",
+    "location": "Main Mall",
+    "npc": "Emily",
+    "opening": "Buildings have names, but names have stories.",
+    "objective": "Read a public building plaque.",
+    "evidence": "The plaque provides a name but little biography.",
+    "resolution": "Find a reliable public source before adding a note."
+  },
+  {
+    "id": "history_paper",
+    "title": "Yesterday's News",
+    "location": "Irving",
+    "npc": "Maya",
+    "opening": "Old newspapers can be surprisingly funny.",
+    "objective": "Locate a digitised campus newspaper.",
+    "evidence": "An article discusses student transport.",
+    "resolution": "Record its date and citation."
+  },
+  {
+    "id": "history_theatre",
+    "title": "Curtain Call",
+    "location": "Frederic Wood Theatre",
+    "npc": "Nora",
+    "opening": "Someone left an old theatre programme in our collection.",
+    "objective": "Compare it with the public performance archive.",
+    "evidence": "The production title matches.",
+    "resolution": "Return the programme to the collection."
+  },
+  {
+    "id": "history_art",
+    "title": "Looking Again",
+    "location": "Belkin Art Gallery",
+    "npc": "Emily",
+    "opening": "What did you notice before reading the label?",
+    "objective": "Observe a public artwork.",
+    "evidence": "Two visitors interpret it differently.",
+    "resolution": "Record both interpretations."
+  },
+  {
+    "id": "history_archive",
+    "title": "The Missing Caption",
+    "location": "Irving",
+    "npc": "Alex",
+    "opening": "A photograph without a caption is a puzzle.",
+    "objective": "Compare visible architectural features.",
+    "evidence": "Two possible locations remain.",
+    "resolution": "Label the identification as uncertain."
+  },
+  {
+    "id": "life_umbrella",
+    "title": "Borrowed Umbrella",
+    "location": "Nest",
+    "npc": "Sam",
+    "opening": "I forgot my umbrella again.",
+    "objective": "Find the staffed lost-property desk.",
+    "evidence": "An umbrella is available to borrow with permission.",
+    "resolution": "Arrange its return."
+  },
+  {
+    "id": "life_study",
+    "title": "A Quiet Corner",
+    "location": "Irving",
+    "npc": "Aisha",
+    "opening": "Every study room seems full.",
+    "objective": "Compare available public study spaces.",
+    "evidence": "One quiet space has an accessible entrance.",
+    "resolution": "Share the directions."
+  },
+  {
+    "id": "life_club",
+    "title": "First Meeting",
+    "location": "Nest",
+    "npc": "Leo",
+    "opening": "I'm nervous about joining a club.",
+    "objective": "Find the club's public information table.",
+    "evidence": "The organiser welcomes newcomers.",
+    "resolution": "Introduce Leo without speaking for him."
+  },
+  {
+    "id": "life_meal",
+    "title": "Lunch Between Classes",
+    "location": "University Boulevard",
+    "npc": "Sam",
+    "opening": "I've only got a short break.",
+    "objective": "Find an open food option in the simulated campus.",
+    "evidence": "One option meets Sam's stated needs.",
+    "resolution": "Let Sam choose."
+  },
+  {
+    "id": "life_bike",
+    "title": "A Loose Chain",
+    "location": "Main Mall",
+    "npc": "Aisha",
+    "opening": "My bike chain came off.",
+    "objective": "Locate a campus bike service point.",
+    "evidence": "A volunteer offers assistance.",
+    "resolution": "Walk the bike there."
+  },
+  {
+    "id": "life_letter",
+    "title": "Letter Home",
+    "location": "Marine Drive",
+    "npc": "Lin",
+    "opening": "I don't know how to describe my first week.",
+    "objective": "Collect three ordinary campus memories.",
+    "evidence": "Lin chooses a rainy walk and a new friend.",
+    "resolution": "Help draft a short letter."
+  },
+  {
+    "id": "life_roommate",
+    "title": "Common Ground",
+    "location": "Marine Drive",
+    "npc": "Sam",
+    "opening": "My roommate and I have different schedules.",
+    "objective": "Listen to both fictional residents.",
+    "evidence": "Both want predictable quiet hours.",
+    "resolution": "Suggest a shared agreement."
+  },
+  {
+    "id": "life_exam",
+    "title": "After the Exam",
+    "location": "Buchanan",
+    "npc": "Aisha",
+    "opening": "I can't stop thinking about that exam.",
+    "objective": "Find a quiet outdoor place.",
+    "evidence": "A bench is available.",
+    "resolution": "Offer company without demanding conversation."
+  },
+  {
+    "id": "life_volunteer",
+    "title": "An Hour to Spare",
+    "location": "Nest",
+    "npc": "Nora",
+    "opening": "We need help sorting donated books.",
+    "objective": "Sort books by the provided labels.",
+    "evidence": "One book has a private note inside.",
+    "resolution": "Set it aside for staff."
+  },
+  {
+    "id": "life_farewell",
+    "title": "Last Day of Term",
+    "location": "Bus Exchange",
+    "npc": "Leo",
+    "opening": "I didn't think leaving would feel like this.",
+    "objective": "Visit Leo's favourite public campus spot.",
+    "evidence": "Leo asks for a photograph.",
+    "resolution": "Take it with consent."
+  },
+  {
+    "id": "mystery_key",
+    "title": "The Unclaimed Key",
+    "location": "Nest",
+    "npc": "Maya",
+    "opening": "Someone found a key with a faded tag.",
+    "objective": "Take it to the staffed lost-property desk.",
+    "evidence": "Staff identify a matching report.",
+    "resolution": "Leave ownership verification to staff."
+  },
+  {
+    "id": "mystery_postcard",
+    "title": "A Postcard Without a Name",
+    "location": "Irving",
+    "npc": "Emily",
+    "opening": "This postcard was donated without a caption.",
+    "objective": "Compare its picture with public campus views.",
+    "evidence": "The viewpoint resembles Crescent Road.",
+    "resolution": "Catalogue it as a probable match."
+  },
+  {
+    "id": "mystery_bell",
+    "title": "The Distant Bell",
+    "location": "Main Mall",
+    "npc": "Sam",
+    "opening": "I keep hearing a bell.",
+    "objective": "Ask nearby witnesses.",
+    "evidence": "A bicycle bell and a rehearsal explain two reports.",
+    "resolution": "Record the mundane explanation."
+  },
+  {
+    "id": "mystery_light",
+    "title": "The Window Light",
+    "location": "West Mall",
+    "npc": "Alex",
+    "opening": "People keep reporting a strange light.",
+    "objective": "Observe from the public path.",
+    "evidence": "A scheduled cleaning shift explains it.",
+    "resolution": "Close the report without entering the building."
+  },
+  {
+    "id": "mystery_map",
+    "title": "The Extra Dot",
+    "location": "Rose Garden",
+    "npc": "Daniel",
+    "opening": "There's an extra dot on my old map.",
+    "objective": "Compare the legend with the markings.",
+    "evidence": "The dot marks a meeting place.",
+    "resolution": "Add the missing legend."
+  },
+  {
+    "id": "mystery_voice",
+    "title": "A Voice on Tape",
+    "location": "Irving",
+    "npc": "Michael",
+    "opening": "I can't identify this recording.",
+    "objective": "Listen to the authorised recording.",
+    "evidence": "The speaker introduces herself at the end.",
+    "resolution": "Update the catalogue."
+  },
+  {
+    "id": "mystery_bench",
+    "title": "The Empty Bench",
+    "location": "Lower Mall",
+    "npc": "Maya",
+    "opening": "Someone keeps leaving flowers here.",
+    "objective": "Ask whether the public memorial has information.",
+    "evidence": "No public explanation is available.",
+    "resolution": "Respect the anonymous gesture."
+  },
+  {
+    "id": "mystery_scarf",
+    "title": "Another Red Scarf",
+    "location": "Nest",
+    "npc": "Emily",
+    "opening": "Not every red scarf belongs to Claire.",
+    "objective": "Speak to a willing student.",
+    "evidence": "She bought hers recently.",
+    "resolution": "Keep this encounter separate from the main evidence."
+  },
+  {
+    "id": "mystery_clock",
+    "title": "The Wrong Time",
+    "location": "Buchanan",
+    "npc": "Alex",
+    "opening": "Two clocks disagree.",
+    "objective": "Compare them with the simulated campus time.",
+    "evidence": "One clock is slow.",
+    "resolution": "Report the discrepancy."
+  },
+  {
+    "id": "mystery_envelope",
+    "title": "The Sealed Envelope",
+    "location": "Irving",
+    "npc": "Anna",
+    "opening": "This was never meant for us to open.",
+    "objective": "Check the archive's access instructions.",
+    "evidence": "The envelope is restricted.",
+    "resolution": "Return it unopened."
+  },
+  {
+    "id": "nature_rain",
+    "title": "After the Rain",
+    "location": "Main Mall",
+    "npc": "Aisha",
+    "opening": "The campus smells different after rain.",
+    "objective": "Observe the wet pavement from a safe path.",
+    "evidence": "Water gathers near a drain.",
+    "resolution": "Record the observation."
+  },
+  {
+    "id": "nature_trees",
+    "title": "A Tree's Name",
+    "location": "West Mall",
+    "npc": "Lin",
+    "opening": "Can you identify this tree?",
+    "objective": "Compare leaves with the campus tree inventory.",
+    "evidence": "The identification is not certain.",
+    "resolution": "Save a tentative observation."
+  },
+  {
+    "id": "nature_sunset",
+    "title": "The Last Light",
+    "location": "Rose Garden",
+    "npc": "Nora",
+    "opening": "The sunset moves through the year.",
+    "objective": "Compare the horizon with the game's solar data.",
+    "evidence": "The direction depends on the date.",
+    "resolution": "Save the observation with its date."
+  },
+  {
+    "id": "nature_birds",
+    "title": "Morning Chorus",
+    "location": "Lower Mall",
+    "npc": "Sam",
+    "opening": "I heard three different birds.",
+    "objective": "Listen from the public path.",
+    "evidence": "One call remains unidentified.",
+    "resolution": "Record only the confirmed observations."
+  },
+  {
+    "id": "nature_leaves",
+    "title": "Autumn Colours",
+    "location": "Main Mall",
+    "npc": "Emily",
+    "opening": "The same tree looks different every month.",
+    "objective": "Compare seasonal images.",
+    "evidence": "The leaves have changed colour.",
+    "resolution": "Add a dated photograph."
+  },
+  {
+    "id": "nature_snow",
+    "title": "A Snowy Morning",
+    "location": "Marine Drive",
+    "npc": "Alex",
+    "opening": "Some paths get slippery in snow.",
+    "objective": "Observe the simulated path conditions.",
+    "evidence": "A shaded section remains icy.",
+    "resolution": "Report the hazard."
+  },
+  {
+    "id": "nature_wind",
+    "title": "Wind off the Water",
+    "location": "Rose Garden",
+    "npc": "Daniel",
+    "opening": "It's windier here than near the library.",
+    "objective": "Compare two exposed and sheltered viewpoints.",
+    "evidence": "The readings differ.",
+    "resolution": "Record both conditions."
+  },
+  {
+    "id": "nature_garden",
+    "title": "Small Things Growing",
+    "location": "Botanical Garden",
+    "npc": "Lin",
+    "opening": "I keep overlooking the smallest plants.",
+    "objective": "Read public plant labels along an accessible path.",
+    "evidence": "One plant has a seasonal note.",
+    "resolution": "Record the label without picking anything."
+  },
+  {
+    "id": "nature_forest",
+    "title": "At the Forest Edge",
+    "location": "Lower Mall",
+    "npc": "Aisha",
+    "opening": "The campus feels different near the forest.",
+    "objective": "Follow a designated public path.",
+    "evidence": "The canopy changes the light.",
+    "resolution": "Take a photograph from the path."
+  },
+  {
+    "id": "nature_night",
+    "title": "Under the Night Sky",
+    "location": "Rose Garden",
+    "npc": "Nora",
+    "opening": "Can we see the stars tonight?",
+    "objective": "Check simulated cloud cover and sky brightness.",
+    "evidence": "Visibility depends on current conditions.",
+    "resolution": "Record what is actually visible."
+  },
+  {
+    "id": "social_photo",
+    "title": "Together Again",
+    "location": "Rose Garden",
+    "npc": "Daniel",
+    "opening": "Let's get everyone in the frame.",
+    "objective": "Invite consenting players to a group photograph.",
+    "evidence": "Everyone can choose whether to join.",
+    "resolution": "Save the group photo."
+  },
+  {
+    "id": "social_walk",
+    "title": "Campus Walking Club",
+    "location": "Main Mall",
+    "npc": "Sam",
+    "opening": "We should explore together.",
+    "objective": "Agree on a public walking route.",
+    "evidence": "One participant prefers a shorter route.",
+    "resolution": "Choose an accessible alternative."
+  },
+  {
+    "id": "social_cycle",
+    "title": "Two Wheels",
+    "location": "West Mall",
+    "npc": "Leo",
+    "opening": "Want to ride together?",
+    "objective": "Agree on a safe cycling route.",
+    "evidence": "Pedestrians have priority.",
+    "resolution": "Finish without racing through crowds."
+  },
+  {
+    "id": "social_bus",
+    "title": "The Bus Challenge",
+    "location": "Bus Exchange",
+    "npc": "James",
+    "opening": "Think you know the campus routes?",
+    "objective": "Compare simulated route clues.",
+    "evidence": "One destination requires a transfer.",
+    "resolution": "Choose the correct itinerary."
+  },
+  {
+    "id": "social_quiz",
+    "title": "Campus Quiz",
+    "location": "Nest",
+    "npc": "Emily",
+    "opening": "Let's see what you've learned.",
+    "objective": "Answer a question using the collected archive notes.",
+    "evidence": "The evidence supports one answer.",
+    "resolution": "Explain the source."
+  },
+  {
+    "id": "social_relay",
+    "title": "Friends Across Campus",
+    "location": "Main Mall",
+    "npc": "Daniel",
+    "opening": "We can split up and share clues.",
+    "objective": "Assign public checkpoints to consenting teammates.",
+    "evidence": "Each teammate returns a clue.",
+    "resolution": "Assemble the shared record."
+  },
+  {
+    "id": "social_arena",
+    "title": "Friendly Rivalry",
+    "location": "Arena",
+    "npc": "Sam",
+    "opening": "Fancy a friendly match?",
+    "objective": "Agree on the match rules.",
+    "evidence": "Both players accept the rules.",
+    "resolution": "Complete the match and congratulate each other."
+  },
+  {
+    "id": "social_horse",
+    "title": "A Gentle Ride",
+    "location": "West Mall",
+    "npc": "Leo",
+    "opening": "Let's take the scenic route.",
+    "objective": "Choose an approved simulated riding route.",
+    "evidence": "A crowded path is unsuitable.",
+    "resolution": "Take the alternative route."
+  },
+  {
+    "id": "social_tour",
+    "title": "Show Me Around",
+    "location": "Bus Exchange",
+    "npc": "Aisha",
+    "opening": "My friend has never seen UBC.",
+    "objective": "Choose three public landmarks.",
+    "evidence": "The visitor asks for a shorter tour.",
+    "resolution": "Adapt the route."
+  },
+  {
+    "id": "social_reunion",
+    "title": "One More Friday",
+    "location": "Nest",
+    "npc": "Michael",
+    "opening": "There's always room for another friend.",
+    "objective": "Invite players to a fictional reunion.",
+    "evidence": "Some cannot attend in person.",
+    "resolution": "Offer a remote participation option."
+  }
+]
