@@ -60,7 +60,7 @@ Tallwood's map edge is 56.64 m. Two reconstructions gave a pale stair core 6.40â
 * For a bespoke shell, register the exact ring in [survey-footprint.js](../work/survey-footprint.js) and the builder in [survey-shells.js](../work/survey-shells.js). Use [survey-faces.js](../work/survey-faces.js) to place details in metres. Add a separate footprint for passable overhangs in [simulation.js](../work/simulation.js). Keep rendering and collision on the same ring check.
 * From `work`, run `node --test building-survey.test.mjs`, `node build.cjs`, `node cloudflare/build.cjs` and `node cloudflare/studio/check-browser.mjs msedge`. Check the same scene in daylight, at night and at pedestrian height. Include a before/after pair with the change.
 
-For a local walk-through, append `?view=survey-fn3`, `?view=survey-phfront-night` or `?view=survey-ting` to the built game URL. [All 148 positions](../work/survey-views.json) have matching daytime and night views. These are opt-in camera studies. Opening the normal game still starts at the bus exchange.
+For a local walk-through, append `?view=survey-fn3`, `?view=survey-phfront-night` or `?view=survey-ting` to the built game URL. [All 141 positions](../work/survey-views.json) have matching daytime and night views. These are opt-in camera studies. Opening the normal game still starts at the bus exchange.
 
 Keep edits in the regular game modules under `work/`. The Studio compiler can reuse six self-contained modules from `cloudflare/studio/geometry-v1/` when their content hashes match the catalog. Treat published copies as immutable. A modified module is bundled directly in both desktop and mobile previews. Run `node --test cloudflare/studio/geometry.test.mjs` when updating this mechanism.
 
