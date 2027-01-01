@@ -1,3 +1,4 @@
+import {crossings,crossingPosts,islandGuards,masts} from './boulevard-clearance.js'
 import lampSites from './curbside-lamps.js';
 import {terracePlanting} from './terrace-planting.js'
 import {banks} from './terrace-flora.js'
@@ -450,6 +451,7 @@ function trolleyLoop(g){
   const knots=[0,...buses.map(([t])=>t-6.1)]
   for(let x=8;x<r.L;x+=13)knots.push(x)
   knots.push(r.L);knots.sort((a,b)=>a-b)
+  const pairs=Array.from({length:9},()=>[])
   const turn=[[-177.4,123.6],[-179.8,121.8],[-181.7,119.3],[-182.9,115.6],[-183,111.8],[-181.3,107.5],[-179.3,105.5],[-176.1,104],[-172.6,103.9],[-163.7,106.6],[-142.9,113],[-126.7,119.9],[-65.9,138.4],[-27.3,149.4],[28.3,164.1],[85,179.3]]
   for(const s of [-1,1]){
     for(let j=1;j<knots.length;j++)wire(contact(knots[j-1],s),contact(knots[j],s))
@@ -461,7 +463,7 @@ function trolleyLoop(g){
         const [x,z]=f.at(f.L*i/n,-1.55-s*.343)
         const point=[x,g.ground(x,z)+6.17,z]
         wire(last,point)
-        if(j<9)wire(point,[x,g.ground(x,z)+6.43,z],.047)
+        if(j<9)pairs[j].push(point)
         last=point
       }
     }
@@ -482,34 +484,62 @@ function trolleyLoop(g){
       B(t,y+.06,1.55+side*.343,.22,.073,.092,night)
     }
   }
+  // Each curved span is suspended from a single grass-island mast to
+  // a peripheral mast. The contact pair is continuous through the turn.
+  const tops=masts.map(([t,d])=>{
+    const y=ground(t,d)
+    B(t,y+3.78,d,.196,7.6,.196,'#384044')
+    B(t,y+.059,d,.43,.124,.43,'#666a67')
+    B(t,y+.28,d,.26,.39,.26,night)
+    B(t,y+7.57,d,.215,.08,.215,night)
+    return P(t,y+7.2,d)
+  })
+  for(const [t,d] of islandGuards){
+    const y=ground(t,d)
+    B(t,y+.46,d,.115,.94,.115,yellow)
+    B(t,y+.787,d,.119,.112,.119,blue)
+    B(t,y+.915,d,.126,.037,.126,'#ffe270')
+  }
+  for(let j=1;j<=8;j++){
+    const [a,b]=pairs[j]
+    const cross=[(a[0]+b[0])/2,Math.max(a[1],b[1])+.45,(a[2]+b[2])/2]
+    wire(tops[0],cross,.023)
+    wire(cross,tops[Math.ceil(j/2)],.023)
+    for(const p of [a,b]){
+      wire(cross,p,.02)
+      g.box([p[0],p[1]+.04,p[2]],[.107,.08,.107],night,'metal')
+    }
+  }
+  // Leave a continuous opening in the low median rail at every walk.
   const rail=(t,d)=>[t,ground(t,d)+.62,d]
-  for(let i=0;i<4;i++){
-    const [x,z]=turn[2*i+1],a=Math.atan2(z-114,x+173)
-    const u=x+4.64*Math.cos(a),v=z+4.64*Math.sin(a),h=g.ground(...xy(u,v))
-    const [X,Z]=xy(u,v)
-    g.box([X,h+3.68,Z],[.17,7.38,.17],night,'metal')
-    const [U,V]=xy(x-4.7*Math.cos(a),z-4.7*Math.sin(a))
-    wire([X,h+6.62,Z],[U,h+6.19,V],.035)
-    g.box([U,h+3.16,V],[.105,6.48,.105],night,'metal')
+  const edges=[8,...crossings.flatMap(([t])=>[t-2.14,t+2.14]),250]
+  for(let i=0;i<edges.length;i+=2){
+    const start=edges[i],end=edges[i+1],n=Math.ceil((end-start)/2)
+    const point=j=>rail(start+(end-start)*j/n,-6.26)
+    for(let j=0;j<=n;j++){
+      const [x,y,z]=point(j)
+      B(x,y-.31,z,.054,.66,.054,night)
+      if(j<n)bar(point(j),point(j+1),.056,night)
+    }
   }
-  for(let t=8;t<250;t+=2){
-    if([42,88,133,185,224].some(x=>Math.abs(t-x)<4.1))continue
-    const d=-6.26
-    B(t,ground(t,d)+.33,d,.054,.64,.054,night)
-    bar(rail(t,d),rail(t+2,d),.056,night)
-  }
-  for(const t of [42,88,133,185,224]){
-    for(const d of [0,t<82?-18:-14.7]){
-      for(let i=-4;i<=4;i++){
-        const z=d+.777*i,h=ground(t,z)+.139
-        B(t,h,z,2.91,.035,.398,'#eae7da','matte')
-      }
-      for(const dx of [-1.49,1.49]){
-        const y=ground(t+dx,d+3.88)
-        B(t+dx,y+.525,d+3.88,.137,.94,.137,night)
-        B(t+dx,y+.89,d+3.88,.147,.113,.149,'#f9ede0')
+  // Paint thin quads draped over the grade, with a margin at both kerbs.
+  for(const [t,a,b,c,d] of crossings){
+    for(const [lo,hi] of [[a,b],[c,d]]){
+      const span=hi-lo-.54,n=Math.round(span/.77),step=span/(n-.5)
+      const paint=(x,z)=>P(x,ground(x,z)+.024,z)
+      for(let i=0;i<n;i++){
+        const z=lo+.27+i*step,Z=z+step*.5
+        for(let j=-2;j<2;j++){
+          const l=t+j*.72,h=l+.72
+          g.quad([paint(l,z),paint(l,Z),paint(h,Z),paint(h,z)],'#eae7da','matte')
+        }
       }
     }
+  }
+  for(const [t,d] of crossingPosts){
+    const y=ground(t,d)
+    B(t,y+.46,d,.137,.94,.137,night)
+    B(t,y+.81,d,.147,.113,.149,'#f9ede0')
   }
   for(const [t,route,name] of buses){
     // Smoked fascia, thin cedar soffit and two pairs of black posts.
@@ -531,11 +561,12 @@ function trolleyLoop(g){
     B(t-4.16,y+1.54,6.19,1.39,1.84,.18,night)
     B(t-4.16,y+1.54,6.05,1.29,1.7,.093,'#eceada')
     for(let j=0;j<12;j++)B(t-4.16,y+2.16-.125*j,5.996,1.12,.041,.021,j%3?night:blue)
-    B(t+5.08,y+1.73,3.94,.071,3.47,.071,night)
+    const signY=ground(t+5.08,5.04)
+    B(t+5.08,signY+1.72,5.04,.071,3.49,.071,night)
     for(const s of [-1,1]){
       const a=r.angle+s*Math.PI/2
-      g.sign('T',P(t+5.08+s*.051,y+3.11,3.94),.52,.52,a,'#fff',blue)
-      g.sign('Bay '+({9:9,14:10,4:11}[route])+'  /  '+route,P(t+5.08+s*.051,y+2.68,3.94),1.08,.32,a,night,'#fff')
+      g.sign('T',P(t+5.08+s*.051,signY+3.11,5.04),.52,.52,a,'#fff',blue)
+      g.sign('Bay '+({9:9,14:10,4:11}[route])+'  /  '+route,P(t+5.08+s*.051,signY+2.68,5.04),1.08,.32,a,night,'#fff')
     }
 
   }

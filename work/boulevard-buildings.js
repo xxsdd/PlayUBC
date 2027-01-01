@@ -1,3 +1,4 @@
+import {plantingSite} from './street-planting.js'
 import {shrubAt,plants,markPlant} from './plants29.js'
 import {foodEntryGrade} from './survey-fnh.js'
 import {eastGrade} from './east-mall23.js'
@@ -937,7 +938,10 @@ export function shrub(g,u,v,R,H,k=1,y=level(g,u,v),profile){
    g.cycle?.()
   }
 }
-function orchard(g,u,v,k){const [x,z]=xy(u,v);westGrove.plant(x,level(g,u,v),z,k)}
+function orchard(g,u,v,k){
+  const source=xy(u,v),[x,z]=plantingSite(...source)??source
+  westGrove.plant(x,g.ground(x,z),z,k,...source)
+}
 function grasses(g,u,v,k){
   const {P}=site(g),h=level(g,u,v)+.05
   markPlant(g,plants.grass,P(u,h,v))

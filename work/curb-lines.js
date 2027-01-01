@@ -1,3 +1,4 @@
+import {rampCuts,rampDrop} from './boulevard-clearance.js';
 import * as T from 'three';
 import packed from './curb-lines.bin';
 import {world,ground} from './simulation.js';
@@ -44,7 +45,7 @@ function indexRuns(){
     for(let i=1;i<count;i++){
       const a=points[i-1],b=points[i],ds=b.s-a.s,dx=b.x-a.x,dz=b.z-a.z;
       // Match ground(): split at DEM cell sides and the x+z diagonal.
-      const cuts=[0,1];
+      const cuts=[0,1];rampCuts(a,b,cuts);
       function split(start,delta){
         const low=Math.min(start,start+delta),high=Math.max(start,start+delta);
         for(let j=Math.floor(low/step)+1;j*step<high;j++)cuts.push((j*step-start)/delta);
@@ -61,6 +62,7 @@ function indexRuns(){
         if(prev&&s-prev.s<.006&&t<1)continue;
         const p=t===0?a:t===1?b:{x:a.x+t*dx,z:a.z+t*dz,s,nx:dz/ds,nz:-dx/ds};
         p.drop=closed?0:Math.max(0,1-Math.min(s,length-s)/.85)*.134;
+        p.drop=Math.max(p.drop,rampDrop(p.x,p.z));
         if(prev)add(prev,p);
         prev=p;
       }

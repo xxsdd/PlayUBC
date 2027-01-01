@@ -1,3 +1,4 @@
+import {breakLaneMarkings} from './boulevard-clearance.js';
 import * as T from 'three';
 import {world} from './simulation.js';
 import {CENTER} from './arena-rules.js';
@@ -156,6 +157,7 @@ export function updateRoadTile(eye,map){
     const quad=[at(-14,-8),at(14,-8),at(14,6.15),at(-14,6.15)];
     quad.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();ctx.fillStyle=rgb(100,4,0);ctx.fill();
   }
+  if(cx>-230&&cx<255&&cz>0&&cz<340)breakLaneMarkings(ctx);
   updateSurfaceTile(left,top,pitch);
   tileFrame.value.set(left,top,span);tex.needsUpdate=true;
   movePaving(eye,false,tileFrame.value,pavingWindow,blank);

@@ -8,8 +8,8 @@ function streetGrove(T){
  const roots=new Map(),hedges=new Map(),variants=[],types=[]
  let dirty=true,stage
  const leafState=[],tint29=new T.Color()
- function plant(x,y,z,seed){
-  const m=named.get(Math.abs(Math.sin(x*.09+z*.14))<.34?'Acer rubrum':'Acer platanoides')
+ function plant(x,y,z,seed,sourceX=x,sourceZ=z){
+  const m=named.get(Math.abs(Math.sin(sourceX*.09+sourceZ*.14))<.34?'Acer rubrum':'Acer platanoides')
   plantAt(x,z,m,'Street planting estimate')
   roots.set(x.toFixed(2)+','+z.toFixed(2),[x,y,z,seed,m])
   dirty=true

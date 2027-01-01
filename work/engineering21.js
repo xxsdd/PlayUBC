@@ -6,6 +6,9 @@ const milk='#ecece5',silver='#bfc7c8',zinc='#939fa4',slate='#586166',iron='#3038
 const concrete='#bcb9aa',post='#a39f93',pale='#d2cec0',glass='#4e6e74',deep='#314851',jade='#386860'
 const ivy='#42612e',blue='#195d99',ochre='#f3bf3b',wine='#792d2b',warm='#ffe3aa',navy='#12315a'
 export function engineeringDistrict({frame,line,site,level,xy,shrub,paving,orchard,hoops,wmShell,car,wmMarker,wmSeat,grasses}){
+ // Keep the feet and collision boxes together, clear of both side streets.
+ const cemePosts=[[-254.9,404.95],[-254.117,408.067],[-254.117,461.51],[-254.117,467.78]]
+ const chbePosts=[[-241.65,481.04],[-240.14,481.336]]
  const F=(g,x,z,d,y)=>frame(g,line([x,z],[x+(d==='N'?-1:d==='S'?1:0),z+(d==='E'?-1:d==='W'?1:0)]),y)
  const E=(g,x,z,y)=>F(g,x,z,'E',y), W=(g,x,z,y)=>F(g,x,z,'W',y)
  function volume(g,y){
@@ -349,7 +352,7 @@ export function engineeringDistrict({frame,line,site,level,xy,shrub,paving,orcha
   hydrant.b(0,.413,0,.277,.813,.288,'#a13828')
   hydrant.b(0,.578,0,.548,.194,.216,'#ab3c2c')
   hydrant.b(0,.861,0,.321,.143,.336,ochre)
-  for(let z of [399.728,408.067,461.51,467.78])shortPost(g,-254.117,z)
+  for(const [x,z] of cemePosts)shortPost(g,x,z)
  }
  function design(g,b){
   const y=97.59,B=volume(g,y),f=E(g,-258.779,497.34,y)
@@ -453,7 +456,7 @@ export function engineeringDistrict({frame,line,site,level,xy,shrub,paving,orcha
   for(let t of [4.45,9.37,17.6,26.3,34.36])w.b(t,3.923,.122,.356,.141,.297,silver)
   for(let z of [482.542,490.471,502.511,512.484])orchard(g,-243.277,z,Math.round(z)-401)
   paving(g,-244.77,-238.478,490.291,496.808,'#cdc4b4')
-  shortPost(g,-242.83,478.59,false);shortPost(g,-240.14,481.336,false)
+  for(const [x,z] of chbePosts)shortPost(g,x,z,false)
   // Recessed glass link and light-coloured east wing preserve the court.
   B(-187.915,-166.123,481.374,517.738,-1.858,23.03,pewter,'concrete')
   B(-183.195,-170.296,517.732,523.639,-1.411,24.421,slate,'metal')
@@ -614,7 +617,7 @@ export function engineeringDistrict({frame,line,site,level,xy,shrub,paving,orcha
   }
   if(id===10062&&b[3][0].length>4){
    box(-237.438,519.976,.156,2.017);box(-232.968,521.179,.926,2.497)
-   box(-242.83,478.59,.167,.167);box(-240.14,481.336,.167,.167)
+   for(const [x,z] of chbePosts)box(x,z,.167,.167)
   }
   if(id===10357){
    box(-240.79,373.11,.626,41.39);box(-240.79,421.11,.626,43.23)
@@ -628,7 +631,7 @@ export function engineeringDistrict({frame,line,site,level,xy,shrub,paving,orcha
   }
   if(id===10329){
    box(-258.76,409.24,.34,.34);box(-261.06,412.3,.32,.55)
-   for(let z of [399.728,408.067,461.51,467.78])box(-254.117,z,.161,.161)
+   for(const [x,z] of cemePosts)box(x,z,.161,.161)
   }
  }
  return {models:{10066:more.brimacombe,10107:more.population,10357:parkade,10448:danOn,10330:laboratories,10329:ceme,10045:pulp,10062:chbe,10064:design},blocks}

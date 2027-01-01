@@ -1,3 +1,4 @@
+import {plantingSite} from './street-planting.js'
 import * as T from 'three';
 import {lightingBudget} from './lighting-budget.js';
 import {westGrove} from './west-trees.js';
@@ -44,7 +45,7 @@ export function fillGroundLights(texture,terrain,trees){
   function shade(x,z,r=1.87){
     ctx.drawImage(root,(x-r-terrain.x)*dx,(z-r-terrain.z)*dz,2*r*dx,2*r*dz);
   }
-  for(const [x,z] of trees)shade(x,z);
+  for(const [x,z] of trees)shade(...(plantingSite(x,z)??[x,z]));
   for(const [x,,z] of westGrove.roots.values())shade(x,z);
   for(const [x,,z,r] of westGrove.hedges.values())shade(x,z,r*1.68);
   for(const f of registry.fixtures){

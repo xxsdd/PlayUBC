@@ -1,3 +1,4 @@
+import {plantingSite} from './street-planting.js'
 import {cycle} from './phenology28.js'
 import {petalDrift} from './petals28.js'
 import inventory from './inventory27.json';
@@ -570,7 +571,20 @@ export function campusTrees(scene,plants){
   const firMat=foliage(bough,true),twigMat=foliage(twigImage(),true),leafMat=foliage(sprays,true);
   const cells=new Map(),rand=rng(1845),sets=new Map(),matrix=new T.Matrix4();
   const batchId=(kind,lod,variant)=>kind*6+(lod==='far'?4:lod?0:2)+variant;
-  // Keep the original tree and species indices. Only relocate trunks at the new entries.
+  // Resolve the final trunk before indexing the plant or batching any LOD.
+  // Survey-specific overrides and exclusions above the placement layer
+  // continue to use the original survey identity.
+  function addTree(tree,id,profile,source){
+    const site=plantingSite(tree.x,tree.z);
+    if(site){
+      [tree.x,tree.z]=site;
+      tree.y=(residenceTreeY(...site)??ground(...site))-(id<0?.06:.08);
+    }
+    const cell=Math.floor(tree.x/100)*1024+Math.floor(tree.z/100);
+    if(!cells.has(cell))cells.set(cell,[]);
+    cells.get(cell).push(attach(tree,id,profile,source));
+  }
+  // Prior bespoke entrances and raised planters retain their overrides.
   const memorialBeds=new Map([5125,2194,2252].map((id,j)=>[id,xy(...planters[j])]));
   const shifted=new Map([
     // The ICICS steps now occupy the old conifer location.
@@ -598,8 +612,6 @@ export function campusTrees(scene,plants){
   for(const [i,record] of world.trees.entries()){
     const [x,z]=memorialBeds.get(i)??shifted.get(record[0]+','+record[1])??record;
     const [,,measured,evergreen]=record,[category,spread]=profiles[i];
-    const cell=Math.floor(x/100)*1024+Math.floor(z/100);
-    if(!cells.has(cell))cells.set(cell,[]);
     const kind=category||(evergreen||rand()<.22?2:1),fallback=9+(i*31%57)*.10;
     const h=Math.max(2.4,Math.min(45,measured||guestHousePlantHeight(x,z)||fallback));
     const width=spread?Math.max(.26,Math.min(1.8,spread/((kind===2?.51:.70)*h))):.85+rand()*.32;
@@ -658,7 +670,7 @@ export function campusTrees(scene,plants){
     if(inventory[i]===false||excluded(i))continue;
     if(inventory[i])applySurvey(tree,inventory[i]);
     if(!survey(i)&&!category&&!evergreen&&!oak)tree.kind=broad?4:1
-    cells.get(cell).push(attach(tree,i));
+    addTree(tree,i);
   }
   // Estimated backdrop of the Asian Centre from the garden side.
   const garden=[
@@ -726,8 +738,6 @@ export function campusTrees(scene,plants){
   const median=medianTrees()
   for(const row of woodland.concat(garden,nitobeTrees,coastGrove,courtTrees,cedars,courtMaples,trees19,median)){
     const [x,z,h,kind,spread,level]=row;
-    const cell=Math.floor(x/100)*1024+Math.floor(z/100);
-    if(!cells.has(cell))cells.set(cell,[]);
     // The woodland pack contains estimated positions. Blend silhouette shapes
     // in patches without assigning surveyed species or changing a tree point.
     const patch=Math.sin(x*.041+z*.018)+Math.sin(z*.058-x*.023);
@@ -739,7 +749,7 @@ export function campusTrees(scene,plants){
       median.includes(row)?'Acer rubrum':kind===3?'Arbutus menziesii':kind===6?'Thuja plicata':
       kind===7?'Pinus contorta':kind===2?'Pseudotsuga menziesii':h>12?'Acer macrophyllum':'Acer circinatum')
     const t={x,z,y:(level??ground(x,z))-.06,h,kind:shape,budgetKind:kind,width:spread/(h*(conifer(m.kind)?.51:.70)),angle:a,variant}
-    cells.get(cell).push(attach(t,-1,m,wild?'Coastal forest estimate':'Landscape estimate'))
+    addTree(t,-1,m,wild?'Coastal forest estimate':'Landscape estimate')
   }
   const seasonalLeaf=kind=>kind===3?leafMat:twigMat
   let lastSeason=-Infinity,day=cycle.day,lastKey=''

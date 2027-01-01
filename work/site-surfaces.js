@@ -1,3 +1,5 @@
+import {paintTreeWells} from './street-planting.js'
+import {paintLandings} from './boulevard-clearance.js';
 import * as T from 'three';
 import packed from './site-surfaces.bin';
 import {world} from './simulation.js';
@@ -65,9 +67,18 @@ export function updateSurfaceTile(x,z,pitch=false){
       }
   ctx.setTransform(texels,0,0,texels,-x*texels,-z*texels);
   ctx.clearRect(x,z,span,span);
+  // Walk connections lie below the asphalt layer, like the survey walks.
+  let landing=false;
+  function underlay(){
+    paintTreeWells(ctx,x,z,span);
+    if(x<160&&x+span> -135&&z<241&&z+span>96)paintLandings(ctx);
+    landing=true;
+  }
   for(const p of [...shapes].sort((a,b)=>a.offset-b.offset)){
+    if(!landing&&p.type>=6)underlay();
     ctx.fillStyle=types[p.type];ctx.fill(rasterPath(p),'evenodd');
   }
+  if(!landing)underlay();
   // Read only the centre of the tile for the grass and shrub instances.
   inset=pitch?res/16:res/8;
   cache=ctx.getImageData(inset,inset,res-2*inset,res-2*inset).data;
