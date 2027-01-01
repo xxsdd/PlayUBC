@@ -5,6 +5,13 @@ VAR witnesses = false
 VAR archives = false
 VAR deferred = false
 VAR empty_seat = false
+VAR done_home = false
+VAR done_story = false
+VAR done_buildings = false
+VAR done_lecture = false
+VAR done_return = false
+VAR done_ocean = false
+VAR done_dinner = false
 -> encounter
 === encounter ===
 # TARGET: bus_exchange
@@ -158,9 +165,136 @@ Anna: I've moved house five times. Somehow, that box always came with me.
 Sarah: I don't think you can bring everyone back.
 * [You can participate from wherever you are.]
     ~ sarah_trust += 1
-    -> relay
+    -> side_hub
 * [I hope you'll come back in person.]
+    -> side_hub
+=== side_hub ===
+-> offer_home
+=== offer_home ===
+* [A Place Called Home]
+    -> side_home
+* [Not now.]
+    -> offer_story
+=== side_home ===
+# QUEST: home
+Emily: People keep asking me where I'm from.
+Player: What can I do?
+Emily: Sometimes home is where people expect to see you tomorrow.
+Collect three student accounts at the Nest.
+One student misses family dinners; another has never lived away from home; a third calls the library home.
+Ask each student whether their account may be archived.
+Emily: Then we can make a record that belongs to them, not to us.
+~ done_home = true
+
+-> offer_story
+
+=== offer_story ===
+* [The Story We Shouldn't Tell]
+    -> side_story
+* [Not now.]
+    -> offer_buildings
+=== side_story ===
+# QUEST: story
+Maya: It's a good story. People would read it.
+Player: What can I do?
+Maya: But Sarah hasn't agreed to an interview.
+Review the draft and separate public facts from private correspondence.
+The draft contains a private letter and a verified campus photograph.
+Remove the letter and request permission for the photograph.
+Maya: A good story isn't worth breaking someone's trust.
+~ done_story = true
+
+-> offer_buildings
+
+=== offer_buildings ===
+* [The Buildings We Lost]
+    -> side_buildings
+* [Not now.]
+    -> offer_lecture
+=== side_buildings ===
+# QUEST: buildings
+Alex: Half the places I worked on ten years ago aren't here anymore.
+Player: What can I do?
+Alex: I kept a few photographs.
+Compare the archived photograph with the present street.
+The doorway is gone, but the street alignment matches.
+Record the matching viewpoint and mark the uncertainty.
+Alex: That's better than pretending we know everything.
+~ done_buildings = true
+
+-> offer_lecture
+
+=== offer_lecture ===
+* [One Last Lecture]
+    -> side_lecture
+* [Not now.]
+    -> offer_return
+=== side_lecture ===
+# QUEST: lecture
+David: I taught here for forty years.
+Player: What can I do?
+David: The best classes were the ones where I learned something.
+Invite former students to an informal lecture.
+Two alumni send questions; another offers a recording.
+Ask David which question he wants to discuss.
+David: The better thing was to leave them with questions.
+~ done_lecture = true
+
+-> offer_return
+
+=== offer_return ===
+* [The Long Way Home]
+    -> side_return
+* [Not now.]
+    -> offer_ocean
+=== side_return ===
+# QUEST: return
+Sarah: I don't know if I'm ready to come back.
+Player: What can I do?
+Sarah: Everything will look different.
+Prepare a quiet walking route with places Sarah remembers.
+Sarah asks to avoid the old apartment and begin at the garden.
+Offer a remote visit or a private walk without cameras.
+Sarah: Thank you for letting me decide.
+~ done_return = true
+~ sarah_trust += 1
+-> offer_ocean
+
+=== offer_ocean ===
+* [Across the Ocean]
+    -> side_ocean
+* [Not now.]
+    -> offer_dinner
+=== side_ocean ===
+# QUEST: ocean
+Olivia: I can't leave my family for a reunion.
+Player: What can I do?
+Olivia: That doesn't mean I've forgotten.
+Arrange a remote reunion time that works for Olivia.
+Her evening overlaps with Vancouver's morning.
+Confirm the time and test the call.
+Olivia: For once, the distance doesn't seem quite so far.
+~ done_ocean = true
+
+-> offer_dinner
+
+=== offer_dinner ===
+* [The Friday Dinner]
+    -> side_dinner
+* [Not now.]
     -> relay
+=== side_dinner ===
+# QUEST: dinner
+Michael: We never went anywhere particularly special.
+Player: What can I do?
+Michael: That's what makes it special now.
+Find the old meeting place using Michael's directions.
+The original venue is no longer available in this fictional story.
+Choose a new accessible meeting place and invite the group.
+Michael: We don't need the same table. Just the same people.
+~ done_dinner = true
+
+-> relay
 === relay ===
 # QUEST: campus_relay
 Daniel: We made a treasure hunt. For ourselves. Twenty-five years in the future.
@@ -225,6 +359,12 @@ Player: Thirty-seven years is quite temporary.
 James: Apparently, I'm terrible at making plans.
 {empty_seat: James: Thanks for sitting with me that afternoon.}
 {sarah_trust >= 2: Sarah joins the gathering in person.}
+{done_ocean: Olivia joins by video call.}
+{done_dinner: Michael invites the group to dinner.}
+{done_home: Emily brings the student accounts.}
+{done_lecture: David shares the lecture recording.}
+{done_buildings: Alex brings the annotated photographs.}
+{done_story: Maya presents a privacy-reviewed draft.}
 James: Keep exploring. There's always another story around the corner.
 * {consent} [Create a public exhibition of authorized records.]
     -> public_ending
