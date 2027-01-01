@@ -15,78 +15,148 @@ VAR done_dinner = false
 -> encounter
 === encounter ===
 # TARGET: bus_exchange
-James: Hey there. Looking for something?
-* [It's my first time here.]
-    James: Everyone gets lost here eventually. Even the professors.
-    -> introduction
-* [I used to study here.]
+Bus Driver: Hey there. Need a hand finding your bus?
+* [I used to study here. It's been a while.]
     ~ james_trust += 1
-    James: Ah. One of the returning ones. People who spend half the afternoon wondering where their favourite coffee shop went.
-    -> introduction
-* [Just exploring.]
-    James: Best way to get to know this place.
-    -> introduction
-=== introduction ===
-James: Thirty-seven years behind the wheel. Another few weeks and they'll finally be rid of me.
-Player: You're retiring?
-James: That's what they keep telling me.
-# QUEST: meet_james_off_duty
--> ride
-=== ride ===
-# TARGET: lower_mall
-James: Ask me again when I'm sitting at home on a Monday morning with nowhere to go.
-James: My wife used to say I'd finally have time to finish the garden.
-Player: Used to?
-James: She passed away a few years ago. Anyway, feel like taking a walk?
-* [I'd like that.]
+    Bus Driver: Let me guess. You found your old lecture hall, but the coffee shop's gone.
+    -> name
+* [Does this bus go to Marine Drive?]
+    Bus Driver: Just finished my shift, I'm afraid. I'm heading that way myself.
+    -> name
+* [I'm just looking around.]
+    Bus Driver: Best way to do it. Give yourself time to get lost.
+    -> name
+* [I'm good, thanks.]
+    Bus Driver: Enjoy your day.
+    -> back
+=== back ===
+# TARGET: bus_exchange
+Bus Driver: Back again. What can I do for you?
+-> name
+=== name ===
+* [How long have you worked here?]
+    Bus Driver: Thirty-seven years. I still get asked if I'm new.
+* [Do you know this campus well?]
+    Bus Driver: After thirty-seven years, I can tell which stop we're at by the potholes.
+- James: James Walker, by the way. Three more weeks and I hand in the keys.
+* [Congratulations! Any plans?]
+    James: Sleep past five. See what breakfast tastes like sitting down.
+* [Will you miss it?]
     ~ james_trust += 1
-    -> walk
-* [Maybe later.]
-    ~ deferred = true
-    -> deferred_ride
-=== deferred_ride ===
-# QUEST: paused
-James: No rush. Enjoy your afternoon.
-* [Return to James when he is off duty.]
-    -> walk
-=== walk ===
-James: Every September, thousands of people arrive thinking they're going to be here forever.
-James: Then four years later, they're dragging suitcases to the bus stop, trying not to cry.
-Player: You remember them?
-James: Not all of them. But some. There was one girl. Always wore a red scarf. Even in September.
-James: One evening she left a notebook behind. Never got the chance to return it.
-Player: Why not?
-James: She never came back. I think the notebook ended up with some things I donated.
-* [I'll see what I can find.]
+    James: I'll miss the suitcases.
+    James: Every fall they bring their whole lives in two bags. Four years later, nothing fits.
+- James: I'm taking a walk down to Marine Drive. There's a bench outside the Commonsblock.
+-> invite
+=== invite ===
+* [What's special about that bench?]
+    James: My wife Margaret used to meet me there every Friday. # MOOD: quiet
+    James: First Friday since she died that I've felt like going back.
+* [That's quite a walk after a shift.]
+    James: My wife used to wait there for me. I want to take a photograph back to where we took it. # MOOD: quiet
+- James: I'd be glad of some company. Meet me by the bench? # MOOD: warm
+-> offer
+=== offer ===
++ [I'll meet you there. How do I find it?]
+    James: Look for the wooden bench by the Commonsblock on Lower Mall. I'll bring the photo.
+    -> marine
++ [Maybe later.]
+    James: Sure. Catch me here before I head out.
+    -> again
++ [I'll pass, thanks.]
+    James: Fair enough. Safe travels.
+    -> again
+=== again ===
+# TARGET: bus_exchange
+James: Still up for a visit to Marine Drive?
+-> offer
+=== marine ===
+# QUEST: the_last_ride
+# TARGET: marine
+James: I almost sat on her side. Funny how you remember. # MOOD: quiet
+* [Mind if I sit here?]
+    ~ empty_seat = true
+    ~ james_trust += 1
+    James: Please. She'd have liked you.
+* [What was Margaret like?]
+    James: She could get a stranger's life story before the light turned green.
+* [Give him a moment.]
+    ~ james_trust += 1
+    James: Thanks for letting me have a minute.
+- James: She used to say I spent more time talking to students than driving. # MOOD: warm
+* [Was she right?]
+    James: Ask anyone who ever missed a connection.
+* [Is that the photograph?]
+    James: It is. September 2001. A student took it for us.
+- James: Here. See anyone you recognize?
+-> photo
+=== photo ===
++ [Look at the driver.]
+    James: I had dark hair once. There's your proof.
+    -> photo
++ [Look at the woman on the bench.]
+    James: That's Margaret. She's holding my coffee so I'd stop hiding behind it. # MOOD: quiet
+    -> photo
++ [Who's the girl in the red scarf?]
+    James: She rode with me most evenings. One night she left a blue notebook on the back seat. # MOOD: quiet
+    -> register
+=== register ===
+* [Did she ever come back for it?]
+    James: I kept looking for that scarf. Never saw it again.
+* [How do you remember the colour?]
+    James: I wrote it down. We logged everything, even single gloves.
+- James: Here's the lost property register. Look at the last entry.
+* [Read the entry for April 26, 2002.]
+    Register: Blue notebook. Inside cover marked C. Transferred to lost property. Box 17.
+- James: The old depot donated its unclaimed boxes to a campus history project. I took over the maps. # MOOD: warm
+* [Who handled the donation?]
+    James: Emily. She's working at Irving. She gave me this receipt for the whole collection.
+* [How do we know Box 17 was included?]
+    James: Emily at Irving checked the boxes in herself. Let's look at her receipt.
+- Receipt: UBC-TR-2002-017 · Boxes 14–19 · Received by Emily · Irving K. Barber Learning Centre
+-> request
+=== request ===
++ [Why does it matter so much to you?]
+    James: I got people home for thirty-seven years. I'd like to get one more thing home, too. # MOOD: quiet
+    -> ask
++ [What would you like me to do?]
+    James: Just find out if it's still there. No need to read anyone's private thoughts.
+    -> ask
+=== ask ===
+James: Would you take the receipt to Emily and ask her to check Box 17? # MOOD: warm
++ [Yes. I'll take the receipt to Irving.]
+    James: Thanks. If she needs me, the depot has my number.
     -> notebook
-* [Would you like some company first?]
-    -> seat
-=== seat ===
-# QUEST: the_empty_seat
-James: My wife used to meet me here after work. Every Friday, rain or shine.
-Player: Do you still come here?
-James: Most Fridays.
-Player: Would you like some company?
-James: That would be nice.
-~ empty_seat = true
-~ james_trust += 1
--> notebook
++ [I can't promise that right now.]
+    James: I'll keep the receipt safe.
+    -> reconsider
+=== reconsider ===
+# TARGET: marine
+James: Good to see you again.
+-> ask
 === notebook ===
 # QUEST: forgotten_notebook
 # TARGET: irving
-Emily: Can I help you?
-Player: I'm looking for an old notebook. A bus driver donated it recently.
-Emily: You're going to have to be a little more specific.
-Player: It belonged to a student about twenty-five years ago.
-Emily: Wait. Is this about the notebook with the strange map?
-You examine the donated notebook.
-September 18, 2001. First week of classes. Still getting lost. Still pretending I know where I'm going.
-November 23, 2001. Sarah found three more people. Professor Bennett agreed to help. We're calling it Project Tomorrow.
-April 19, 2002. We made a promise today. Twenty-five years. Same place. No excuses.
-April 26, 2002. If anyone finds this, start where the mountains meet the sea. Everything else will make sense. I hope. — Claire
-Emily: Twenty-five years after 2002. That's 2027.
-Player: This year.
-Emily: Quite a coincidence, isn't it?
+Student: Hi. Are you looking for something?
+* [Are you Emily? James Walker sent me.]
+    Emily: Yes. How's James taking retirement?
+* [Show the donation receipt.]
+    Emily: That's my signature. I'm Emily. This came from the old bus depot.
+- 
+* [Could you check Box 17 for a blue notebook?]
+    Emily: Here it is. There's a folded map inside the cover.
+- Emily: The author marked these four pages for visitors. Want to take a look?
+* [Read the first marked page.]
+    Notebook: September 18, 2001. Still getting lost. Still pretending I know where I'm going.
+- 
+* [Turn to the next marker.]
+    Notebook: November 23, 2001. Sarah found three more people. Professor Bennett agreed to help. We're calling it Project Tomorrow.
+- 
+* [Check the April entry.]
+    Notebook: April 19, 2002. We made a promise today. Twenty-five years. Same place. No excuses.
+-
+* [Unfold the map.]
+    Notebook: April 26, 2002. Start where the mountains meet the sea. — Claire
+- Emily: Twenty-five years after 2002. That's this year.
 -> investigation
 === investigation ===
 + {not witnesses} [Investigate the missing passenger with Maya.]
@@ -99,7 +169,8 @@ Emily: Quite a coincidence, isn't it?
 # QUEST: missing_passenger
 # TARGET: nest
 Maya: A missing student, a mysterious notebook and a retired bus driver?
-Player: He's not retired yet. And we don't know that anyone went missing.
+* [He's not retired yet. And we don't know that anyone went missing.]
+-
 Maya: You're really taking the fun out of this.
 Emily: We're looking for facts, Maya.
 Maya: And I'm looking for a story. Ideally, one with facts.
@@ -109,7 +180,8 @@ Worker: I thought she was waiting for someone. She kept checking the time.
 Resident: She asked whether a building was still there.
 Later, a girl wearing a red scarf approaches.
 Girl: Excuse me. Do you know when the last bus leaves?
-Player: Where are you going?
+* [Where are you going?]
+-
 Girl: I'm meeting some friends. Somewhere near the garden.
 # TARGET: rose_garden
 Girl: Do you think people ever really keep the promises they make at university?
@@ -130,15 +202,18 @@ She walks away.
 === campus ===
 # QUEST: campus_that_was
 Emily: Look at the background.
-Player: That building looks familiar.
+* [That building looks familiar.]
+-
 Emily: It should. You're standing about fifty metres from it.
-Player: It doesn't look the same.
+* [It doesn't look the same.]
+-
 Emily: Neither does anything else after twenty-five years.
 # TARGET: main_mall
 You compare the archived photographs with the present campus.
 Emily: Nobody photographs the bench they sat on every day. Then one day it disappears, and nobody remembers exactly what it looked like.
 Alex: This isn't a construction map. Look at the markings.
-Player: What do they mean?
+* [What do they mean?]
+-
 Alex: They're places somebody wanted to remember.
 You discover six marked locations.
 ~ archives = true
@@ -146,18 +221,22 @@ You discover six marked locations.
 === tomorrow ===
 # TARGET: faculty_club
 David: Where did you get this? Claire's notebook?
-Player: You knew her?
+* [You knew her?]
+-
 David: She was one of my students. Six students with too much ambition and not enough money.
 David: They wanted to make a record of ordinary life at UBC. Not the official history. Their history.
-Player: What happened?
+* [What happened?]
+-
 David: Graduation happened. Life has a way of interrupting even the best plans.
-Player: They promised to come back this year.
+* [They promised to come back this year.]
+-
 David: Sarah might know more.
 -> letters
 === letters ===
 # QUEST: letters_across_the_ocean
 Daniel: I live forty minutes away.
-Player: So why haven't you been back?
+* [So why haven't you been back?]
+-
 Daniel: That's a very good question.
 Olivia: When you're twenty-two, you think the world is small. Then you grow up and realise how far away everyone is.
 Michael: We used to have dinner together every Friday. Now we mostly send birthday messages.
@@ -178,7 +257,8 @@ Sarah: I don't think you can bring everyone back.
 === side_home ===
 # QUEST: home
 Emily: People keep asking me where I'm from.
-Player: What can I do?
+* [What can I do?]
+-
 Emily: Sometimes home is where people expect to see you tomorrow.
 Collect three student accounts at the Nest.
 One student misses family dinners; another has never lived away from home; a third calls the library home.
@@ -196,7 +276,8 @@ Emily: Then we can make a record that belongs to them, not to us.
 === side_story ===
 # QUEST: story
 Maya: It's a good story. People would read it.
-Player: What can I do?
+* [What can I do?]
+-
 Maya: But Sarah hasn't agreed to an interview.
 Review the draft and separate public facts from private correspondence.
 The draft contains a private letter and a verified campus photograph.
@@ -214,7 +295,8 @@ Maya: A good story isn't worth breaking someone's trust.
 === side_buildings ===
 # QUEST: buildings
 Alex: Half the places I worked on ten years ago aren't here anymore.
-Player: What can I do?
+* [What can I do?]
+-
 Alex: I kept a few photographs.
 Compare the archived photograph with the present street.
 The doorway is gone, but the street alignment matches.
@@ -232,7 +314,8 @@ Alex: That's better than pretending we know everything.
 === side_lecture ===
 # QUEST: lecture
 David: I taught here for forty years.
-Player: What can I do?
+* [What can I do?]
+-
 David: The best classes were the ones where I learned something.
 Invite former students to an informal lecture.
 Two alumni send questions; another offers a recording.
@@ -250,7 +333,8 @@ David: The better thing was to leave them with questions.
 === side_return ===
 # QUEST: return
 Sarah: I don't know if I'm ready to come back.
-Player: What can I do?
+* [What can I do?]
+-
 Sarah: Everything will look different.
 Prepare a quiet walking route with places Sarah remembers.
 Sarah asks to avoid the old apartment and begin at the garden.
@@ -268,7 +352,8 @@ Sarah: Thank you for letting me decide.
 === side_ocean ===
 # QUEST: ocean
 Olivia: I can't leave my family for a reunion.
-Player: What can I do?
+* [What can I do?]
+-
 Olivia: That doesn't mean I've forgotten.
 Arrange a remote reunion time that works for Olivia.
 Her evening overlaps with Vancouver's morning.
@@ -286,7 +371,8 @@ Olivia: For once, the distance doesn't seem quite so far.
 === side_dinner ===
 # QUEST: dinner
 Michael: We never went anywhere particularly special.
-Player: What can I do?
+* [What can I do?]
+-
 Michael: That's what makes it special now.
 Find the old meeting place using Michael's directions.
 The original venue is no longer available in this fictional story.
@@ -334,11 +420,14 @@ Sarah: Flights were expensive. Work was busy. There was always another year. Unt
 === apparition ===
 # TARGET: rose_garden
 Girl: Hello again.
-Player: Are you Claire?
+* [Are you Claire?]
+-
 Girl: Did they come back?
-Player: Some of them are trying.
+* [Some of them are trying.]
+-
 Girl: That's good.
-Player: Would you like me to stay?
+* [Would you like me to stay?]
+-
 Girl: No. You've got people waiting for you, too.
 -> capsule
 === capsule ===
@@ -346,7 +435,8 @@ Girl: No. You've got people waiting for you, too.
 Alex: The archive staff have authorised the retrieval. Well, there it is.
 Emily: Twenty-five years.
 Maya: Should I film this?
-Player: Ask everyone first.
+* [Ask everyone first.]
+-
 Claire's letter: I hope you still talk to Sarah, even if you live on opposite sides of the world. Most of all, I hope you haven't forgotten what it felt like to be here.
 James: She wrote about me? I was just the bus driver.
 Sarah: You were never just the bus driver.
@@ -355,7 +445,8 @@ James: I suppose you never really know what you mean to other people.
 === farewell ===
 # TARGET: bus_exchange
 James: When I started working here, I thought this would be a temporary job.
-Player: Thirty-seven years is quite temporary.
+* [Thirty-seven years is quite temporary.]
+-
 James: Apparently, I'm terrible at making plans.
 {empty_seat: James: Thanks for sitting with me that afternoon.}
 {sarah_trust >= 2: Sarah joins the gathering in person.}

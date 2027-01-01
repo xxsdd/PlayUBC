@@ -1,3 +1,5 @@
+import {theatre} from './theatre.mjs'
+import portrait from './portrait.mjs'
 import {james} from './james.mjs'
 import {route} from '../narrative/route.mjs'
 import {Story} from '../narrative/node_modules/inkjs'
@@ -14,15 +16,15 @@ export function echoes({T,scene,student,player,landmarks,dist,canWalk,safePoint,
  for(const ev of ['mousedown','pointerdown','click','wheel','keydown'])host.addEventListener(ev,e=>e.stopPropagation())
  const all=[{id:'main',title:'The Last Ride'},...entries]
  all.forEach(q=>select.add(new Option(q.title,q.id)))
- const aliases={bus_exchange:'UBC Exchange',nest:'AMS Student Nest',irving:'Irving K. Barber Learning Centre',faculty_club:'Leon and Thea Koerner University Centre',rose_garden:'UBC Rose Garden',main_mall:'Martha Piper Plaza',lower_mall:'Lower Mall',buchanan:'Buchanan A'}
+ const aliases={marine:'Marine Drive Residence - 3 Commonsblock',bus_exchange:'UBC Exchange',nest:'AMS Student Nest',irving:'Irving K. Barber Learning Centre',faculty_club:'Leon and Thea Koerner University Centre',rose_garden:'UBC Rose Garden',main_mall:'Martha Piper Plaza',lower_mall:'Lower Mall',buchanan:'Buchanan A'}
  const norm=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'')
  const places=[...landmarks].filter(([,v])=>v.pos).map(([k,v])=>[norm(v.name||k),v.pos])
  function find(label){
   let name=aliases[label.toLowerCase().replaceAll(' ','_')]||label,k=norm(name)
-  return landmarks.get(name)?.pos||places.find(([n])=>n===k)?.[1]||places.find(([n])=>n.includes(k))?.[1]
+  return landmarks.get(name)?.pos||(label==='marine'&&places.find(([n])=>n.includes('marinedrive')&&n.includes('commons'))?.[1])||places.find(([n])=>n===k)?.[1]||places.find(([n])=>n.includes(k))?.[1]
  }
  let db={active:'main',records:{}},story,rec,key,goal,plan,trail=[],last=0,focus,near=false
- try{db=JSON.parse(localStorage.getItem('pg-ink-01'))||db}catch{}
+ try{db=JSON.parse(localStorage.getItem('pg-dialogue-02'))||db}catch{}
  const actors=rules.npcs.map((n,i)=>{
   const c=profiles.find(x=>x.id===n.name.toLowerCase()),a=c.id==='james'?james(T):student(false,i+1)
   a.group.scale.setScalar(c.heightCm/175);a.group.visible=false;scene.add(a.group)
@@ -34,61 +36,86 @@ export function echoes({T,scene,student,player,landmarks,dist,canWalk,safePoint,
  dots.frustumCulled=false;dots.count=0;scene.add(dots)
  function save(){
   rec.state=story.state.ToJson()
-  try{localStorage.setItem('pg-ink-01',JSON.stringify(db))}catch{get('#state').textContent='Session only'}
+  try{localStorage.setItem('pg-dialogue-02',JSON.stringify(db))}catch{get('#state').textContent='Session only'}
  }
+ let open=false
+ const cast={bus_exchange:'James',marine:'James',irving:'Emily',nest:'Maya',faculty_club:'David',main_mall:'Alex',buchanan:'Daniel'}
+ const labels={marine:'Marine Drive · Commonsblock bench',irving:'Irving · Show Emily the receipt',bus_exchange:'UBC Exchange'}
+ const stage=theatre(ui,portrait,{next:read,pick,close,ready:()=>near&&panel.hidden,talk})
+ const journal=document.createElement('button');journal.textContent='Journal';hud.after(journal)
+ function close(){open=false;stage.hide();hud.hidden=journal.hidden=false;draw()}
  function track(){
   goal=rec.target&&find(rec.target);trail=[];plan=null;dots.count=0;near=false
-  const name=key==='main'?({bus_exchange:'James',lower_mall:rec.quest==='missing_passenger'?'Maya':'James',irving:'Emily',nest:'Maya',faculty_club:'David',main_mall:'Alex',buchanan:'Daniel'})[rec.target]:entries.find(q=>q.id===key)?.npc
+  const name=key==='main'?(rec.target==='lower_mall'?(rec.quest==='missing_passenger'?'Maya':'James'):cast[rec.target]):entries.find(q=>q.id===key)?.npc
   focus=actors.find(a=>a.name===name)
  }
  function load(id){
   key=db.active=select.value=id;story=new Story(scripts[id])
   rec=db.records[id]??={lines:[]}
-  if(rec.state){story.state.LoadJson(rec.state);track();draw()}else advance()
+  if(rec.state){story.state.LoadJson(rec.state);track();draw()}else read()
+  save()
  }
- function advance(idx){
-  if(idx!=null){rec.lines.push('You · '+story.currentChoices[idx].text);story.ChooseChoiceIndex(idx)}
-  while(story.canContinue){
-   let line=story.Continue().trim()
-   for(let tag of story.currentTags){
-    let [t,v]=tag.split(': ')
-    if(t==='QUEST')rec.quest=v
-    if(t==='TARGET'){rec.target=v;rec.wait=true}
-    if(t==='ENDING')rec.end=v
-    if(t==='QUEST_DEFER')rec.defer=true
-    if(t==='QUEST_COMPLETE')rec.end='Completed'
+ function line(who,text){
+  rec.who=who;rec.text=text;rec.choice=false
+  if(!['You','Register','Receipt','Notebook','Field notes'].includes(who))rec.actor=who
+  if(who==='James')db.known=true
+  rec.lines.push(who+' · '+text);save();draw()
+ }
+ function pick(i){
+  if(!rec.choice)return
+  const c=story.currentChoices[i]
+  if(!c)return
+  story.ChooseChoiceIndex(c.index)
+  line('You',c.text)
+ }
+ function read(){
+  rec.choice=false
+  while(story.canContinue||rec.pending){
+   let str=rec.pending
+   if(str)delete rec.pending
+   else{
+    str=story.Continue().trim()
+    for(const tag of story.currentTags){
+     const [t,v]=tag.split(': ')
+     if(t==='QUEST')rec.quest=v
+     if(t==='MOOD')rec.quiet=v==='quiet'
+     if(t==='TARGET'){rec.target=v;rec.wait=true}
+     if(t==='ENDING')rec.end=v
+     if(t==='QUEST_DEFER')rec.defer=true
+     if(t==='QUEST_COMPLETE')rec.end='Completed'
+    }
+    if(rec.wait){
+     rec.pending=str;rec.actor=null;rec.text=null;track();save();close();return
+    }
    }
-   if(line){
-    if(rec.wait){rec.pending=line;break}
-    rec.lines.push(line)
-   }
-   if(rec.wait)break
+   if(!str)continue
+   const m=str.match(/^([^:]{1,28}): (.*)$/)
+   return m?line(m[1],m[2]):line('Field notes',str)
   }
-  track();save();draw()
+  if(story.currentChoices.length){rec.choice=true;save();draw()}
+  else{rec.finished=true;save();close()}
  }
  function add(label,fn){
   let b=document.createElement('button');b.textContent=label;b.onclick=fn;buttons.append(b)
  }
  function draw(){
-  log.textContent=rec.lines.slice(-6).join('\n\n')
+  if(open){stage.show(rec,rec.choice?story.currentChoices:[]);return}
+  log.textContent=rec.finished?(rec.end||'Finished'):labels[rec.target]||rec.target?.replaceAll('_',' ')||'Continue'
   buttons.replaceChildren()
-  get('#state').textContent=Object.values(db.records).filter(x=>x.end).length+' stories completed'
-  if(rec.wait){
-   let label=rec.target.replaceAll('_',' ')
-   if(!goal) add('Read field notes · '+label,arrive)
-   else if(near)add(focus?'Talk to '+focus.name:'Explore '+label,arrive)
-   else add('Follow gold trail · '+label,()=>panel.hidden=true)
-  }else if(rec.end||rec.defer){
-   add(rec.defer?'Resume later · retry':'Replay · reset this story',()=>{delete db.records[key];load(key)})
-  }else for(let c of story.currentChoices)add(c.text,()=>advance(c.index))
+  get('#state').textContent=Object.values(db.records).filter(x=>x.finished).length+' stories completed'
+  if(rec.finished)add('Replay this story',()=>{delete db.records[key];load(key)})
+  else if(near||!rec.target)add('Continue',talk)
+  else if(goal)add('Follow gold trail',()=>panel.hidden=true)
+  else add('Location unavailable',()=>{})
  }
- function arrive(){
-  if(goal&&!near)return
-  rec.wait=false;if(rec.pending)rec.lines.push(rec.pending)
-  rec.pending=null;rec.target=null;advance()
+ function talk(){
+  if(rec.finished||rec.target&&!near)return
+  panel.hidden=true;open=true;hud.hidden=journal.hidden=true;document.exitPointerLock?.()
+  if(rec.wait){rec.wait=false;read()}else draw()
  }
  select.onchange=()=>load(select.value)
- hud.onclick=()=>{panel.hidden=!panel.hidden;if(!panel.hidden){document.exitPointerLock?.();draw()}}
+ journal.onclick=()=>{panel.hidden=!panel.hidden;if(!panel.hidden){document.exitPointerLock?.();draw()}}
+ hud.onclick=()=>near&&!rec.finished?talk():journal.click()
  load(db.active)
  const clock=new Intl.DateTimeFormat('en-GB',{timeZone:rules.timezone,hourCycle:'h23',hour:'2-digit',minute:'2-digit'})
  let slot=''
@@ -110,15 +137,16 @@ export function echoes({T,scene,student,player,landmarks,dist,canWalk,safePoint,
    }
    const yaw=Math.atan2(a.dest[0]-a.p[0],a.dest[1]-a.p[1]),d=dt*a.speed
    const next=[a.p[0]+d*Math.sin(yaw),a.p[1]+d*Math.cos(yaw)]
-   const move=dist(a.p,player.p)>2&&canWalk(next)
+   const move=!(open&&a===focus)&&dist(a.p,player.p)>2&&canWalk(next)
    if(move){a.p=next;a.group.rotation.y=yaw}else a.dest=null
+   if(open&&a===focus&&focus.name==="James"){a.group.visible=false;continue}
    a.group.position.set(a.p[0],support(...a.p),a.p[1]);a.step(now*.006*a.speed,move?.8:0,false,dt)
    a.mark.material.color.set(active?0xffdf6a:a.profile.coat)
   }
-  if(!goal){hud.textContent='Journal';return}
-  const range=dist(player.p,goal),ok=focus?focus.group.visible&&dist(player.p,focus.p)<4:range<5
-  if(ok!==near){near=ok;draw()}
-  hud.textContent=near?(focus?'Talk · '+focus.name:'Explore'):'Journal · '+Math.round(range)+' m'
+  if(!goal){hud.textContent='Stories';return}
+  const range=dist(player.p,goal),ok=focus?(open||focus.group.visible)&&dist(player.p,focus.p)<4:range<5
+  if(ok!==near){near=ok;if(open&&!near)close();else draw()}
+  hud.textContent=near?(focus?'Talk · '+(focus.name==='James'&&!db.known?'Bus Driver':focus.name):'Explore'):'Journal · '+Math.round(range)+' m'
   if(near){dots.count=0;return}
   if(!plan&&(!trail.length||dist(player.p,trail[0])>7))plan=route(player.p.slice(),goal,canWalk,dist)
   if(plan){
