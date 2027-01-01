@@ -1,0 +1,10 @@
+{
+  "name": "playubc-narrative",
+  "private": true,
+  "scripts": {
+    "test": "node build.cjs"
+  },
+  "dependencies": {
+    "inkjs": "2.4.0"
+  }
+}
