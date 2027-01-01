@@ -1,0 +1,6 @@
+const fs=require('node:fs'); const assert=require('node:assert/strict'); const {Compiler,Story}=require('inkjs/full');
+const compiled=new Compiler(fs.readFileSync('main.ink','utf8')).Compile().ToJson();
+const endings=new Set(); let paths=0;
+function visit(state,depth=0){assert(depth<50,'Possible loop');const s=new Story(compiled);if(state)s.state.LoadJson(state);let tags=[];while(s.canContinue){s.Continue();tags.push(...s.currentTags)}if(!s.currentChoices.length){const end=tags.find(t=>t.startsWith('ENDING:'));assert(end,'Missing ending');endings.add(end);paths++;return;}const saved=s.state.ToJson();for(const c of s.currentChoices){const next=new Story(compiled);next.state.LoadJson(saved);next.ChooseChoiceIndex(c.index);visit(next.state.ToJson(),depth+1);}}
+visit(null);assert.equal(endings.size,3);fs.mkdirSync('dist',{recursive:true});fs.writeFileSync('dist/story.json',compiled);
+const runtime=fs.readFileSync(require.resolve('inkjs'),'utf8');const html=fs.readFileSync('preview.template.html','utf8').replace('/*RUNTIME*/',()=>runtime.replace(/<\/script/gi,'<\\/script')).replace('/*STORY*/',()=>JSON.stringify(compiled).replace(/</g,'\\u003c'));fs.writeFileSync('dist/index.html',html);console.log({paths,endings:[...endings]});
