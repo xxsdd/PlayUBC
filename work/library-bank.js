@@ -1,7 +1,8 @@
 import * as T from 'three';
 import patch from './library-terrain.json';
 import east from './east-terrain.json';
-export const terrainPatches=[patch,east];
+import forecourt from './fnh-terrain.js';
+export const terrainPatches=[patch,east,forecourt];
 // Replace exactly the coarse grid cells covered by the surveyed garden bank refinement.
 // The fine-grid perimeter retains the parent DEM's heights and UV coordinates.
 export function gardenBank(coarse,t){

@@ -50,6 +50,7 @@ function courtBoundary(ring){
 import tower from './tower-site.json';
 import east from './east-site.json';
 import eastBank from './east-terrain.json';
+import forecourt from './fnh-terrain.js';
 // Reconstruct the former 2038 West Mall site for the street-view period.
 const historicHall=world.buildings.find(b=>b[6]==='VBL10139');
 if(historicHall){
@@ -78,7 +79,7 @@ export function ground(x,z){
   return knollRise(x,z)+(fx+fz<=1?h[q]*(1-fx-fz)+h[q+1]*fx+h[q+t.nx]*fz:
     h[q+t.nx+1]*(fx+fz-1)+h[q+1]*(1-fz)+h[q+t.nx]*(1-fx));
 }
-const banks=[gardenBank,eastBank];
+const banks=[gardenBank,eastBank,forecourt];
 // Buildings and reflecting ponds stay at bare-earth elevation. Bridge decks
 // raise only the local player, their camera, wheels and contact shadows.
 import {barberSteps,inBarberRail} from './barber-steps.js';

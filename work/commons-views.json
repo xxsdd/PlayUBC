@@ -502,5 +502,113 @@
       1067,
       1600
     ]
+  },
+  "tallwood-entrance": {
+    "title": "Tallwood House, Walter Gage Road entrance",
+    "ref": "https://commons.wikimedia.org/wiki/File:Brock_Commons_Tallwood_House,_UBC_-_entrance_on_Walter_Gage_Road.jpg",
+    "note": "Door, canopy and window bays compared with the photograph.",
+    "x": -262.3,
+    "z": -247.1,
+    "bearing": 152,
+    "pitch": 0,
+    "hfov": 73.7,
+    "shift": 0.18,
+    "opticalHeight": 1.6,
+    "date": "2026-11-01T19:36:09Z",
+    "cloud": 0.1,
+    "size": [
+      1600,
+      1066
+    ]
+  },
+  "tallwood-long": {
+    "title": "Tallwood House, parkade side",
+    "ref": "https://commons.wikimedia.org/wiki/File:Brock_Commons_Tallwood_House,_UBC_-_long_elevation_with_stair_cores.jpg",
+    "note": "Sash side and board joints compared with the photograph.",
+    "x": -212,
+    "z": -196,
+    "bearing": 332,
+    "pitch": 0,
+    "hfov": 73.7,
+    "shift": 0.36,
+    "opticalHeight": 14,
+    "date": "2026-11-01T20:05:45Z",
+    "cloud": 0.1,
+    "size": [
+      1600,
+      1066
+    ]
+  },
+  "fnh-eastmall": {
+    "title": "Food, Nutrition and Health, East Mall entrance",
+    "ref": "https://commons.wikimedia.org/wiki/File:Food,_Nutrition_and_Health_Building,_UBC_-_East_Mall_entrance.jpg",
+    "note": "Porch and slab lines compared with the photograph.",
+    "x": -98.4,
+    "z": 355.8,
+    "bearing": 242,
+    "pitch": 0,
+    "hfov": 73.7,
+    "shift": 0.29,
+    "opticalHeight": 1.6,
+    "date": "2026-11-01T21:34:28Z",
+    "cloud": 0.1,
+    "size": [
+      1600,
+      1066
+    ]
+  },
+  "fnh-north": {
+    "title": "Food, Nutrition and Health, Biological Sciences Road entrance",
+    "ref": "https://commons.wikimedia.org/wiki/File:Food,_Nutrition_and_Health_Building,_UBC_-_main_entrance_with_maples.jpg",
+    "note": "Main entrance bay compared with the photograph.",
+    "x": -147.9,
+    "z": 344.1,
+    "bearing": 152,
+    "pitch": 0,
+    "hfov": 73.7,
+    "shift": 0.3,
+    "opticalHeight": 1.6,
+    "date": "2026-11-01T23:45:12Z",
+    "cloud": 0.1,
+    "size": [
+      1600,
+      1066
+    ]
+  },
+  "fnh-stairs": {
+    "title": "Food, Nutrition and Health, stairs to the sunken entrance",
+    "ref": "https://commons.wikimedia.org/wiki/File:Food,_Nutrition_and_Health_Building,_UBC_-_main_entrance_with_maples.jpg",
+    "note": "Two flights from the sidewalk to the brick forecourt, seen from the road.",
+    "x": -141.2,
+    "z": 342.5,
+    "bearing": 168,
+    "pitch": -8,
+    "hfov": 75,
+    "shift": 0,
+    "opticalHeight": 2.4,
+    "date": "2026-11-01T23:45:12Z",
+    "cloud": 0.1,
+    "size": [
+      1600,
+      1066
+    ]
+  },
+  "fnh-west": {
+    "title": "Food, Nutrition and Health, forecourt from the west",
+    "ref": "https://commons.wikimedia.org/wiki/File:Food,_Nutrition_and_Health_Building,_UBC_-_main_entrance_with_maples.jpg",
+    "note": "Forecourt wall, rails and planted bank from the west.",
+    "x": -162.5,
+    "z": 354.5,
+    "bearing": 95,
+    "pitch": -6,
+    "hfov": 80,
+    "shift": 0,
+    "opticalHeight": 2.4,
+    "date": "2026-11-01T23:45:12Z",
+    "cloud": 0.1,
+    "size": [
+      1600,
+      1066
+    ]
   }
 }

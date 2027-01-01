@@ -2,8 +2,11 @@ import {elevation,ribbon,lobbyDoors} from './survey-faces.js';
 
 // Brock Commons Tallwood House. The surveyed long elevations have different
 // bay sequences. Positions are fractions of the face, not metres in world XY.
+const aluminium='#c9ccc8';
 const charcoal='#343b46',recess='#202734',frame='#29313a',sill='#717d88';
-const timber=['#e0bd91','#daba91','#dbb485','#e3c49b'];
+// The laminate reads as one even colour in the photographs; neighbouring
+// boards differ only slightly.
+const timber=['#e2bf93','#dfbc91','#e0ba8d','#e3c197'];
 const south=[[.025,.049],[.102,.026],[.188,.026],[.347,.024],[.391,.026],
   [.475,.026],[.531,.026],[.615,.026],[.806,.025],[.896,.026],[.971,.052]];
 const north=[.026,.103,.188,.245,.331,.387,.472,.528,.614,.67,.756,.812,.898,.974]
@@ -25,7 +28,7 @@ function shaft(f,l,r,top,bottom,rise,pale){
   }
 }
 
-function cladding(f,bays,deck,top,step){
+function cladding(f,bays,deck,top,step,sash){
   const L=f.L;
   f.panel(0,L,deck,top,0,charcoal);
   // Long continuous reveals and floor breaks; each storey shares a head
@@ -40,6 +43,11 @@ function cladding(f,bays,deck,top,step){
         const x=prev+span*k/count;
         f.panel(x+.022,x+span/count-.022,deck,top,.128,timber[(n*3+k)%4],'wood');
       }
+      // Three boards fill each storey between the dark floor flashings.
+      for(let i=0;i<17;i++)for(const k of [1,2]){
+        const y=deck+step*(i+k/3);
+        f.panel(prev+.02,a-.02,y-.008,y+.008,.1335,'#8d7357');
+      }
       f.jamb(prev,deck,top,0,.13,frame);
       f.jamb(a,deck,top,0,.13,frame);
     }
@@ -52,9 +60,12 @@ function cladding(f,bays,deck,top,step){
       const k=(n*7+i*13+Math.floor(i/3))%19;
       f.panel(a,b,y-.052,t+.047,.027,recess);
       f.panel(a+.06,b-.06,y,t,.045,k<7?'#7b99a9':'#90acb6',k<15?'glass':'darkglass');
-      const split=a+(b-a)*(n<bays.length/2?.33:.67);
+      // Both long faces keep the opening sash on one side for their whole
+      // length: left along Walter Gage Road, right along the parkade.
+      const left=sash?sash<0:n<bays.length/2;
+      const split=a+(b-a)*(left?.35:.65),rail=y+(t-y)*.33;
       f.panel(split-.028,split+.028,y,t,.071,frame);
-      f.panel(n<bays.length/2?a:split,n<bays.length/2?split:b,y+.58,y+.635,.074,frame);
+      f.panel(left?a+.06:split,left?split:b-.06,rail,rail+.055,.074,frame);
       if(wide)f.panel(a+(b-a)*.49,a+(b-a)*.51,y,t,.078,frame);
       f.shelf(a,b,y,.046,.137,sill);
     }
@@ -69,33 +80,44 @@ function cladding(f,bays,deck,top,step){
 }
 
 function podium(g,f,deck,front){
-  const m=f.L*(front?.64:.5),top=deck-.343;
+  // The door stands between two window bays, .4 m right of the nearer one.
+  const m=f.L*(front?.677:.5),top=deck-.343;
   const low=f.grade(m,.4)+.13;
   const entry=front&&low<top-2.6;
   const base=entry?low:Math.min(-.02,low);
-  const cut=entry?1.93:0;
+  const cut=entry?2.2:0,canopy=Math.min(top-.45,low+3.55);
   f.panel(0,f.L,-2.36,base+.17,.017,'#968c81','concrete');
   f.panel(0,f.L,base-.2,top,.015,frame);
   for(const [l,r] of [[0,m-cut],[m+cut,f.L]]){
     ribbon(f,l,r,base+.17,top-.03,.08,1.79,Math.round(l));
     f.box((l+r)/2,base+.49,.115,r-l,.062,.08,sill);
-    for(let u=l+2.85;u<r-.25;u+=5.72)f.box(u,(base+top)*.5,.127,.41,top-base,.35,'#afa899','concrete');
+    // The street front has slim aluminium posts; the other sides keep piers.
+    if(entry)for(let u=m+(l?4.55:-4.55);u>l+.2&&u<r-.2;u+=l?4.55:-4.55){
+      const head=Math.abs(u-m)<6.3?canopy:top;
+      f.box(u,(base+head)*.5,.2,.1,head-base,.14,aluminium);
+    }
+    else for(let u=l+2.85;u<r-.25;u+=5.72)f.box(u,(base+top)*.5,.127,.41,top-base,.35,'#afa899','concrete');
   }
   if(!entry)return;
-  const canopy=Math.min(top-.45,low+3.55);
   for(const k of [-1,1]){
-    f.box(m+2.04*k,(low+top)*.5,.177,.61,top-low,.44,'#c6baa9','concrete');
-    f.box(m+1.12*k,low+1.18,.209,.103,2.45,.18,'#a2a69f');
-    g.beam(f.at(m+k*4.75,canopy+.57,.11),f.at(m+k*4.75,canopy+.08,2.52),.044,.044,sill);
+    // White glazed panels flank the vestibule, not masonry piers.
+    f.box(m+2.56*k,(low+canopy)*.5,.15,.72,canopy-low,.16,'#dcdfd8','matte');
+    f.box(m+1.42*k,(low+canopy)*.5,.2,.07,canopy-low,.16,aluminium);
+    // Each pair of tie rods spreads from one bracket above the canopy.
+    const tie=f.at(m+k*2.6,canopy+1.15,.16);
+    for(const s of [-1,1])g.beam(tie,f.at(m+k*2.6+s*1.05,canopy+.09,1.9),.032,.032,'#c3c9ca');
+    f.box(m+k*2.6,canopy+1.15,.13,.13,.17,.1,'#c3c9ca');
   }
   ribbon(f,m-cut,m+cut,low+.01,top-.01,.112,1.24,2,frame,true);
-  lobbyDoors(g,f,m,low,.205);
+  lobbyDoors(g,f,m,low,.205,'#d3d5d0');
+  // Solid dark fascia between the canopy and the first residential floor.
+  f.panel(m-6.3,m+6.3,canopy+.12,top,.16,charcoal);
   f.box(m,canopy,1.39,12.58,.155,2.8,'#767e84');
   f.box(m,canopy-.081,1.37,12.51,.023,2.68,'#a17f52','wood');
-  for(let j=-1;j<=1;j++)f.box(m+j*.83,canopy-.091,1.42,.64,.043,2.43,'#fff1c9','light');
+  for(let j=-1;j<=1;j++)f.box(m+j*.83,canopy-.091,1.42,.64,.043,2.43,'#e6eef0','light');
   f.box(m,canopy-.081,2.79,12.69,.19,.079,'#979995');
   f.box(m,low-.12,.65,4.57,.22,1.33,'#bcb8b2','concrete');
-  g.sign('6088',f.at(m,low+2.575,.214),1.19,.285,f.yaw,'#f9edce','#282d31');
+  g.sign('6088 Walter Gage Road',f.at(m,low+2.62,.214),1.86,.285,f.yaw,'#f9edce','#282d31');
 }
 
 export function tallwood(g,b){
@@ -103,7 +125,7 @@ export function tallwood(g,b){
   for(let j=0;j<4;j++){
     const f=elevation(g,ring,j);
     podium(g,f,deck,j===1);
-    cladding(f,j===1?north:j===3?south:narrow,deck,top,step);
+    cladding(f,j===1?north:j===3?south:narrow,deck,top,step,j===1?-1:j===3?1:0);
     if(j%2===0){
       f.panel(f.L*.278,f.L*.334,deck,top,.15,charcoal);
       f.panel(f.L*.289,f.L*.32,deck,top,.17,recess);

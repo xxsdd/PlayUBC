@@ -1,5 +1,6 @@
 import bank from './library-terrain.json';
 import east from './east-terrain.json';
+import forecourt from './fnh-terrain.js';
 import {world,ground} from './simulation.js';
 
 // Terrain is piecewise planar. The grade changes only at grid lines and at
@@ -17,7 +18,7 @@ export function groundSection(a,b){
     cross(x,dx/grid.step);cross(z,dz/grid.step);cross(x+z,(dx+dz)/grid.step);
   }
   splitAtGrid(terrain);
-  for(const patch of [bank,east]){
+  for(const patch of [bank,east,forecourt]){
     if(Math.min(a[0],b[0])<=patch.x+(patch.nx-1)*patch.step&&Math.max(a[0],b[0])>=patch.x&&
       Math.min(a[1],b[1])<=patch.z+(patch.nz-1)*patch.step&&Math.max(a[1],b[1])>=patch.z)splitAtGrid(patch);
   }
