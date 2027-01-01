@@ -19,6 +19,10 @@ jobs:
           node-version: '24'
       - run: npm install --ignore-scripts
       - run: npm test
+      - run: npm ci --prefix ../work --ignore-scripts
+      - run: node route.test.mjs && node campus.cjs
+      - run: node browser.cjs
+        timeout-minutes: 5
       - uses: actions/upload-artifact@v4
         with:
           name: playubc-ink-preview

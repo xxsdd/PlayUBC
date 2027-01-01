@@ -1,0 +1,23 @@
+const {chromium}=require('../work/node_modules/playwright')
+const {pathToFileURL}=require('node:url')
+const assert=require('node:assert/strict')
+;(async()=>{
+ const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--enable-unsafe-swiftshader']})
+ try{
+ const page=await browser.newPage({offline:true})
+ page.on('pageerror',e=>console.log('Browser error',e.message))
+ await page.goto(pathToFileURL(process.cwd()+'/dist/PointGrey.html').href,{timeout:120000})
+ await page.waitForSelector('#echoes button',{timeout:100000})
+ console.log('HUD',await page.locator('#echoes button').first().textContent())
+ await page.locator('#echoes button').first().evaluate(b=>b.click())
+ const opts=await page.locator('#echoes option').count()
+ console.log('Stories',opts,await page.locator('#echoes article').innerText())
+ assert(opts>=51)
+ const click=async()=>page.locator('#echoes section button').first().evaluate(b=>b.click())
+ await click()
+ console.log('After arrival',await page.locator('#echoes article').innerText())
+ assert.match(await page.locator('#echoes p').innerText(),/James/)
+ await click()
+ await page.screenshot({path:'dist/arrival.png'})
+ }finally{await browser.close()}
+})().catch(e=>{console.log(e.message);process.exitCode=1})

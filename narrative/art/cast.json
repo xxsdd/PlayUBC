@@ -1,0 +1,326 @@
+[
+  {
+    "id": "james",
+    "name": "James Walker",
+    "age": 64,
+    "ageType": "current",
+    "background": "Canadian",
+    "role": "Bus driver",
+    "biography": "Born in interior British Columbia; began driving in 1990. His late wife Margaret met him after work on Lower Mall.",
+    "personality": "Warm, humorous, nostalgic",
+    "conflict": "Fears being unnecessary after retirement",
+    "appearance": "Grey hair, navy uniform or dark casual jacket",
+    "habits": "Coffee, old route maps, walks",
+    "quests": [
+      "The Last Ride",
+      "The Empty Seat"
+    ],
+    "fictional": true,
+    "heightCm": 176,
+    "coat": "#233957"
+  },
+  {
+    "id": "emily",
+    "name": "Emily Chen",
+    "age": 21,
+    "ageType": "current",
+    "background": "Chinese Canadian",
+    "role": "Third-year history student; archive assistant",
+    "biography": "Raised in Richmond in a Mandarin- and English-speaking immigrant family; interested in ordinary lives and private archives.",
+    "personality": "Curious, meticulous, reserved",
+    "conflict": "Uncertain about belonging and her future",
+    "appearance": "Shoulder-length black hair, glasses, canvas bag",
+    "habits": "Reading, taking notes, twirling pen",
+    "quests": [
+      "The Forgotten Notebook",
+      "A Place Called Home"
+    ],
+    "fictional": true,
+    "heightCm": 164,
+    "coat": "#738063"
+  },
+  {
+    "id": "maya",
+    "name": "Maya Patel",
+    "age": 22,
+    "ageType": "current",
+    "background": "Indian Canadian",
+    "role": "Political science student; campus journalist",
+    "biography": "Raised in Toronto; moved to Vancouver for university and hopes to become an investigative journalist.",
+    "personality": "Outgoing, quick, inquisitive",
+    "conflict": "Newsworthiness versus privacy",
+    "appearance": "Dark curly hair, denim jacket, camera",
+    "habits": "Interviews, photography, expressive gestures",
+    "quests": [
+      "The Missing Passenger",
+      "The Story We Shouldn't Tell"
+    ],
+    "fictional": true,
+    "heightCm": 169,
+    "coat": "#456996"
+  },
+  {
+    "id": "david",
+    "name": "David Bennett",
+    "age": 73,
+    "ageType": "current",
+    "background": "Canadian",
+    "role": "Retired history professor",
+    "biography": "Raised in eastern Canada; taught for nearly forty years and advised Project Tomorrow in 2001.",
+    "personality": "Patient, learned, witty, sometimes stubborn",
+    "conflict": "Fears his teaching will be forgotten",
+    "appearance": "Silver hair, short beard, glasses, tweed jacket",
+    "habits": "Reading, slow walks, resting",
+    "quests": [
+      "Project Tomorrow",
+      "One Last Lecture"
+    ],
+    "fictional": true,
+    "heightCm": 178,
+    "coat": "#826953"
+  },
+  {
+    "id": "alex",
+    "name": "Alex Wong",
+    "age": 48,
+    "ageType": "current",
+    "background": "Hong Kong-born Canadian",
+    "role": "Campus facilities worker",
+    "biography": "Moved to Vancouver as a teenager; trained in engineering technology and has worked on campus facilities for over twenty years.",
+    "personality": "Practical, reliable, observant",
+    "conflict": "Development versus preservation",
+    "appearance": "Short greying hair, work jacket, radio, tool bag",
+    "habits": "Inspecting infrastructure, collecting photographs",
+    "quests": [
+      "The Buildings We Lost",
+      "The Lost Time Capsule"
+    ],
+    "fictional": true,
+    "heightCm": 172,
+    "coat": "#bb6528"
+  },
+  {
+    "id": "claire",
+    "name": "Claire Morgan",
+    "age": 21,
+    "ageType": "apparent",
+    "background": "Canadian",
+    "role": "Literature student; Project Tomorrow founder",
+    "biography": "Born in Victoria in 1980; entered UBC in 1999; founded Project Tomorrow in 2001; promised to return on April 19 2027 with five friends; died of illness after graduation.",
+    "personality": "Idealistic, enthusiastic, sensitive to departures",
+    "conflict": "Fears ordinary memories will disappear",
+    "appearance": "Brown long hair, red knitted scarf, pale coat, early-2000s camera",
+    "habits": "Photographing ordinary places",
+    "quests": [
+      "Central mystery",
+      "apparition identity deliberately unresolved"
+    ],
+    "fictional": true,
+    "heightCm": 167,
+    "coat": "#ece1c7"
+  },
+  {
+    "id": "sarah",
+    "name": "Sarah Lin",
+    "age": 46,
+    "ageType": "current",
+    "background": "Shanghai-born",
+    "role": "Finance professional based in Singapore",
+    "biography": "Studied economics at UBC; Claire's closest friend; worked in Hong Kong, London and Singapore; postponed visiting Claire during her illness.",
+    "personality": "Independent, rational, restrained",
+    "conflict": "Guilt and fear of returning",
+    "appearance": "Dark shoulder-length hair with grey strands, business casual, old camera",
+    "habits": "Photography, quiet walks",
+    "quests": [
+      "The Long Way Home",
+      "The Longest Night"
+    ],
+    "fictional": true,
+    "heightCm": 165,
+    "coat": "#b29573"
+  },
+  {
+    "id": "daniel",
+    "name": "Daniel Park",
+    "age": 46,
+    "ageType": "current",
+    "background": "Korean Canadian",
+    "role": "Urban planner",
+    "biography": "Raised in Burnaby; studied geography; mapped six favourite campus sites and designed the reunion treasure hunt; lives near Vancouver but rarely returns.",
+    "personality": "Logical, optimistic",
+    "conflict": "Physical proximity versus emotional distance",
+    "appearance": "Short hair, glasses, outdoor jacket",
+    "habits": "Maps, cycling",
+    "quests": [
+      "The Campus Relay",
+      "The Same Horizon"
+    ],
+    "fictional": true,
+    "heightCm": 181,
+    "coat": "#327275"
+  },
+  {
+    "id": "olivia",
+    "name": "Olivia Wong",
+    "age": 45,
+    "ageType": "current",
+    "background": "Malaysian Chinese",
+    "role": "Educator based in Kuala Lumpur",
+    "biography": "Interviewed international students for Project Tomorrow; returned to Malaysia and established a family.",
+    "personality": "Warm, attentive",
+    "conflict": "Family responsibilities versus nostalgia",
+    "appearance": "Shoulder-length dark hair, comfortable clothing",
+    "habits": "Listening, video calls",
+    "quests": [
+      "Across the Ocean"
+    ],
+    "fictional": true,
+    "heightCm": 160,
+    "coat": "#807099"
+  },
+  {
+    "id": "michael",
+    "name": "Michael Chen",
+    "age": 47,
+    "ageType": "current",
+    "background": "Taiwan-born",
+    "role": "Audio producer based in Vancouver",
+    "biography": "Recorded friends, campus sounds and Friday dinners during university; now values those imperfect recordings.",
+    "personality": "Humorous, relaxed",
+    "conflict": "Preserved voices but neglected friendships",
+    "appearance": "Longish hair, casual shirt, headphones",
+    "habits": "Recording ambient sound",
+    "quests": [
+      "The Friday Dinner",
+      "A Voice on Tape"
+    ],
+    "fictional": true,
+    "heightCm": 175,
+    "coat": "#333a48"
+  },
+  {
+    "id": "anna",
+    "name": "Anna Thompson",
+    "age": 46,
+    "ageType": "current",
+    "background": "Canadian",
+    "role": "Archivist based in Ottawa",
+    "biography": "Organised Project Tomorrow records and retained a box of memories through multiple moves.",
+    "personality": "Quiet, meticulous, responsible",
+    "conflict": "Preservation versus the right to privacy",
+    "appearance": "Auburn hair, glasses, cardigan",
+    "habits": "Cataloguing documents",
+    "quests": [
+      "The Sealed Envelope",
+      "The Lost Time Capsule"
+    ],
+    "fictional": true,
+    "heightCm": 171,
+    "coat": "#914733"
+  },
+  {
+    "id": "lin",
+    "name": "Lin Haoyu",
+    "age": 20,
+    "ageType": "current",
+    "background": "Chinese",
+    "role": "Computer science international student",
+    "biography": "From Hangzhou; first extended period away from family; photographs campus and finds familiarity in CK Choi inscriptions.",
+    "personality": "Quiet, diligent, socially hesitant",
+    "conflict": "Finding belonging abroad",
+    "appearance": "Black hair, hoodie, backpack",
+    "habits": "Photography, phone, studying",
+    "quests": [
+      "Five Virtues",
+      "Letter Home",
+      "A Tree's Name"
+    ],
+    "fictional": true,
+    "heightCm": 178,
+    "coat": "#536582"
+  },
+  {
+    "id": "sam",
+    "name": "Samuel Mitchell",
+    "age": 19,
+    "ageType": "current",
+    "background": "Canadian",
+    "role": "First-year engineering student",
+    "biography": "From Kelowna; enjoys sport and social events; struggled with his first midterm.",
+    "personality": "Outgoing, optimistic, impulsive",
+    "conflict": "Learning that life is not a competition",
+    "appearance": "Curly brown hair, athletic sweatshirt",
+    "habits": "Running, waving, games",
+    "quests": [
+      "Borrowed Umbrella",
+      "Campus Walking Club",
+      "Friendly Rivalry"
+    ],
+    "fictional": true,
+    "heightCm": 183,
+    "coat": "#8c3046"
+  },
+  {
+    "id": "aisha",
+    "name": "Aisha Okafor",
+    "age": 22,
+    "ageType": "current",
+    "background": "Nigerian Canadian",
+    "role": "Environmental science student",
+    "biography": "Raised in Calgary; drawn to Vancouver's coast and forests; records trees, birds and seasons.",
+    "personality": "Independent, calm, proactive",
+    "conflict": "Connecting environmental data with human memories",
+    "appearance": "Natural curly hair, outdoor jacket",
+    "habits": "Observing plants, cycling",
+    "quests": [
+      "After the Rain",
+      "At the Forest Edge",
+      "A Loose Chain"
+    ],
+    "fictional": true,
+    "heightCm": 173,
+    "coat": "#315c4c"
+  },
+  {
+    "id": "nora",
+    "name": "Nora Andersen",
+    "age": 23,
+    "ageType": "current",
+    "background": "Canadian of Danish heritage",
+    "role": "Graduate music student",
+    "biography": "Her grandmother studied music at UBC; creates music from campus ambient sounds.",
+    "personality": "Creative, sensitive, solitary",
+    "conflict": "Career uncertainty versus artistic value",
+    "appearance": "Blonde hair, headphones, artistic coat",
+    "habits": "Listening, recording, composing",
+    "quests": [
+      "A Familiar Melody",
+      "Curtain Call",
+      "Under the Night Sky"
+    ],
+    "fictional": true,
+    "heightCm": 168,
+    "coat": "#a56b35"
+  },
+  {
+    "id": "leo",
+    "name": "Leo Leung",
+    "age": 21,
+    "ageType": "current",
+    "background": "Hong Kong international student",
+    "role": "International relations student",
+    "biography": "Raised in Hong Kong; organises dinners and outings; worries about friends scattering after graduation.",
+    "personality": "Sociable, curious, adventurous",
+    "conflict": "Maintaining friendships across distance",
+    "appearance": "Casual jacket, backpack",
+    "habits": "Greeting friends, organising outings",
+    "quests": [
+      "First Meeting",
+      "Last Day of Term",
+      "Show Me Around"
+    ],
+    "fictional": true,
+    "heightCm": 179,
+    "coat": "#3b556b"
+  }
+]
