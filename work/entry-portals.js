@@ -24,6 +24,39 @@ const elevations={
   'ubc-aquatic':[2.82,0x355665,0xb1ced3]
 };
 
+// The room and the campus already have their own prefiltered light probes.
+// Put their specular response on the physical panes, including the open
+// leaves. There is no refraction buffer or extra reflection camera here.
+function entryGlass(){
+  const m=new T.MeshStandardMaterial({
+    vertexColors:true,roughness:.135,metalness:0,transparent:true,depthWrite:false,
+    opacity:.058,
+    // Keep the room's HDR grading marker underneath the glass. Normal alpha
+    // blending would lose that marker at grazing angles or between two panes.
+    blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
+    blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor
+  });
+  m.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float edge=1.-saturate(dot(normal,geometryViewDir));
+      float film=min(.56,opacity+(1.-opacity)*edge*edge*edge*edge*edge);
+      // The physical BRDF already contains Fresnel. Recover reflected
+      // radiance before the framebuffer blends it with the transmitted view.
+      vec3 shine=min(totalSpecular/film,vec3(1.7));
+      #ifdef USE_ENVMAP
+        outgoingLight=shine+.095*totalDiffuse;
+      #else
+        // The lightweight renderer omits the sky probe. Its hemisphere
+        // and sun lights still follow cloud cover and the day/night cycle.
+        outgoingLight=shine+.74*totalDiffuse;
+      #endif
+      diffuseColor.a=film;
+      #include <opaque_fragment>
+    `);
+  };
+  return m;
+}
+
 // Build each finish in one indexed batch. Vertex shades distinguish the
 // machined edge, recessed underside and brushed faces without a texture.
 function batch(cube,street=false){
@@ -193,8 +226,7 @@ export function flightVestibule({id,spawn}){
   lighting.part(0,3.088,-.1,2.32,.013,.053,0xffedce);
   group.add(solid.finish(new T.MeshLambertMaterial({vertexColors:true})),
     lighting.finish(new T.MeshBasicMaterial({vertexColors:true})));
-  group.add(clear.finish(new T.MeshPhongMaterial({vertexColors:true,
-    transparent:true,opacity:.11,depthWrite:false,shininess:75})));
+  group.add(clear.finish(entryGlass()));
   cube.dispose();
   group.position.set(spawn[0],0,spawn[1]);group.rotation.y=spawn[2]+Math.PI;
   return group;
@@ -204,7 +236,7 @@ export function addEntryPortals(scene,doors,footHeight,night){
   const cube=new T.BoxGeometry();
   const mats={
     solid:new T.MeshLambertMaterial({vertexColors:true}),
-    glass:new T.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.11,depthWrite:false,shininess:70}),
+    glass:entryGlass(),
     strip:new T.MeshBasicMaterial({vertexColors:true})
   };
   const sites=doors.filter(d=>Object.hasOwn(elevations,d.room.id)).map(({room,from,yaw})=>({

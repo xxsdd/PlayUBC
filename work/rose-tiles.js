@@ -3,7 +3,8 @@ import * as T from 'three';
 import {local} from './rose-levels.js';
 
 // Continuous square courses across independently built garden slabs.
-export function gardenTile(staggered=false){
+const tileMaps=[];
+function tileMap(staggered){
   const c=document.createElement('canvas');
   c.width=c.height=512;
   const ctx=c.getContext('2d');
@@ -25,6 +26,11 @@ export function gardenTile(staggered=false){
   ctx.putImageData(im,0,0);
   const map=new T.CanvasTexture(c);
   map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=8;
+  return map;
+}
+export function gardenTile(staggered=false){
+  // Seed and layout are fixed. Only the material state belongs to the slab.
+  const map=tileMaps[+!!staggered]??=tileMap(staggered);
   const mat=new T.MeshStandardMaterial({map,side:T.DoubleSide,vertexColors:true,roughness:.86});
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{snowLevel,wetLevel});

@@ -316,23 +316,32 @@ export function crownMaterial(material,translucent=false,measuredStem=false){
     if(!measuredStem){
       sheet??=foliageSheet()
       shader.uniforms.leafSheet={value:sheet}
-      shader.vertexShader='varying vec3 shoot27;\n'+shader.vertexShader.replace('#include <project_vertex>',`
-        shoot27=vec3(botany.x,botany.y,botany.z);
-        #include <project_vertex>`)
-      shader.fragmentShader='uniform sampler2D leafSheet; varying vec3 shoot27;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
-        float pattern27=fract(dot(floor(vMapUv*vec2(13.,9.)),vec2(.414,.713)));
-        // A zero-density crown uses the dedicated twig texture in both passes.
-        if(shoot27.y>0.0001 && pattern27>shoot27.y)discard;
-        if(shoot27.x<0.){
+      // A single decision per shoot keeps each blade attached to its stem.
+      // Share it between colour and depth, independent of wind and lens.
+      shader.vertexShader='attribute float sprayCode; varying float shootTile;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+        #include <project_vertex>
+        float part=floor(sprayCode/64.);
+        float rank=fract((mod(sprayCode,64.)+.5)/64.+fract(habit*.733));
+        bool retained=rank<botany.y;
+        shootTile=retained?(rank<botany.z*.84?7.:botany.x):-1.;
+        if(shootTile<0.){
+          // The bare twig occupies one full texture, while each species
+          // tile contains two half-width sprays. Never crop a twig in half.
+          if(part<1.5)vMapUv.x=clamp(2.*vMapUv.x-part,0.,1.);
+          else if(part<2.5||(!retained&&botany.y>0.))gl_Position=vec4(2.,2.,2.,1.);
+        }else{
+          vec2 tile=vec2(mod(shootTile,2.),4.-floor(shootTile*.5));
+          vMapUv=(tile+clamp(vMapUv,.004,.996))*vec2(.5,.20);
+        }`)
+      shader.fragmentShader='uniform sampler2D leafSheet; varying float shootTile;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+        if(shootTile<0.){
           #include <map_fragment>
         }else{
-          float slot=pattern27<shoot27.z*.84?7.:shoot27.x;
-          vec2 tile=vec2(mod(slot,2.),4.-floor(slot*.5));
-          diffuseColor*=texture2D(leafSheet,(tile+clamp(vMapUv,.004,.996))*vec2(.5,.20));
+          diffuseColor*=texture2D(leafSheet,vMapUv);
         }`)
     }
   };
-  material.customProgramCacheKey=()=>scanned?'canopy-scan-v6':measuredStem?'canopy-oak-stem-v5':translucent?'canopy-leaf-v8':'canopy-height-v3';
+  material.customProgramCacheKey=()=>scanned?'canopy-scan-v6':measuredStem?'canopy-oak-stem-v5':translucent?'canopy-leaf-v9':'canopy-height-v4';
   return material;
 }
 

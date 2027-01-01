@@ -65,6 +65,8 @@ export async function compile(esbuild,sources,deps,mobile){
           return {path:key,external:true};
         }
         if(mobile&&(key==='atlas-output.js'||key==='finish-render.js'))key='cloudflare/mobile-render.js';
+        // Earlier snapshots lack mobile-room.js and retain their own imports.
+        if(mobile&&Object.hasOwn(sources,'mobile-room.js')&&/^room-(details|surfaces|life)\.js$/.test(key))key='mobile-room.js';
         if(!Object.hasOwn(sources,key))throw Error('Unknown game module: '+key);
         return {path:key,namespace:'campus'};
       });

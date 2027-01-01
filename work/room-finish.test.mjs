@@ -68,6 +68,28 @@ test('high-quality floor reflection follows the camera, reuses idle views and sk
   pass.dispose();
 });
 
+test('crossing the sill skips the floor capture and fades it in after entry',()=>{
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.06,320);
+  let mirrors=0,gloss;
+  const renderer={
+    setRenderTarget(){},getDrawingBufferSize(v){v.set(1280,720)},
+    render(world,eye){
+      if(world!==scene)gloss=world.material.uniforms.gloss.value;
+      else if(eye!==camera)mirrors++;
+    }
+  };
+  const pass=roomFinish({id:'rec-north',spawn:[1,2,0],bounds:[-5,-5,5,5]},null,2,renderer);
+  const at=z=>{
+    camera.position.set(1,1.63,z);
+    pass.render(scene,camera);
+    return gloss;
+  };
+  assert.equal(at(2),0);assert.equal(at(2.4),0);assert.equal(mirrors,0);
+  const partial=at(3);
+  assert.ok(partial>0&&partial<at(5));assert.equal(mirrors,2);
+  pass.dispose();
+});
+
 test('doorway pass reconstructs depth across the tilted near plane and preserves the exterior',()=>{
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(61,16/9,.1,320);
   const output=new T.WebGLRenderTarget(896,504),events=[];

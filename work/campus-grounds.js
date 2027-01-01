@@ -1,7 +1,7 @@
 import {snowLevel} from './campus-weather.js';
 import * as T from 'three';
 import {fitPhoneTexture} from './phone-textures.js';
-import {readNorthMask,northFlags,NO_GRASS,LAWN} from './north-mask.js';
+import {readNorthMask,readLandMask,northFlags,NO_GRASS,LAWN} from './north-mask.js';
 import {finishQuality} from './lighting-budget.js';
 import {surveyMaps,trackSurvey,markSurvey} from './surface23.js';
 import {materialScan} from './scan-materials.js';
@@ -93,16 +93,26 @@ export function corridorGrassAt(x,z){
 export function campusGroundShader(shader){
   shader.uniforms.groundQuality=finishQuality;
   if(!maps){
-    const loader=new T.TextureLoader(),land=loader.load(habitatURI,t=>{
-      // The red channel stores categorical IDs. Never average two land types.
-      fitPhoneTexture(t,1024,true);
-      bindPavingLand(t.image);
-    });
-    land.minFilter=land.magFilter=T.NearestFilter;land.generateMipmaps=false;
-    const corridor=loader.load(corridorURI,t=>{
-      coverPixels=readNorthMask(t);
-      bindPavingRaster(coverPixels);
-    });
+    const loader=new T.TextureLoader(),images=new T.ImageLoader();
+    // The shader only uses the red channel. Keep PNG row order and the
+    // same flip as TextureLoader, including on non-aligned mobile widths.
+    const land=new T.DataTexture(null,1,1,T.RedFormat);
+    land.flipY=true;
+    images.loadAsync(habitatURI).then(async image=>{
+      const source={image};
+      fitPhoneTexture(source,1024,true);
+      const raster=await readLandMask(source.image);
+      if(!raster)return;
+      bindPavingLand(raster);
+      land.image=raster;land.needsUpdate=true;
+    }).catch(e=>console.warn('Land survey unavailable',e));
+    const corridor=new T.Texture();
+    images.loadAsync(corridorURI).then(async image=>{
+      const source={image};
+      const survey=await readNorthMask(source);
+      if(survey){coverPixels=survey;bindPavingRaster(survey)}
+      corridor.image=source.image;corridor.needsUpdate=true;
+    }).catch(e=>console.warn('Corridor survey unavailable',e));
     corridor.anisotropy=globalThis.__ubcMobile?2:8;
     const contact=loader.load(occlusionURI,t=>fillGroundLights(t,world.terrain,world.trees));
     contact.colorSpace=T.NoColorSpace;contact.anisotropy=2;
@@ -288,6 +298,11 @@ export function campusGroundShader(shader){
       vec3 turfHue=mix(vec3(1.16,1.02,.79),vec3(.83,1.11,1.07),lush);
       float tracks=sin(south.x*1.41+coarse*.34);
       diffuseColor.rgb*=mix(vec3(1.),turfHue*(.88+.23*moss+.043*tracks),lawnArea*finish38);
+      // Soil and stray blades at the grass / concrete seam. Use the existing
+      // metre-scale noise and filtered coverage, keeping paint and curbs clear.
+      float verge=4.*lawnArea*(1.-lawnArea)*finish38*(1.-paintCover)*smoothstep(.04,.42,mineralArea);
+      vec3 margin=mix(vec3(.69,.55,.39),vec3(.54,.79,.43),smoothstep(.27,.68,moss+.13*(coarse-.5)));
+      diffuseColor.rgb*=mix(vec3(1.),margin,verge*(.34+.56*coarse));
       float patina=smoothstep(.28,.87,.54*coarse+.46*moss)*(.19+.81*darkMargin);
       vec3 tarnish=vec3(.36,.31,.238)*patina;
       diffuseColor.rgb*=1.+finish38*(1.-paintCover)*mineralArea*

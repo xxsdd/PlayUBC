@@ -304,7 +304,11 @@ export function viewScope(renderer,scene,camera,mobile=false){
     if(!compiling&&(!waiting.has(m)||waiting.get(m).priority>=2000)){
       const g=o.geometry;
       if(!overlay&&!g.boundingBox)g.computeBoundingBox();
-      const priority=overlay?(m.isShaderMaterial?-2:12):box.copy(g.boundingBox).applyMatrix4(o.matrixWorld).distanceToPoint(camera.position);
+      // Start one shared glass program before the small local trim. On
+      // drivers without parallel compilation its first uniform lookup can
+      // otherwise block a walk while the driver is still linking.
+      const primeBay=!parallel&&!mobile&&m.userData?.bayLight&&o.userData.campusGrid;
+      const priority=primeBay?-3:overlay?(m.isShaderMaterial?-2:12):box.copy(g.boundingBox).applyMatrix4(o.matrixWorld).distanceToPoint(camera.position);
       waiting.set(m,{o,priority});
     }else if(waiting.has(m)&&!overlay&&!reflectionPass){
       // A material shared by many buildings can first appear far away.
@@ -380,7 +384,10 @@ export function viewScope(renderer,scene,camera,mobile=false){
     if(!renderer.initTexture)return;
     for(const m of pending){
       const u=renderer.properties.get(m).uniforms;
-      for(const t of [m.map,m.normalMap,m.roughnessMap,m.emissiveMap,u?.siteScan?.value,u?.siteMicro?.value]){
+      // A single facade can first expose both the entire campus height
+      // field and a material scan. Stream those uniforms just like maps.
+      for(const t of [m.map,m.normalMap,m.roughnessMap,m.emissiveMap,u?.siteScan?.value,u?.siteMicro?.value,
+        u?.pane_heights?.value,u?.windowResponse?.value,u?.bayRooms?.value,u?.bayMineral?.value,u?.bayNoise?.value]){
         if(t?.isTexture&&!t.isRenderTargetTexture&&!t.isVideoTexture&&t.version>0&&
            t.image?.width*t.image?.height>=65536&&t.image.complete!==false&&
            renderer.properties.get(t).__version!==t.version&&!uploads.includes(t))uploads.push(t);
@@ -425,7 +432,8 @@ export function viewScope(renderer,scene,camera,mobile=false){
         const leaf=batch.children[0],program=renderer.properties.get(leaf.material).currentProgram;
         if(program){
           renderer.getContext().flush();
-          linking.set(program,performance.now()+(leaf.userData.campusGrid?1550:1100));
+          const glass=!mobile&&leaf.userData.campusGrid&&leaf.material.userData?.bayLight;
+          linking.set(program,performance.now()+(glass?2600:leaf.userData.campusGrid?1550:1100));
         }
       }
     }catch(e){pending.clear();throw e}

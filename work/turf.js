@@ -58,7 +58,10 @@ function textures(){
   const readMask=tex=>{
     const [w,h]=textureSize(tex.image,1024);
     const c=document.createElement('canvas');c.width=w;c.height=h;
-    const d=c.getContext('2d');
+    // Scratch data only. A GPU readback can wait on the whole campus upload.
+    // Keep the original browser resampler on phones using a full-size pack.
+    const native=w===tex.image.width&&h===tex.image.height;
+    const d=c.getContext('2d',{willReadFrequently:native});
     try{
       d.drawImage(tex.image,0,0,w,h);
       return {w,h,data:d.getImageData(0,0,w,h).data};

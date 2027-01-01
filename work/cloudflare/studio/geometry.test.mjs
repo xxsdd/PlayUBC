@@ -5,6 +5,24 @@ import esbuild from 'esbuild';
 import {geometryKeys} from './catalog.cjs';
 import {compile,snapshot,restore} from './compile.mjs';
 
+test('only new mobile bundles omit desktop-only room generators',async()=>{
+  const sources={'game.js':`
+    import {addRoomDetails} from './room-details.js';
+    import {addRoomSurfaces} from './room-surfaces.js';
+    import {roomLife} from './room-life.js';
+    addRoomDetails();addRoomSurfaces();globalThis.people=roomLife();
+  `,'room-details.js':'export function addRoomDetails(){globalThis.model="detail-model"}',
+    'room-surfaces.js':'export function addRoomSurfaces(){globalThis.pattern="texture-baker"}',
+    'room-life.js':'export function roomLife(){return "room-visitors"}'};
+  const stub=readFileSync(new URL('../../mobile-room.js',import.meta.url),'utf8');
+  for(const [mobile,current] of [[false,true],[true,true],[true,false]]){
+    const modules=current?{...sources,'mobile-room.js':stub}:sources;
+    const code=new TextDecoder().decode(await compile(esbuild,modules,[],mobile));
+    for(const token of ['detail-model','texture-baker','room-visitors'])
+      assert.equal(code.includes(token),!mobile||!current,token);
+  }
+});
+
 test('shared scenery remains self-contained and edits take precedence in both builds',async()=>{
   const frozen=geometryKeys();
   assert.ok(frozen.size>0);

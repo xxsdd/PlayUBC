@@ -21,18 +21,11 @@ for(let i=0;i<ring;i++){
 }
 let north,scene,active,patios;
 // District patios use smaller brick than poured panels, even when a
-// centreline is absent. Retain only the one bit per survey texel we need.
-export function bindPavingLand(image){
-  if(!image?.width||typeof window==='undefined')return;
-  const w=image.width,h=image.height,canvas=document.createElement('canvas');
-  canvas.width=w;canvas.height=h;
-  const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);
-  const data=ctx.getImageData(0,0,w,h).data,bits=new Uint8Array(Math.ceil(w*h/8));
-  for(let i=0;i<w*h;i++)if(data[4*i]===6)bits[i>>3]|=1<<(i&7);
-  canvas.width=canvas.height=1;
+// centreline is absent. Share the R8 texture's exact categorical IDs.
+export function bindPavingLand({width:w,height:h,data}){
   patios=(x,z)=>{
     const i=Math.floor((z-t.z)*h/sz)*w+Math.floor((x-t.x)*w/sx);
-    return bits[i>>3]&(1<<(i&7));
+    return data[i]===6;
   };
   if(active)active.lastX=Infinity;
 }

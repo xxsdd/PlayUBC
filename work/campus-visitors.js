@@ -14,11 +14,11 @@ const ink=0x231d20,ivory=0xeee8d9,down=new T.Vector3(0,-1,0);
 const dark=(c,k=.6)=>new T.Color(c).multiplyScalar(k);
 
 function shape(id,mode){
-  const key=mode+id;
-  if(cache.has(key))return cache.get(key);
   // Riders behind bus glass keep the small sculpted body. Everyone else wears
   // an outfit from campus-people.js and only the accessories are built here.
   const seat=mode==='seat'||!peopleReady(),reader=mode==='read',small=seat||mode==='far';
+  const key=(seat?'plain:':'packed:')+mode+id;
+  if(cache.has(key))return cache.get(key);
   const jacket=jackets[id%8],skin=skins[id%6],hair=haircuts[(id*5+1)%7],bag=bags[id%5];
   const denim=[0x253548,0x4a586d,0x38363d,0x605951][(id+Math.floor(id/4))%4];
   const p=[],color=[],tag=[],links=[],tri=[];
@@ -94,7 +94,7 @@ function shape(id,mode){
   const scarf=id%3===1?bags[(id+2)%5]:dark(jacket);
   if(seat)loft(scarf,FABRIC,0,[[.378,.119,.099,-.083,.72],[.418,.142,.139,-.052],[.464,.121,.135,-.033],[.502,.098,.112,-.023]]);
   if(!seat&&id%3===1)loft(scarf,FABRIC,0,[[.448,.115,.108,.002],[.475,.128,.119],[.498,.124,.117,.002],[.522,.108,.108,.006],[.545,.088,.094,.012]],16);
-  if(!seat&&!reader&&mode!=='table'){
+  if(!seat&&!reader&&mode!=='table'&&mode!=='sip'){
     const look=LOOKS[id%LOOKS.length],bagZ=surface(look,.06,.25,false)-.085,shift=bagZ+.202;
     loft(bag,FABRIC,0,[[.044,.124,.06,bagZ,.64],[.079,.153,.091,bagZ],[.331,.15,.082,bagZ],[.403,.113,.06,bagZ+.021]],8,.62);
     if(!small){
@@ -179,7 +179,7 @@ function shape(id,mode){
         loft(0x888378,0,.087*s,[[.213,.062,.002,z],[.214,line===0?.035:.062,.002,z]],6,.27);
       }
     }
-  }else if(mode==='queue'){
+  }else if(mode==='queue'||mode==='sip'){
     bone=12;
     loft(ivory,0,0,[[-.064,.034,.034],[.056,.046,.046]]);
     loft(0xb47a4f,FABRIC,0,[[-.036,.038,.038],[.024,.044,.044]]);
@@ -236,9 +236,9 @@ class VisitorSkeleton extends T.Skeleton{
 }
 export function visitor(seed,mode='walk'){
   const id=Math.abs(seed|0)%16;
-  const seated=mode==='seat'||!peopleReady(),coffee=mode==='queue';
+  const seated=mode==='seat'||!peopleReady(),coffee=mode==='queue'||mode==='sip';
   const bones=Array.from({length:coffee?13:12},()=>new T.Bone());
-  let group;
+  let group,grip;
   // Same proportions as before for riders, measured ones for everyone else.
   let body={neck:new T.Vector3(0,.625,.015),shoulder:new T.Vector3(id%2?.177:.188,.407,0),socket:.091},stand=.93,leg=.422;
   if(seated){
@@ -249,7 +249,16 @@ export function visitor(seed,mode='walk'){
     group.castShadow=group.receiveShadow=true;
   }else{
     let bind;({body,stand,leg,bind}=figure(id));
-    group=skinned(shape(id,mode),[...carried.map(i=>bones[i]),bones[12]??bones[0]],[...bind,new T.Matrix4()]);
+    const joints=[...carried.map(i=>bones[i]),bones[12]??bones[0]],skin=[...bind,new T.Matrix4()];
+    if(mode==='sip'){
+      // Keep the curled fingers wrapped around the cup while the elbow
+      // swings. Only the drinking hand uses this grip, never a shared bind.
+      const palm=new T.Matrix4().makeRotationX(-Math.PI/2).setPosition(.139,-.005,-.36);
+      grip=new T.Vector3(0,-.25,0).applyMatrix4(palm);
+      joints[8]=bones[12];
+      skin[8]=palm.multiply(bind[8]);
+    }
+    group=skinned(shape(id,mode),joints,skin);
   }
   const torso=bones[0],head=bones[1],reader=mode==='read',table=mode==='table';
   function step(t,walk=0,seat=0,look=0,phase=t*5.35+id){
@@ -299,7 +308,9 @@ export function visitor(seed,mode='walk'){
     for(const b of bones)b.updateMatrixWorld();
   }
   step(0);
-  return {group,step};
+  // Pose controllers need the original, independent joints. The skin palette
+  // can repeat joints (torso/hips and wrist/hand) and reverses the sides.
+  return {group,step,rig:{bones,body,leg,grip,packed:!seated}};
 }
 
 export function seatedVisitor(seed){

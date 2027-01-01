@@ -16,7 +16,8 @@ async function boot(desktop,mobile){
         const unpacked=new Response(res.body.pipeThrough(new DecompressionStream('gzip')));
         if(type==='json')return await unpacked.json();
         const part=type==='js'?await unpacked.text():new Uint8Array(await unpacked.arrayBuffer());
-        loaded++;notify();return part;
+        if(type!=='legacy'){loaded++;notify()}
+        return part;
       }catch(error){
         if(attempt>=2)throw error;
         await new Promise(ok=>setTimeout(ok,750*(attempt+1)));
@@ -67,9 +68,21 @@ async function boot(desktop,mobile){
       scripts(),
       ...bundle.models.map(async path=>{models[path]=await get(path,'binary')})
     ]);
+    // Only older Studio snapshots need the original unsplit bodies.
+    if(bundle.people&&overlay?.includes('campus-people.bin')&&!overlay.includes('/*! playubc-people-stream-v1 */')){
+      models[bundle.people.base]=await get(bundle.people.legacy,'legacy');
+    }
     // The image loader otherwise reaches the network only after synchronous
     // world generation. Match Three's CORS mode so the same request is reused.
     for(const path of bundle.ground){
+      if(!light&&typeof Image==='function'&&Image.prototype.decode){
+        // A preload alone leaves synchronous decode work on WebGL's first
+        // texSubImage2D. Decode in parallel with generation, never block play.
+        const image=new Image();
+        image.crossOrigin='anonymous';image.decoding='async';image.src=path;
+        image.decode().catch(()=>{});
+        continue;
+      }
       const link=document.createElement('link');
       link.rel='preload';link.as='image';link.crossOrigin='anonymous';link.href=path;
       document.head.appendChild(link);

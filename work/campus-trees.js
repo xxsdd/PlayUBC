@@ -39,6 +39,14 @@ import {residenceTreeY} from './exchange-residence.js';
 import surveys from './campus-tree-survey.json';
 
 const up=new T.Vector3(0,1,0);
+// Only the live prefix of a batch is populated. A hidden batch may have
+// skipped its last upload, so replace (rather than append) the dirty range.
+function publishTrees(attribute,count){
+  if(!attribute)return;
+  attribute.clearUpdateRanges();
+  attribute.addUpdateRange(0,count*attribute.itemSize);
+  attribute.needsUpdate=true;
+}
 // 1 deciduous, 2 fir, 3 evergreen broadleaf, 4 spreading broadleaf,
 // 5 library oak, 6 hanging conifer, 7 open pine, 8 small spreading, 9 upright.
 const typicalCrownBase=[0,.40,.23,.40,.32,.32,.19,.39,.34,.44];
@@ -47,20 +55,21 @@ const farKinds=detailedKinds.filter(kind=>kind!==5);
 const conifer=kind=>kind===2||kind===6||kind===7;
 const fullCrown=typeof location!=='undefined'&&new URLSearchParams(location.search).get('quality')==='ultra';
 const formKind=[0,6,7,8,9,4];
-function twigImage(leafy=false){
+function twigImage(){
   const canvas=document.createElement('canvas');canvas.width=256;canvas.height=300;
   const d=canvas.getContext('2d'),rand=rng(310);
   function fork(x,y,a,len,w,depth){
     const endX=x+Math.sin(a)*len,endY=y-Math.cos(a)*len;
     d.lineCap='round';d.strokeStyle=depth<2?'#837463':'#705c4b';d.lineWidth=w;
     d.beginPath();d.moveTo(x,y);d.quadraticCurveTo(x+(endX-x)*.38+rand()*4,y+(endY-y)*.48,endX,endY);d.stroke();
-    if(leafy&&depth<=2){
-      for(let n=0;n<8;n++){const f=rand(),px=x+(endX-x)*f+(rand()-.5)*19,py=y+(endY-y)*f+(rand()-.5)*11;
-        d.fillStyle=['#637c42','#7c9052','#475f36','#95a45c'][n%4];d.beginPath();d.ellipse(px,py,3+rand()*3,1.8+rand()*1.6,a+rand()-.5,0,Math.PI*2);d.fill();}
-    }
-    if(depth){fork(endX,endY,a+.25+rand()*.43,len*.70,w*.66,depth-1);fork(endX,endY,a-.26-rand()*.49,len*.73,w*.70,depth-1);}
+    if(!depth)return;
+    // Let one leader continue through each fork. Offset the shorter spur
+    // and taper it earlier, avoiding a symmetric fan of detached dots.
+    const side=rand()<.5?1:-1;
+    fork(endX,endY,a+side*(.08+rand()*.28),len*.78,w*.77,depth-1);
+    fork(endX,endY,a-side*(.38+rand()*.54),len*(.52+rand()*.18),w*.63,depth-1);
   }
-  fork(128,300,0,103,5.2,6);const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;return tex;
+  fork(128,300,-.06,76,5.8,6);const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;return tex;
 }
 // Solve diffuse sky visibility once per template, rather than mistaking
 // the underside of every outer branch for an open part of the crown. We
@@ -129,7 +138,7 @@ function crownSky(geometry,sprays,areaFactor){
 }
 export function treeShape(fir,fine,seed,leafy,broad=false,avenueOak=false,kind=0){
   const rand=rng(seed),detail=rng(38851+seed),wood=[],v=[],uv=[],cc=[],indices=[];
-  const leafArea=[];
+  const leafArea=[],sprayCodes=[],sprayRandom=rng(7143+seed*101+kind);
   // A shaft continuing the previous stem shares its actual end section.
   // Two uncapped tubes meeting at different angles leave a bright wedge,
   // especially where the surveyed oak buttress turns into the curved bole.
@@ -307,6 +316,10 @@ export function treeShape(fir,fine,seed,leafy,broad=false,avenueOak=false,kind=0
     }
   }
   function panel(a,b,width,bow,tone,atlasSlot){
+    // Low six bits belong to the entire spray, including its folded tips.
+    // Keep this RNG separate from the survey dimensions and limb placement.
+    const rank=Math.floor(sprayRandom()*64);
+    const code=rank+64*(atlasSlot??3);
     if(fir||leafy)leafArea.push([a,b,width,bow,fir?.58:atlasSlot===1?1.13:.30]);
     const dir=b.clone().sub(a),right=new T.Vector3(-dir.z,.006,dir.x).normalize().multiplyScalar(width);
     if(fir){
@@ -343,6 +356,7 @@ export function treeShape(fir,fine,seed,leafy,broad=false,avenueOak=false,kind=0
       sprayBounds.expandByPoint(vertex);
       const sunward=.84+.17*row/2;
       v.push(...vertex.toArray());uv.push(atlasSlot===undefined?side:(atlasSlot+side)*.5,row/2);
+      sprayCodes.push(code);
       const group=tone*(side===.5?1.15:1.+(side-.5)*.21*gold);
       cc.push(group*sunward*(1+gold*.32),group*(.91+.1*row/2+gold*.10),group*(1.04-.12*row/2-gold*.15));
       if(row<2&&col<ribs-1){
@@ -367,6 +381,7 @@ export function treeShape(fir,fine,seed,leafy,broad=false,avenueOak=false,kind=0
       for(const [along,across,arch,lit] of [[0,0,0,.72],[.43,-.31,0,.91],[.50,0,.13,1.18],[.43,.31,0,.77],[1,0,-.075,1.04]]){
         const point=root.clone().addScaledVector(lengthDir,span*along).addScaledVector(lateral,span*across).addScaledVector(bend,span*arch);
         v.push(point.x,point.y,point.z);uv.push(.77+across*.022,.5+(.5-along)*.026);
+        sprayCodes.push(128+rank);
         cc.push(hue*lit*1.09,hue*lit,hue*lit*.89);
       }
       indices.push(k,k+1,k+2,k,k+2,k+3,k+1,k+4,k+2,k+2,k+4,k+3);
@@ -451,6 +466,7 @@ export function treeShape(fir,fine,seed,leafy,broad=false,avenueOak=false,kind=0
   // and keep the main scaffold stable between normal and high quality.
   for(const fan of fringe)panel(...fan);
   const crown=new T.BufferGeometry();crown.setIndex(indices);crown.setAttribute('position',new T.Float32BufferAttribute(v,3));crown.setAttribute('uv',new T.Float32BufferAttribute(uv,2));crown.setAttribute('color',new T.Float32BufferAttribute(cc,3));crown.computeVertexNormals();
+  crown.setAttribute('sprayCode',new T.Uint8BufferAttribute(sprayCodes,1));
   // A reduced template represents the same leaf area with fewer sprays.
   if(leafArea.length)crownSky(crown,leafArea,fine?1:avenueOak?1.48:kind===7?1.38:fir?1.83:2.53);
   const trunk=mergeGeometries(wood);wood.forEach(g=>g.dispose());crown.userData.surveySize=surveySize;return [trunk,crown];
@@ -819,13 +835,14 @@ export function campusTrees(scene,plants){
   foot.frustumCulled=false;foot.userData.noAutoCast=true;scene.add(foot);
   function treeFeet(near,eye){
     let index=0;
-    const contact=(x,z,radius,bias)=>{
+    const contact=(x,z,radius,bias,aspect=.91,rot=0)=>{
       // Reuse the same fan as surveyed trees, following the local bank.
       // Keep the ground in its own coordinates, even on a sloped verge.
       const y=ground(x,z)+bias;
-      let px=x+radius,pz=z,py=ground(px,pz)+bias;
+      const u=radius*Math.cos(rot),v=radius*Math.sin(rot);
+      let px=x+u,pz=z+v,py=ground(px,pz)+bias;
       for(let j=0;j<fan;j++){
-        const [a,b]=circle[j+1],qx=x+a*radius,qz=z+b*radius*.91,qy=ground(qx,qz)+bias;
+        const [a,b]=circle[j+1],qx=x+a*u-b*v*aspect,qz=z+a*v+b*u*aspect,qy=ground(qx,qz)+bias;
         const o=9*(index*fan+j);
         positions[o]=x;positions[o+1]=y;positions[o+2]=z;
         positions[o+3]=px;positions[o+4]=py;positions[o+5]=pz;
@@ -851,7 +868,11 @@ export function campusTrees(scene,plants){
       const radius=girth?Math.max(.60,Math.min(3.54,.39+girth*2.82)):
         Math.max(.55,Math.min(3.45,t.width*t.h*(t.kind===2?.14:.11)));
       const bias=t.oak?.024:.058;
-      contact(t.x,t.z,radius,bias);
+      // Turn the dappled patch with each specimen and follow its measured
+      // crown. Fade the last few metres so an entire row doesn't pop on.
+      const crown=t.oak??t;
+      const aspect=crown.major&&crown.minor?Math.max(.72,Math.min(1,crown.minor/crown.major)):.91;
+      contact(t.x,t.z,radius*(1.-T.MathUtils.smoothstep(t.ds,73**2,85**2)),bias,aspect,t.angle);
     }
     geo.setDrawRange(0,index*fan*3);
     geo.attributes.position.clearUpdateRanges();
@@ -931,10 +952,14 @@ export function campusTrees(scene,plants){
       for(const m of s.meshes)m.setMatrixAt(s.count,matrix);s.count++;
     }
     for(const s of sets.values()){
-      if(s.count&&s.shift)s.shift.needsUpdate=true;
-      if(s.count){if(s.stem)s.stem.needsUpdate=true;s.bio.needsUpdate=true;}
-      if(s.count)for(const m of s.meshes)m.instanceColor.needsUpdate=true;
-      for(const m of s.meshes){m.visible=s.count>0;m.count=s.count;m.userData.nearCount=s.nearCount;if(s.count)m.instanceMatrix.needsUpdate=true;}
+      const n=s.count;
+      if(n){
+        publishTrees(s.shift,n);publishTrees(s.stem,n);publishTrees(s.bio,n);
+      }
+      for(const m of s.meshes){
+        m.visible=n>0;m.count=n;m.userData.nearCount=s.nearCount;
+        if(n){publishTrees(m.instanceColor,n);publishTrees(m.instanceMatrix,n)}
+      }
     }
   };
 }

@@ -10,32 +10,79 @@ const steel=0xa8b0ac,iron=0x394243,black=0x1d2629;
 const paint=[0,0xba5033,0x187685,0x38425d,0xebad42,0x73916b];
 const cube=new T.BoxGeometry(),post=new T.CylinderGeometry(1,1,1,10);
 const up=new T.Vector3(0,1,0),axis=new T.Vector3();
+// These temporary pieces only supply transforms and a tint to bake().
+// They never render, so skip allocating a throwaway material for each.
 function block(g,color,x,y,z,w,h,d){
- const o=new T.Mesh(cube);o.position.set(x,y,z);o.scale.set(w,h,d);o.userData.tint=color;g.add(o);return o;
+ const o=new T.Mesh(cube,null);o.position.set(x,y,z);o.scale.set(w,h,d);o.userData.tint=color;g.add(o);return o;
 }
 function rod(g,color,a,b,r){
- const o=new T.Mesh(post),p=new T.Vector3(...a),q=new T.Vector3(...b);
+ const o=new T.Mesh(post,null),p=new T.Vector3(...a),q=new T.Vector3(...b);
  o.position.copy(p).lerp(q,.5);o.scale.set(r,p.distanceTo(q),r);
  o.quaternion.setFromUnitVectors(up,axis.subVectors(q,p).normalize());o.userData.tint=color;g.add(o);
 }
 function arc(g,color,coords,r,n=15){
  const curve=new T.CatmullRomCurve3(coords.map(p=>new T.Vector3(...p)));
- const o=new T.Mesh(new T.TubeGeometry(curve,n,r,7,false));
+ const o=new T.Mesh(new T.TubeGeometry(curve,n,r,7,false),null);
  o.userData.tint=color;g.add(o);
 }
-function bake(group){
+// Player bike parts arrive as expanded triangle lists. They occur at many
+// racks. Index each source once, matching exact float bits for both position
+// and normal to preserve the hard/soft seams on frames, tyres and cables.
+function indexed(geo,cache){
+ if(geo.index)return geo;
+ if(cache.has(geo))return cache.get(geo);
+ const {position,normal}=geo.attributes;
+ const bits=a=>new Uint32Array(a.array.buffer,a.array.byteOffset,a.array.length);
+ const p=bits(position),n=bits(normal),unique=new Map(),indices=[],pos=[],norm=[];
+ for(let i=0;i<p.length;i+=3){
+  const key=[p[i],p[i+1],p[i+2],n[i],n[i+1],n[i+2]].join(',');
+  let id=unique.get(key);
+  if(id===undefined){
+   id=unique.size;unique.set(key,id);
+   for(let j=i;j<i+3;j++){pos.push(position.array[j]);norm.push(normal.array[j])}
+  }
+  indices.push(id);
+ }
+ const part=new T.BufferGeometry();
+ part.setIndex(indices);
+ part.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+ part.setAttribute('normal',new T.Float32BufferAttribute(norm,3));
+ cache.set(geo,part);return part;
+}
+function bake(group,cache){
  group.updateMatrixWorld(true);
- const chunks=[],color=new T.Color();
+ // Write the transformed vertices once into the final buffers. A shared
+ // spoke or hoop keeps its original indices, including hard-edge seams.
+ let vertices=0,corners=0;
+ const parts=[];
  group.traverse(o=>{
   if(!o.isMesh)return;
-  const geo=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();
-  geo.applyMatrix4(o.matrixWorld);geo.deleteAttribute('uv');
-  if(o.userData.tint===undefined)color.copy(o.material.color);else color.setHex(o.userData.tint);
-  const a=new Float32Array(geo.attributes.position.count*3);
-  for(let j=0;j<a.length;j+=3)color.toArray(a,j);
-  geo.setAttribute('color',new T.BufferAttribute(a,3));chunks.push(geo);
+  const geo=indexed(o.geometry,cache);
+  parts.push({o,geo});
+  vertices+=geo.attributes.position.count;
+  corners+=geo.index.count;
  });
- const geom=mergeGeometries(chunks);geom.computeBoundingSphere();return geom;
+ const pos=new Float32Array(vertices*3),norm=new Float32Array(vertices*3),colors=new Float32Array(vertices*3);
+ const indices=vertices<65536?new Uint16Array(corners):new Uint32Array(corners);
+ const color=new T.Color(),normalMatrix=new T.Matrix3();
+ let vertex=0,corner=0;
+ for(const {o,geo} of parts){
+  const {index,attributes:{position,normal}}=geo;
+  normalMatrix.getNormalMatrix(o.matrixWorld);
+  if(o.userData.tint===undefined)color.copy(o.material.color);else color.setHex(o.userData.tint);
+  const start=vertex*3,end=start+position.count*3;
+  new T.BufferAttribute(pos.subarray(start,end),3).copyArray(position.array).applyMatrix4(o.matrixWorld);
+  new T.BufferAttribute(norm.subarray(start,end),3).copyArray(normal.array).applyNormalMatrix(normalMatrix);
+  for(let i=start;i<end;i+=3)color.toArray(colors,i);
+  for(let i=0;i<index.count;i++)indices[corner++]=vertex+index.array[i];
+  vertex+=position.count;
+ }
+ const geom=new T.BufferGeometry();
+ geom.setAttribute('position',new T.BufferAttribute(pos,3));
+ geom.setAttribute('normal',new T.BufferAttribute(norm,3));
+ geom.setAttribute('color',new T.BufferAttribute(colors,3));
+ geom.setIndex(new T.BufferAttribute(indices,1));
+ geom.computeBoundingSphere();return geom;
 }
 function hoop(g,x,y,level){
  for(const s of [-1,1]){
@@ -88,7 +135,7 @@ export function furniture(scene,regular,crank,wheels,orange){
  const shadow=new T.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2,
   vertexShader:'varying vec2 p;void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:'varying vec2 p;void main(){float t=max(0.,1.-dot(p,p));gl_FragColor=vec4(.014,.021,.027,t*t*.66);}'});
- const grade=streetGrade();
+ const grade=streetGrade(),cache=new WeakMap();
  const batches=fixtures.map(({point,center,yaw,slots,lift},order)=>{
   const g=new T.Group(),patches=[];
   const y0=ground(...center)+lift,level=(x,z)=>{const p=point(x,z);return grade(p,ground(...p)+lift)-y0;};
@@ -136,7 +183,7 @@ export function furniture(scene,regular,crank,wheels,orange){
    block(g,iron,x,y+.053,0,.57,.08,.548);
    patch(x,0,1.22,1.14);
   }
-  const o=new T.Group(),mesh=new T.Mesh(bake(g),body);
+  const o=new T.Group(),mesh=new T.Mesh(bake(g,cache),body);
   mesh.castShadow=mesh.receiveShadow=true;
   const contact=new T.Mesh(mergeGeometries(patches),shadow);
   contact.userData.noAutoCast=true;

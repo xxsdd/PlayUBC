@@ -10,7 +10,11 @@ import {reflectiveGlass} from './glass-reflections.js';
 import {edgeKind,cladMaterial,measureEdges} from './cladding27.js';
 import {reflectSauder} from './south-pool.js';
 
+// All districts use the same seed and UV scale. Share the pixels and GPU
+// upload, but leave the curved fountain free to change its own UV transform.
+const swatches=new Map();
 function swatch(name){
+  if(swatches.has(name))return swatches.get(name);
   const canvas=document.createElement('canvas');canvas.width=256;canvas.height=512;
   const ctx=canvas.getContext('2d');let seed=2507;
   const rand=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};
@@ -26,12 +30,16 @@ function swatch(name){
         ctx.beginPath();ctx.moveTo(4,f);ctx.quadraticCurveTo(w+5,f-2,w+4,f-15);ctx.quadraticCurveTo(w*.35,f-13,4,f);ctx.fill();
       }ctx.restore();
     }
+  }else if(name==='screen'){
+    ctx.drawImage(swatch('stone').image,0,0);
+    ctx.fillStyle='#7a8483';
+    for(let y=0;y<512;y+=7)for(let x=0;x<256;x+=7)ctx.fillRect(x+(y%2)*3,y,2,2);
   }else{
     ctx.fillStyle='#eae9e6';ctx.fillRect(0,0,256,512);
     for(let i=0;i<37000;i++){let g=Math.floor(50+rand()*151);ctx.fillStyle='rgba('+g+','+g+','+g+','+(.04+rand()*.14)+')';ctx.fillRect(rand()*256,rand()*512,rand()*2+.5,rand()*1.5+.5);}
-    if(name==='screen'){ctx.fillStyle='#7a8483';for(let y=0;y<512;y+=7)for(let x=0;x<256;x+=7)ctx.fillRect(x+(y%2)*3,y,2,2);}
   }
-  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=8;return tex;
+  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=8;
+  swatches.set(name,tex);return tex;
 }
 export function plaque(root,rows,p,w,h,{background,ink='white',font='Arial',aligned='center'}={}){
   const cv=document.createElement('canvas');cv.width=1024;cv.height=256;const d=cv.getContext('2d');
@@ -90,7 +98,7 @@ const replacedShells=new Set([
 export function loadSiteModel(root,model,lit,chooseMaterial,scanSite=false){
   const raw=model.buffer,start=model.byteOffset,header=new DataView(raw,start).getUint32(0,true);
   const manifest=JSON.parse(new TextDecoder().decode(new Uint8Array(raw,start+4,header)));
-  let offset=start+4+header;const materials=new Map(),textures=new Map();
+  let offset=start+4+header;const materials=new Map();
   for(const [name,kind,color,count,indices] of manifest){
     if(replacedShells.has(name)){
       offset+=count*3*Float32Array.BYTES_PER_ELEMENT+indices*Uint32Array.BYTES_PER_ELEMENT;
@@ -106,7 +114,7 @@ export function loadSiteModel(root,model,lit,chooseMaterial,scanSite=false){
         lit.push([mat,kind==='glassBlue'?.11:kind==='botanic'?.50:.66]);
       }
       const pattern=mat.map?null:kind==='botanic'?'botanic':kind==='screen'?'screen':['concrete','limestone','granite','paving','board','sand','coping'].includes(kind)?'stone':null;
-      if(pattern){if(!textures.has(pattern))textures.set(pattern,swatch(pattern));mat.map=textures.get(pattern);
+      if(pattern){mat.map=swatch(pattern);
         if(kind==='botanic'){mat.color.set('white');mat.emissiveMap=mat.map;}}
       if(kind==='botanic')reflectiveGlass(mat,'.52');
       else if(mat.userData.libraryGlass||['glass','glassBlue','paneWarm','foyerGlass'].includes(kind))reflectiveGlass(mat);
@@ -220,7 +228,7 @@ export function mainMallScene(scene){
   // Seat the inscription on the curved stone face. The face overlaps the
   // old lip by a few mm, and the recessed plinth meets the sloping paving.
   const face=new T.Mesh(new T.CylinderGeometry(9.054,9.054,.304,192,1,true),
-    new T.MeshStandardMaterial({color:0xcfc8b9,roughness:.71,map:swatch('stone')}));
+    new T.MeshStandardMaterial({color:0xcfc8b9,roughness:.71,map:swatch('stone').clone()}));
   face.material.map.repeat.set(21,.23);
   applySurvey(face.material,'granite',{scale:Math.PI*18.108/28,uv:[Math.PI*18.108,.304],mix:.69,normal:.53,rough:.36});
   // Runoff follows the 88 capstone joints. Fade detail inside the

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {gzipSync,gunzipSync} from 'node:zlib';
+import {roomPacks} from './cloudflare/build.cjs';
 import {read} from '../tools/scenes.cjs';
 import {maxBytes} from './scene-format.mjs';
 import {GLTFLoader} from './scene-loader.js';
@@ -83,4 +85,114 @@ test('phone rejects oversized, malformed and mismatched rooms before invoking Th
   await assert.rejects(createRoom({...room,embedded:Buffer.alloc(64).toString('base64')}),/Invalid GLB/);
   await assert.rejects(createRoom({...room,sha256:'0'.repeat(64)}),/Unexpected scene digest/);
   assert.equal(parse.mock.callCount(),0);
+});
+
+test('hosted packs round-trip and recover from missing or partial assets on either tier',async t=>{
+  const key='/game/'+'1'.repeat(24)+'.bin';
+  let packed;
+  const index=roomPacks([room],(data,ext)=>{assert.equal(ext,'bin');packed=data;return key});
+  assert.deepEqual(index[room.sha256],[key,model.length]);
+  assert.deepEqual(gunzipSync(packed),model);
+  assert.throws(()=>roomPacks([{...room,sha256:'0'.repeat(64)}]),/changed during build/);
+  const native=globalThis.fetch,online={...room,embedded:undefined};
+  globalThis.self=globalThis;
+  globalThis.createImageBitmap=async blob=>({width:1,height:1,close(){},
+    digest:createHash('sha256').update(new Uint8Array(await blob.arrayBuffer())).digest('hex')});
+  t.after(()=>{
+    delete globalThis.self;delete globalThis.createImageBitmap;
+    delete globalThis.__ubcRoomPacks;delete globalThis.__ubcMobile;
+  });
+  const raw='https://raw.githubusercontent.com/xxsdd/PlayUBC/main/scenes/'+room.id+'/room.glb';
+  let response,calls;
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    if(url.startsWith('blob:'))return native(url,options);
+    calls.push(url);
+    if(url===key)return response();
+    assert.equal(url,raw);
+    return new Response(model);
+  });
+  for(const phone of [false,true]){
+    globalThis.__ubcMobile=phone;
+    const baseline=await fingerprint(room);
+    for(const [registry,serve,expected] of [
+      [index,()=>new Response(packed),[key]],
+      [{},null,[raw]],
+      [index,()=>new Response(null,{status:404}),[key,raw]],
+      [index,()=>new Response(packed.subarray(0,33)),[key,raw]],
+      [index,()=>new Response(gzipSync(model.subarray(0,64))),[key,raw]],
+      [{[room.sha256]:[key,64]},()=>new Response(packed),[key,raw]]
+    ]){
+      globalThis.__ubcRoomPacks=registry;response=serve;calls=[];
+      assert.equal(await fingerprint(online),baseline);
+      assert.deepEqual(calls,expected);
+    }
+  }
+  globalThis.__ubcRoomPacks=index;
+  const abort=new AbortController();
+  response=()=>{abort.abort();throw abort.signal.reason};calls=[];
+  await assert.rejects(createRoom(online,abort.signal),{name:'AbortError'});
+  assert.deepEqual(calls,[key]);
+  const wrong='a'.repeat(64);
+  globalThis.__ubcRoomPacks={[wrong]:[key,model.length]};
+  response=()=>new Response(packed);calls=[];
+  await assert.rejects(createRoom({...online,sha256:wrong}),/Unexpected scene digest/);
+  assert.deepEqual(calls,[key]);
+});
+
+test('phone selects a validated derivative, desktop and offline still use originals',async t=>{
+  const {room:original}=read('old-aud',true);
+  const online={...original,embedded:undefined};
+  const key='/game/'+'2'.repeat(24)+'.bin',fallback='/game/'+'3'.repeat(24)+'.bin';
+  let phone,full;
+  const registry=roomPacks([online],bytes=>{phone=bytes;return key},true);
+  globalThis.__ubcRoomPacks=roomPacks([online],bytes=>{full=bytes;return fallback});
+  globalThis.__ubcMobileRoomPacks=registry;
+  const entry=registry[online.sha256];
+  assert.notEqual(entry[2],online.sha256);
+  globalThis.self=globalThis;
+  globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});
+  t.after(()=>{
+    delete globalThis.self;delete globalThis.createImageBitmap;delete globalThis.__ubcMobile;
+    delete globalThis.__ubcMobileRoomPacks;delete globalThis.__ubcRoomPacks;
+  });
+  const parse=t.mock.method(GLTFLoader.prototype,'parseAsync');
+  const native=globalThis.fetch,calls=[];
+  let serve=()=>new Response(phone);
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    if(url.startsWith('blob:'))return native(url,options);
+    calls.push(url);
+    if(url===key)return serve();
+    assert.equal(url,fallback);
+    return new Response(full);
+  });
+  async function check(info,expected,hasBake){
+    const active=await createRoom(info);
+    active.dispose();
+    assert.deepEqual(calls.splice(0),expected);
+    const json=parse.mock.calls.at(-1).arguments[0];
+    assert.equal(!!json.scenes[0].extras?.playubcIrradiance,hasBake);
+  }
+  globalThis.__ubcMobile=true;
+  await check(online,[key],false);
+  await check(original,[],true);
+  globalThis.__ubcMobile=false;
+  await check(online,[fallback],true);
+  globalThis.__ubcMobile=true;
+  serve=()=>new Response(null,{status:404});
+  await check(online,[key,fallback],true);
+  serve=()=>new Response(phone);
+  registry[online.sha256]=[key,entry[1]-1,entry[2]];
+  await check(online,[key,fallback],true);
+  registry[online.sha256]=['https://example.org/'+key,entry[1],entry[2]];
+  await check(online,[fallback],true);
+  const count=parse.mock.callCount();
+  registry[online.sha256]=[key,entry[1],'a'.repeat(64)];
+  await assert.rejects(createRoom(online),/Unexpected scene digest/);
+  assert.deepEqual(calls.splice(0),[key]);
+  registry[online.sha256]=entry;
+  const abort=new AbortController();
+  serve=()=>{abort.abort();throw abort.signal.reason};
+  await assert.rejects(createRoom(online,abort.signal),{name:'AbortError'});
+  assert.deepEqual(calls,[key]);
+  assert.equal(parse.mock.callCount(),count);
 });

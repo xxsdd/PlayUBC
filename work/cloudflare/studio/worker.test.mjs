@@ -47,14 +47,19 @@ test('invites, previews, conflicts, restore, revocation, owner separation',async
   assert.ok(id);
   assert.equal((await (await send('/build/live')).json()).id,null);
   assert.equal((await send('/build/'+id+'/desktop')).status,200);
+  assert.equal((await send('/build/'+id+'/desktop')).headers.get('cache-control'),'no-store');
   assert.equal((await send('/api/source/'+id)).status,401);
   const publish=()=>send('/api/publish',guest,{version:0,id});
   const responses=await Promise.all([publish(),publish()]);
   assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
   assert.equal((await (await send('/build/live')).json()).id,id);
+  assert.equal((await send('/build/live')).headers.get('cache-control'),'no-store');
+  for(const target of ['desktop','mobile'])
+    assert.equal((await send('/build/'+id+'/'+target)).headers.get('cache-control'),'private, max-age=86400, immutable');
   assert.equal((await send('/api/revoke',key,{id:invite.id})).status,200);
   assert.equal((await send('/api/state',guest)).status,403);
   assert.equal((await send('/api/restore',key,{version:1,revision:0})).status,200);
+  assert.equal((await send('/build/'+id+'/mobile')).headers.get('cache-control'),'no-store');
   const state=await (await send('/api/state',key)).json();
   assert.equal(state.head.id,null);assert.equal(state.history.length,2);
 });

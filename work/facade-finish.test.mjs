@@ -39,6 +39,31 @@ function harness(){
   return {build,...mod.exports};
 }
 
+test('mixed facade faces keep winding, normals and the WebGL primitive restart boundary',()=>{
+  const {Scene,exchangeBuilder,world}=harness();
+  const building=world.buildings.find(b=>b[6]==='VBL10192');
+  const quad=[[0,0,0],[1,0,0],[1,1,0],[0,1,0]],tri=quad.slice(0,3);
+  for(const count of [65535,65536]){
+    const scene=new Scene(),g=exchangeBuilder(scene,building),expected=[];
+    let n=0;
+    function add(points){
+      g.quad(points,0x778899,'wood');
+      expected.push(n,n+1,n+2);
+      if(points.length===4)expected.push(n,n+2,n+3);
+      n+=points.length;
+    }
+    add(quad);add(tri);add(tri);add(tri);
+    for(let t=0;t<(count===65535?2:1);t++)add(tri);
+    while(n<count)add(quad);
+    assert.equal(n,count);
+    g.install();
+    const {index,attributes}=scene.children[0].geometry;
+    const Index=count===65535?Uint16Array:Uint32Array;
+    assert.deepEqual(index.array,new Index(expected));
+    assert.equal(attributes.normal.getZ(n-1),1);
+  }
+});
+
 test('shared facade program binds the correct timber grain and existing PBR samplers',()=>{
   const {build}=harness();
   const oak=build('VBL10192'),walnut=build('VBL10139');

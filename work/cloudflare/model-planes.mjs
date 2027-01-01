@@ -1,3 +1,26 @@
+// The street raster is mostly pairs of 16-bit fixed-point coordinates.
+// Difference each axis separately, including the occasional polygon
+// header, and group the high bytes so gzip sees long runs of zero/255.
+export function packSurface(bytes){
+  if(bytes.length%2)throw Error('Unaligned street raster');
+  const words=bytes.length/2,src=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  const out=new Uint8Array(bytes.length);
+  for(let i=0;i<words;i++){
+    const delta=src.getUint16(2*i,true)-(i<2?0:src.getUint16(2*i-4,true));
+    out[i]=delta;out[words+i]=delta>>>8;
+  }
+  return out;
+}
+export function unpackSurface(bytes){
+  if(bytes.length%2)throw Error('Unaligned street raster');
+  const words=bytes.length/2,dst=new DataView(new ArrayBuffer(bytes.length));
+  for(let i=0;i<words;i++){
+    const delta=bytes[i]|bytes[i+words]<<8;
+    dst.setUint16(2*i,delta+(i<2?0:dst.getUint16(2*i-4,true)),true);
+  }
+  return new Uint8Array(dst.buffer);
+}
+
 // Most model data is XYZ triplets or triangle indices. Delta code the three
 // lanes independently and group equal-significance bytes before gzip. All
 // arithmetic wraps at 32 bits, including for headers and IEEE float bits.

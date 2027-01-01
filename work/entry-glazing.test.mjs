@@ -82,7 +82,40 @@ test('a graded view reaches full brightness at the sill without repeated resizin
   assert.equal(draw(10).picture.value.image.width,1280);
   assert.equal(draw(14).picture.value.image.width,1280);
   assert.equal(draw(.04).exposure.value,1);
+  for(night of [0,.5,1]){
+    let last=draw(.5).exposure.value;
+    assert.equal(last,1);
+    for(let i=6;i<=90;i++){
+      const exposure=draw(i*.1).exposure.value;
+      assert.ok(exposure<=last&&exposure>0&&last-exposure<.025);
+      last=exposure;
+    }
+  }
   view.hide();assert.equal(view.graded,false);
+});
+
+test('distant rooms use half the rows without moving the sightline or dropping the first near frame',()=>{
+  const {d,campus,camera,view}=setup();
+  const model={scene:new T.Scene(),preview(r,eye){
+    const {rows,picture}=campus.getObjectByName('Doorway view').material.uniforms;
+    const far=camera.position.z<-10;
+    assert.equal(picture.value.image.height,far?216:720);
+    // The room faces +X, the street faces +Z. Their rays must land
+    // on the same display line after undoing the off-axis crop.
+    const street=new T.Vector3(9,5,4.52).project(camera);
+    const room=new T.Vector3(7,3,-2).project(eye);
+    assert.ok(Math.abs((street.y*.5+.5)*rows.value.x+rows.value.y-(room.y*.5+.5))<1e-6);
+    assert.equal(!!eye.view?.enabled,far);
+    frames++;
+  }};
+  let frames=0;
+  for(const distance of [18,8]){
+    camera.position.set(9,4,2.52-distance);
+    camera.rotation.set(.13,Math.PI,0,'YXZ');
+    view.paint({preview:{d,model}},{active:false},{},camera,100+frames,()=>{});
+  }
+  assert.equal(frames,2);
+  view.hide();
 });
 
 test('looking away from the door retains campus glazing, restores state on an interrupted pass and releases the texture',()=>{

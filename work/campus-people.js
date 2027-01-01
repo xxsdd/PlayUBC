@@ -6,17 +6,34 @@ import {studentMaterial,SKIN,FABRIC,HAIR,GLASS} from './student-surfaces.js';
 // existing walkers and riders: this module only turns their joints into bones.
 export const LOOKS=['ma','fa','mb','fb','mc','fc'];
 export let BONES=[];
-let bytes,view,head,meta,pictures;
+let bytes,view,head,meta,pictures,detailView,waiting;
 // people-pack.js hands over the models. Tools that never load it, such as the
 // room preview, keep the small sculpted people of campus-visitors.js and the
 // original student of student-plain.js.
 // A code preview can run on packaged files from before the pack existed.
-export function installPeople(packed,colours,cutout){
+export function installPeople(packed,colours,cutout,stream=false){
   if(!packed?.byteLength)return;
   bytes=packed instanceof Uint8Array?packed:new Uint8Array(packed);
   view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
   head=view.getUint32(0,true);meta=JSON.parse(new TextDecoder().decode(bytes.subarray(4,4+head)));
   pictures={colours,cutout};BONES=meta.bones;
+  detailView=null;
+  waiting=stream&&meta.detail?[]:null;
+  return waiting?meta.detail:null;
+}
+// The figure, material and posed skeleton stay in place. Only replace
+// the buffers of the shared wardrobe geometry, one item per idle slice.
+export function finishPeople(data,enqueue){
+  if(!waiting)return;
+  const jobs=waiting;
+  waiting=null;
+  if(!data||data.byteLength!==meta.detail.length)return;
+  detailView=new DataView(data.buffer,data.byteOffset,data.byteLength);
+  function next(){
+    jobs.pop()();
+    if(jobs.length)enqueue(next);
+  }
+  if(jobs.length)enqueue(next);
 }
 export const peopleReady=()=>!!meta;
 const down=new T.Vector3(0,-1,0),one=new T.Vector3(1,1,1);
@@ -106,24 +123,27 @@ export function surface(look,x,y,front=true){
 
 const decoded=new Map();
 function decode(look,lod){
+  const detail=lod==='hi'&&meta.detail?.looks[look];
+  if(detail&&!detailView)return decode(look,'lo');
   const key=look+lod;
   if(decoded.has(key))return decoded.get(key);
-  const [start,count,tail,size]=meta.looks[look][lod],base=4+head,step=meta.stride;
+  const [start,count,tail,size]=detail||meta.looks[look][lod],base=detail?0:4+head,step=meta.stride;
+  const source=detail?detailView:view;
   const g={count,position:new Float32Array(count*3),normal:new Float32Array(count*3),uv:new Float32Array(count*2),
     joint:new Uint8Array(count*4),weight:new Uint8Array(count*4),kind:new Uint8Array(count),index:new Uint16Array(size)};
   const n=new T.Vector3();
   for(let i=0;i<count;i++){
     const o=base+start+i*step;
     for(let k=0;k<3;k++){
-      g.position[i*3+k]=view.getInt16(o+k*2,true)/meta.scale;
-      g.joint[i*4+k]=view.getUint8(o+12+k);g.weight[i*4+k]=view.getUint8(o+15+k);
+      g.position[i*3+k]=source.getInt16(o+k*2,true)/meta.scale;
+      g.joint[i*4+k]=source.getUint8(o+12+k);g.weight[i*4+k]=source.getUint8(o+15+k);
     }
-    const x=view.getInt8(o+6)/127,y=view.getInt8(o+7)/127,z=1-Math.abs(x)-Math.abs(y),t=Math.max(-z,0);
+    const x=source.getInt8(o+6)/127,y=source.getInt8(o+7)/127,z=1-Math.abs(x)-Math.abs(y),t=Math.max(-z,0);
     n.set(x+(x>=0?-t:t),y+(y>=0?-t:t),z).normalize().toArray(g.normal,i*3);
-    g.uv[i*2]=view.getUint16(o+8,true)/65535;g.uv[i*2+1]=view.getUint16(o+10,true)/65535;
-    g.kind[i]=view.getUint8(o+18);
+    g.uv[i*2]=source.getUint16(o+8,true)/65535;g.uv[i*2+1]=source.getUint16(o+10,true)/65535;
+    g.kind[i]=source.getUint8(o+18);
   }
-  for(let i=0;i<size;i++)g.index[i]=view.getUint16(base+tail+i*2,true);
+  for(let i=0;i<size;i++)g.index[i]=source.getUint16(base+tail+i*2,true);
   decoded.set(key,g);return g;
 }
 
@@ -132,7 +152,8 @@ const tags=[SKIN,FABRIC,FABRIC,FABRIC,0,HAIR,GLASS,HAIR];
 // The pictures carry shading around this grey; a tint divides it out again.
 const grey=[1,.40,.40,.36,.36,.31,1,.156];
 // add: {position,color,surfaceData,joint} of rigid accessories in joint space.
-export function dressed(look,{lod='hi',top,trousers,shirt=0xe9e4d8,shoes=0xe8e6df,hair,capped=false,bind,add=null,remap=null}){
+export function dressed(look,options){
+  const {lod='hi',top,trousers,shirt=0xe9e4d8,shoes=0xe8e6df,hair,capped=false,bind,add=null,remap=null}=options;
   const src=decode(look,lod),extra=add?add.position.length/3:0,total=src.count+extra;
   const position=new Float32Array(total*3),normal=new Float32Array(total*3),uv=new Float32Array(total*2),
     color=new Float32Array(total*3),surface=new Float32Array(total*2),joint=new Uint8Array(total*4),weight=new Uint8Array(total*4);
@@ -172,6 +193,14 @@ export function dressed(look,{lod='hi',top,trousers,shirt=0xe9e4d8,shoes=0xe8e6d
   g.setAttribute('skinIndex',new T.BufferAttribute(joint,4));
   g.setAttribute('skinWeight',new T.BufferAttribute(weight,4,true));
   g.setIndex(index);
+  if(waiting&&lod==='hi'&&meta.detail.looks[look]){
+    waiting.push(()=>{
+      const full=dressed(look,options);
+      g.dispose();
+      g.index=full.index;g.attributes=full.attributes;
+      g.boundingBox=g.boundingSphere=null;
+    });
+  }
   return g;
 }
 

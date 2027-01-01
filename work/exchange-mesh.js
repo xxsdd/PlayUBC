@@ -158,7 +158,9 @@ function finish(key,labels,site,skins,fixtures){
   const lamps=key==='light',clear=key==='clear',pond=key==='pond',pane=key==='window',logo=key==='sign';
   const m=new T.MeshStandardMaterial({
     vertexColors:true,roughness:pane?.23:clear?.19:lamps?.37:.83,side:logo?T.FrontSide:T.DoubleSide,
-    transparent:clear,depthWrite:!clear,opacity:clear?.29:1,
+    // The carriage is viewed through a display case with both faces in view.
+    // Use the material uniform so this can still share the campus glass shader.
+    transparent:clear,depthWrite:!clear,opacity:clear?(site==='VBL10051'?.095:.29):1,
     ...(logo?{map:labels,...(site==='VBL10065'?{alphaTest:.27}:{})}:{}),
   });
   if(clear)m.forceSinglePass=true;
@@ -225,7 +227,7 @@ function finish(key,labels,site,skins,fixtures){
     `;
     else if(clear)code=`
       float f=pow(1.-max(0.,dot(normalize(vViewPosition),normal)),3.);
-      diffuseColor.a=clamp((skin>15.5?.41:.21)+f*.52,0.,.84);
+      diffuseColor.a=clamp((skin>15.5?.41:.21)*(opacity/.29)+f*.52,0.,.84);
       totalEmissiveRadiance+=terminalNight*vec3(.092,.104,.106);
     `;
     else if(lamps||logo)code='totalEmissiveRadiance+=diffuseColor.rgb*('+ (logo?'.23+.36':'.65+1.7')+'*terminalNight);';
@@ -676,6 +678,25 @@ function reserveVertices(batch,required){
   }
 }
 
+// Each face owns a contiguous run of vertices. Most are quads, so only
+// record the exceptions and emit one exact-size index stream on install.
+function faceIndices(batch){
+  const {count,indexCount,exceptions}=batch;
+  // WebGL2 reserves the all-ones index for primitive restart.
+  const Index=count>65535?Uint32Array:Uint16Array;
+  const data=new Index(indexCount);
+  for(let n=0,i=0,t=0;i<indexCount;){
+    data[i++]=n;data[i++]=n+1;data[i++]=n+2;
+    if(n===exceptions[t]){
+      n+=exceptions[t+1];t+=2;
+    }else{
+      data[i++]=n;data[i++]=n+2;data[i++]=n+3;
+      n+=4;
+    }
+  }
+  return new T.BufferAttribute(data,1);
+}
+
 // Exchange batches have indexed, non-morphing Float32 positions. Accumulate
 // each triangle in index order, rounding after each add just like Three.js.
 // Combine the bounds scan with normalization to avoid extra vertex walks.
@@ -733,7 +754,7 @@ export function exchangeBuilder(scene,building){
       // Opaque walls use a world-space projection. Only street steps
       // still use authored UVs for their tread/riser joints on phones.
       const uv=handheld&&key==='wall'&&!street?null:[];
-      b={key,hidden,count:0,p:[],c:[],uv,type:[],index:[],rooms:[]};
+      b={key,hidden,count:0,p:[],c:[],uv,type:[],indexCount:0,exceptions:[],rooms:[]};
       batches.set(id,b);
     }
     const n=b.count;
@@ -758,8 +779,8 @@ export function exchangeBuilder(scene,building){
         b.uv[2*i+1]=st?.[2*j+1]??+(j>1);
       }
     }
-    b.index.push(n,n+1,n+2);
-    if(points.length===4)b.index.push(n,n+2,n+3);
+    b.indexCount+=points.length===4?6:3;
+    if(points.length!==4)b.exceptions.push(n,points.length);
   }
   function block(center,x,y,z,col,kind,faceMask=7){
     if(!faceMask)return;
@@ -817,7 +838,7 @@ export function exchangeBuilder(scene,building){
     // Keep larger trim populations independently streamable.
     if(street)for(const key of ['wall','window','light']){
       const main=batches.get(key),trim=batches.get(key+'-small');
-      if(!main||!trim||trim.index.length>300*3)continue;
+      if(!main||!trim||trim.indexCount>300*3)continue;
       const offset=main.count;
       main.count+=trim.count;
       reserveVertices(main,main.count);
@@ -826,7 +847,8 @@ export function exchangeBuilder(scene,building){
         main[key].set(trim[key].subarray(0,trim.count*size),offset*size);
       }
       main.rooms.push(...trim.rooms);
-      for(const i of trim.index)main.index.push(offset+i);
+      main.indexCount+=trim.indexCount;
+      for(let i=0;i<trim.exceptions.length;i+=2)main.exceptions.push(offset+trim.exceptions[i],trim.exceptions[i+1]);
       batches.delete(key+'-small');
     }
     const meshes=[],shared=new Map();
@@ -839,18 +861,16 @@ export function exchangeBuilder(scene,building){
         // Position and fractional UVs (atlas labels, leaves and paving)
         // remain full precision. Don't retain capacity beyond their end.
         const temporary=handheld&&k!=='position'&&(k!=='uv'||b.key==='wall'||b.key==='window');
-        geometry.setAttribute(k,temporary?new T.BufferAttribute(view,sz):new T.Float32BufferAttribute(view,sz));
+        geometry.setAttribute(k,temporary||view.length===a.length?new T.BufferAttribute(view,sz):new T.Float32BufferAttribute(view,sz));
       };
       attr('position',b.p,3);attr('color',b.c,3);
       if(b.uv)attr('uv',b.uv,2);
       attr('finishType',b.type,1);
       if(b.rooms.length)geometry.setAttribute('roomData',new T.Float32BufferAttribute(b.rooms,2));
-      geometry.setIndex(b.index);finishShape(geometry);
+      geometry.setIndex(faceIndices(b));finishShape(geometry);
       if(b.key==='window'||(!handheld&&b.key==='wall'))measureEdges(geometry);
-      if(handheld){
-        compactMobileAttributes(geometry,b.key);
-        batches.delete(id);
-      }
+      if(handheld)compactMobileAttributes(geometry,b.key);
+      batches.delete(id);
       if(!shared.has(b.key))shared.set(b.key,finish(b.key,labels,building[6],skins,fixtures));
       if(b.ranges)bindBed(geometry,b.ranges);
       const mesh=new T.Mesh(geometry,shared.get(b.key));
@@ -872,7 +892,6 @@ export function exchangeBuilder(scene,building){
       if(small)continue;
       if(mesh.name.endsWith('/sign'))stageTrim(mesh);
       if(mesh.name.endsWith('/clear')){
-        mesh.geometry.computeBoundingBox();
         const {min,max}=mesh.geometry.boundingBox;
         if(max.y-min.y<4)stageTrim(mesh);
       }
