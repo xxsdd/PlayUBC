@@ -1,3 +1,4 @@
+import {james} from './james.mjs'
 import {route} from '../narrative/route.mjs'
 import {Story} from '../narrative/node_modules/inkjs'
 import rules from '../narrative/world-rules.json'
@@ -23,7 +24,7 @@ export function echoes({T,scene,student,player,landmarks,dist,canWalk,safePoint,
  let db={active:'main',records:{}},story,rec,key,goal,plan,trail=[],last=0,focus,near=false
  try{db=JSON.parse(localStorage.getItem('pg-ink-01'))||db}catch{}
  const actors=rules.npcs.map((n,i)=>{
-  const c=profiles.find(x=>x.id===n.name.toLowerCase()),a=student(false,i+1)
+  const c=profiles.find(x=>x.id===n.name.toLowerCase()),a=c.id==='james'?james(T):student(false,i+1)
   a.group.scale.setScalar(c.heightCm/175);a.group.visible=false;scene.add(a.group)
   const badge=new T.Mesh(new T.OctahedronGeometry(.11),new T.MeshBasicMaterial({color:c.coat}))
   badge.position.y=2.12;a.group.add(badge)
