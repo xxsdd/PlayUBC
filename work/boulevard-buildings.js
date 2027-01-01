@@ -1,5 +1,6 @@
 import {shrubAt,plants,markPlant} from './plants29.js'
 import {foodEntryGrade} from './survey-fnh.js'
+import {forecourtGrade} from './fnh-forecourt.js'
 import {eastGrade} from './east-mall23.js'
 import {engineeringDistrict} from './engineering21.js'
 import {scienceDistrict} from './science20.js'
@@ -2118,6 +2119,7 @@ function campusDistrict(options){
   y=sc.grade(x,z,y)
   y=eastGrade(x,z,y)
   y=foodEntryGrade(x,z,y)
+  y=forecourtGrade(a,b,y)
   return base.deckAt(a,b,y)
  }
  function canStep(from,p,sample){

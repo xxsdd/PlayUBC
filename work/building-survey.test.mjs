@@ -6,12 +6,12 @@ import {readFileSync} from 'node:fs';
 
 const root=fileURLToPath(new URL('.',import.meta.url));
 const bundle=buildSync({stdin:{resolveDir:root,contents:
-  "export {world,ground,canWalk} from './simulation.js';export {foundation} from './building-foundations.js';"+
-  "export {mappedBuildings} from './campus-navigation.js';export {elevation} from './survey-faces.js';export * from './survey-shells.js';export * from './building-survey.js'"},
+  "export {world,ground,footHeight,canWalk} from './simulation.js';export {foundation} from './building-foundations.js';"+
+  "export {mappedBuildings} from './campus-navigation.js';export {edge as fnhEdge} from './fnh-forecourt.js';export {elevation} from './survey-faces.js';export * from './survey-shells.js';export * from './building-survey.js'"},
   platform:'node',format:'cjs',bundle:true,write:false,loader:{'.bin':'binary','.jpg':'binary','.png':'binary'}});
 const env={exports:{}};
 new Function('module',bundle.outputFiles[0].text)(env);
-const {world,ground,foundation,canWalk,survey,hipRoof,surveyedShell,apertures}=env.exports;
+const {world,ground,footHeight,fnhEdge,foundation,canWalk,survey,hipRoof,surveyedShell,apertures}=env.exports;
 const buildings=world.buildings;
 const withId=id=>buildings.find(b=>b[6]===id);
 test('building study links start on walkable ground in both lighting conditions',()=>{
@@ -204,6 +204,7 @@ test('Recreation Centre breezeway and Pharmacy porch are open, pier and interior
 
 test('the East Mall porch is recessed and the garden pavilion is open only from the boardwalk',()=>{
   const ring=withId('VBL10082')[3][0],[[x,z],[u,v]]=ring.slice(24,26),len=Math.hypot(u-x,v-z);
+  assert.deepEqual(fnhEdge,ring.slice(29,31));
   const point=(s,d)=>[x+((u-x)*s-(v-z)*d)/len,z+((v-z)*s+(u-x)*d)/len];
   for(const door of [16.92,25.78]){
     for(let i=-31;i<=19;i++)assert.ok(canWalk(point(door,i/10)),door+' '+i);
@@ -213,4 +214,26 @@ test('the East Mall porch is recessed and the garden pavilion is open only from 
   const pt=(s,d)=>[-274.5+.975*s-.224*d,1480.3+.224*s+.975*d];
   for(let i=-24;i<=109;i++)for(const d of [-.7,0,.7])assert.ok(canWalk(pt(i/10,d)));
   for(const p of [[-3.2,0],[0,2.85],[0,-2.85],[7,1.45],[7,-1.45]])assert.ok(!canWalk(pt(...p)));
+});
+
+test('two flights lead from the sidewalk down to the Biological Sciences Road entrance',()=>{
+  const ring=withId('VBL10082')[3][0],[[x,z],[u,v]]=ring.slice(29,31),len=Math.hypot(u-x,v-z);
+  const point=(s,d)=>[x+((u-x)*s-(v-z)*d)/len,z+((v-z)*s+(u-x)*d)/len];
+  for(const s of [17.2,19.1,21]){
+    const levels=new Set();
+    let last=footHeight(...point(s,8));
+    for(let d=7.95;d>=.5;d-=.05){
+      const p=point(s,d),y=footHeight(...p);
+      assert.ok(canWalk(p),s+' '+d);
+      assert.ok(y<=last+.05&&last-y<.25,s+' '+d+' '+(last-y));
+      if(d>2.85&&d<6.9)assert.ok(y>ground(...p)+.02,'soil covers a tread at '+s+' '+d);
+      if(d<6.85)levels.add(y.toFixed(2));
+      last=y;
+    }
+    assert.equal(levels.size,12);
+    assert.ok(footHeight(...point(s,8))-last>2);
+  }
+  // Rails, end walls and the concrete fins stay closed.
+  for(const [s,d] of [[10,6.9],[26,6.9],[16.34,4.8],[21.86,4.8],[3.9,3],[30.7,3],[16.48,.7],[21.72,.7],[19.1,-1]])
+    assert.ok(!canWalk(point(s,d)),s+' '+d);
 });
