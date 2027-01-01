@@ -1,0 +1,2 @@
+# Echoes of Point Grey
+Phase 1: condensed English main story, real Ink compiler, three endings and exhaustive choice traversal. Run `npm install && npm test` here. Open dist/index.html offline after successful build. Quest and target tags are integration contracts only; no 3D game changes. Side quests, schedules and expanded dialogue remain future work. Fictional characters and events; historical details require verification.
