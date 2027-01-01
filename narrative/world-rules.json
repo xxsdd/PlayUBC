@@ -1,0 +1,707 @@
+{
+  "timezone": "America/Vancouver",
+  "simulationOnly": true,
+  "npcs": [
+    {
+      "name": "James",
+      "schedule": [
+        {
+          "from": "08:00",
+          "to": "12:00",
+          "location": "Bus Exchange"
+        },
+        {
+          "from": "12:00",
+          "to": "17:00",
+          "location": "Lower Mall"
+        },
+        {
+          "from": "17:00",
+          "to": "21:00",
+          "location": "Rose Garden"
+        }
+      ],
+      "movement": "walk_between_waypoints",
+      "interaction": "proximity",
+      "outsideSchedule": "unavailable"
+    },
+    {
+      "name": "Emily",
+      "schedule": [
+        {
+          "from": "08:00",
+          "to": "12:00",
+          "location": "Irving"
+        },
+        {
+          "from": "12:00",
+          "to": "17:00",
+          "location": "Nest"
+        },
+        {
+          "from": "17:00",
+          "to": "21:00",
+          "location": "Main Mall"
+        }
+      ],
+      "movement": "walk_between_waypoints",
+      "interaction": "proximity",
+      "outsideSchedule": "unavailable"
+    },
+    {
+      "name": "Maya",
+      "schedule": [
+        {
+          "from": "08:00",
+          "to": "12:00",
+          "location": "Nest"
+        },
+        {
+          "from": "12:00",
+          "to": "17:00",
+          "location": "Main Mall"
+        },
+        {
+          "from": "17:00",
+          "to": "21:00",
+          "location": "Irving"
+        }
+      ],
+      "movement": "walk_between_waypoints",
+      "interaction": "proximity",
+      "outsideSchedule": "unavailable"
+    },
+    {
+      "name": "Alex",
+      "schedule": [
+        {
+          "from": "08:00",
+          "to": "12:00",
+          "location": "West Mall"
+        },
+        {
+          "from": "12:00",
+          "to": "17:00",
+          "location": "Main Mall"
+        },
+        {
+          "from": "17:00",
+          "to": "21:00",
+          "location": "Lower Mall"
+        }
+      ],
+      "movement": "walk_between_waypoints",
+      "interaction": "proximity",
+      "outsideSchedule": "unavailable"
+    },
+    {
+      "name": "David",
+      "schedule": [
+        {
+          "from": "08:00",
+          "to": "12:00",
+          "location": "Faculty Club"
+        },
+        {
+          "from": "12:00",
+          "to": "17:00",
+          "location": "Rose Garden"
+        },
+        {
+          "from": "17:00",
+          "to": "21:00",
+          "location": "Faculty Club"
+        }
+      ],
+      "movement": "walk_between_waypoints",
+      "interaction": "proximity",
+      "outsideSchedule": "unavailable"
+    },
+    {
+      "name": "Sarah",
+      "schedule": [
+        {
+          "from": "08:00",
+          "to": "12:00",
+          "location": "Rose Garden"
+        },
+        {
+          "from": "12:00",
+          "to": "17:00",
+          "location": "Lower Mall"
+        },
+        {
+          "from": "17:00",
+          "to": "21:00",
+          "location": "Nest"
+        }
+      ],
+      "movement": "walk_between_waypoints",
+      "interaction": "proximity",
+      "outsideSchedule": "unavailable"
+    },
+    {
+      "name": "Daniel",
+      "schedule": [
+        {
+          "from": "08:00",
+          "to": "12:00",
+          "location": "Rose Garden"
+        },
+        {
+          "from": "12:00",
+          "to": "17:00",
+          "location": "Main Mall"
+        },
+        {
+          "from": "17:00",
+          "to": "21:00",
+          "location": "Nest"
+        }
+      ],
+      "movement": "walk_between_waypoints",
+      "interaction": "proximity",
+      "outsideSchedule": "unavailable"
+    },
+    {
+      "name": "Olivia",
+      "schedule": [
+        {
+          "from": "08:00",
+          "to": "12:00",
+          "location": "Remote"
+        },
+        {
+          "from": "12:00",
+          "to": "17:00",
+          "location": "Remote"
+        },
+        {
+          "from": "17:00",
+          "to": "21:00",
+          "location": "Remote"
+        }
+      ],
+      "movement": "walk_between_waypoints",
+      "interaction": "proximity",
+      "outsideSchedule": "unavailable"
+    },
+    {
+      "name": "Michael",
+      "schedule": [
+        {
+          "from": "08:00",
+          "to": "12:00",
+          "location": "Nest"
+        },
+        {
+          "from": "12:00",
+          "to": "17:00",
+          "location": "Main Mall"
+        },
+        {
+          "from": "17:00",
+          "to": "21:00",
+          "location": "Nest"
+        }
+      ],
+      "movement": "walk_between_waypoints",
+      "interaction": "proximity",
+      "outsideSchedule": "unavailable"
+    },
+    {
+      "name": "Anna",
+      "schedule": [
+        {
+          "from": "08:00",
+          "to": "12:00",
+          "location": "Irving"
+        },
+        {
+          "from": "12:00",
+          "to": "17:00",
+          "location": "Nest"
+        },
+        {
+          "from": "17:00",
+          "to": "21:00",
+          "location": "Irving"
+        }
+      ],
+      "movement": "walk_between_waypoints",
+      "interaction": "proximity",
+      "outsideSchedule": "unavailable"
+    },
+    {
+      "name": "Lin",
+      "schedule": [
+        {
+          "from": "08:00",
+          "to": "12:00",
+          "location": "CK Choi Building"
+        },
+        {
+          "from": "12:00",
+          "to": "17:00",
+          "location": "Main Mall"
+        },
+        {
+          "from": "17:00",
+          "to": "21:00",
+          "location": "Nest"
+        }
+      ],
+      "movement": "walk_between_waypoints",
+      "interaction": "proximity",
+      "outsideSchedule": "unavailable"
+    },
+    {
+      "name": "Sam",
+      "schedule": [
+        {
+          "from": "08:00",
+          "to": "12:00",
+          "location": "Nest"
+        },
+        {
+          "from": "12:00",
+          "to": "17:00",
+          "location": "Main Mall"
+        },
+        {
+          "from": "17:00",
+          "to": "21:00",
+          "location": "Marine Drive"
+        }
+      ],
+      "movement": "walk_between_waypoints",
+      "interaction": "proximity",
+      "outsideSchedule": "unavailable"
+    },
+    {
+      "name": "Aisha",
+      "schedule": [
+        {
+          "from": "08:00",
+          "to": "12:00",
+          "location": "Irving"
+        },
+        {
+          "from": "12:00",
+          "to": "17:00",
+          "location": "West Mall"
+        },
+        {
+          "from": "17:00",
+          "to": "21:00",
+          "location": "Nest"
+        }
+      ],
+      "movement": "walk_between_waypoints",
+      "interaction": "proximity",
+      "outsideSchedule": "unavailable"
+    },
+    {
+      "name": "Nora",
+      "schedule": [
+        {
+          "from": "08:00",
+          "to": "12:00",
+          "location": "Music Building"
+        },
+        {
+          "from": "12:00",
+          "to": "17:00",
+          "location": "Rose Garden"
+        },
+        {
+          "from": "17:00",
+          "to": "21:00",
+          "location": "Nest"
+        }
+      ],
+      "movement": "walk_between_waypoints",
+      "interaction": "proximity",
+      "outsideSchedule": "unavailable"
+    },
+    {
+      "name": "Leo",
+      "schedule": [
+        {
+          "from": "08:00",
+          "to": "12:00",
+          "location": "Marine Drive"
+        },
+        {
+          "from": "12:00",
+          "to": "17:00",
+          "location": "West Mall"
+        },
+        {
+          "from": "17:00",
+          "to": "21:00",
+          "location": "Nest"
+        }
+      ],
+      "movement": "walk_between_waypoints",
+      "interaction": "proximity",
+      "outsideSchedule": "unavailable"
+    }
+  ],
+  "hidden": [
+    {
+      "id": "hidden_first_light",
+      "title": "First Light",
+      "location": "Rose Garden",
+      "trigger": "sunrise"
+    },
+    {
+      "id": "hidden_rain_letter",
+      "title": "A Letter in the Rain",
+      "location": "Irving",
+      "trigger": "rain"
+    },
+    {
+      "id": "hidden_winter_tracks",
+      "title": "Winter Footprints",
+      "location": "Marine Drive",
+      "trigger": "snow"
+    },
+    {
+      "id": "hidden_night_echo",
+      "title": "An Echo at Dusk",
+      "location": "Lower Mall",
+      "trigger": "dusk"
+    },
+    {
+      "id": "hidden_anniversary",
+      "title": "The Anniversary",
+      "location": "Rose Garden",
+      "trigger": "april_19"
+    },
+    {
+      "id": "hidden_autumn_memory",
+      "title": "Autumn Memory",
+      "location": "Main Mall",
+      "trigger": "autumn"
+    },
+    {
+      "id": "hidden_old_route",
+      "title": "The Old Route",
+      "location": "Bus Exchange",
+      "trigger": "james_retired"
+    },
+    {
+      "id": "hidden_friends_photo",
+      "title": "One More Photograph",
+      "location": "Rose Garden",
+      "trigger": "multiplayer"
+    }
+  ],
+  "navigation": {
+    "mode": "ground_path",
+    "teleport": false
+  },
+  "quests": [
+    {
+      "id": "history_old_steps",
+      "npc": "Emily",
+      "location": "Irving",
+      "repeatable": false
+    },
+    {
+      "id": "history_five_virtues",
+      "npc": "Lin",
+      "location": "CK Choi Building",
+      "repeatable": false
+    },
+    {
+      "id": "history_lost_path",
+      "npc": "Alex",
+      "location": "West Mall",
+      "repeatable": false
+    },
+    {
+      "id": "history_old_music",
+      "npc": "Nora",
+      "location": "Music Building",
+      "repeatable": false
+    },
+    {
+      "id": "history_garden_view",
+      "npc": "Daniel",
+      "location": "Rose Garden",
+      "repeatable": false
+    },
+    {
+      "id": "history_names",
+      "npc": "Emily",
+      "location": "Main Mall",
+      "repeatable": false
+    },
+    {
+      "id": "history_paper",
+      "npc": "Maya",
+      "location": "Irving",
+      "repeatable": false
+    },
+    {
+      "id": "history_theatre",
+      "npc": "Nora",
+      "location": "Frederic Wood Theatre",
+      "repeatable": false
+    },
+    {
+      "id": "history_art",
+      "npc": "Emily",
+      "location": "Belkin Art Gallery",
+      "repeatable": false
+    },
+    {
+      "id": "history_archive",
+      "npc": "Alex",
+      "location": "Irving",
+      "repeatable": false
+    },
+    {
+      "id": "life_umbrella",
+      "npc": "Sam",
+      "location": "Nest",
+      "repeatable": false
+    },
+    {
+      "id": "life_study",
+      "npc": "Aisha",
+      "location": "Irving",
+      "repeatable": false
+    },
+    {
+      "id": "life_club",
+      "npc": "Leo",
+      "location": "Nest",
+      "repeatable": false
+    },
+    {
+      "id": "life_meal",
+      "npc": "Sam",
+      "location": "University Boulevard",
+      "repeatable": false
+    },
+    {
+      "id": "life_bike",
+      "npc": "Aisha",
+      "location": "Main Mall",
+      "repeatable": false
+    },
+    {
+      "id": "life_letter",
+      "npc": "Lin",
+      "location": "Marine Drive",
+      "repeatable": false
+    },
+    {
+      "id": "life_roommate",
+      "npc": "Sam",
+      "location": "Marine Drive",
+      "repeatable": false
+    },
+    {
+      "id": "life_exam",
+      "npc": "Aisha",
+      "location": "Buchanan",
+      "repeatable": false
+    },
+    {
+      "id": "life_volunteer",
+      "npc": "Nora",
+      "location": "Nest",
+      "repeatable": false
+    },
+    {
+      "id": "life_farewell",
+      "npc": "Leo",
+      "location": "Bus Exchange",
+      "repeatable": false
+    },
+    {
+      "id": "mystery_key",
+      "npc": "Maya",
+      "location": "Nest",
+      "repeatable": false
+    },
+    {
+      "id": "mystery_postcard",
+      "npc": "Emily",
+      "location": "Irving",
+      "repeatable": false
+    },
+    {
+      "id": "mystery_bell",
+      "npc": "Sam",
+      "location": "Main Mall",
+      "repeatable": false
+    },
+    {
+      "id": "mystery_light",
+      "npc": "Alex",
+      "location": "West Mall",
+      "repeatable": false
+    },
+    {
+      "id": "mystery_map",
+      "npc": "Daniel",
+      "location": "Rose Garden",
+      "repeatable": false
+    },
+    {
+      "id": "mystery_voice",
+      "npc": "Michael",
+      "location": "Irving",
+      "repeatable": false
+    },
+    {
+      "id": "mystery_bench",
+      "npc": "Maya",
+      "location": "Lower Mall",
+      "repeatable": false
+    },
+    {
+      "id": "mystery_scarf",
+      "npc": "Emily",
+      "location": "Nest",
+      "repeatable": false
+    },
+    {
+      "id": "mystery_clock",
+      "npc": "Alex",
+      "location": "Buchanan",
+      "repeatable": false
+    },
+    {
+      "id": "mystery_envelope",
+      "npc": "Anna",
+      "location": "Irving",
+      "repeatable": false
+    },
+    {
+      "id": "nature_rain",
+      "npc": "Aisha",
+      "location": "Main Mall",
+      "repeatable": false
+    },
+    {
+      "id": "nature_trees",
+      "npc": "Lin",
+      "location": "West Mall",
+      "repeatable": false
+    },
+    {
+      "id": "nature_sunset",
+      "npc": "Nora",
+      "location": "Rose Garden",
+      "repeatable": false
+    },
+    {
+      "id": "nature_birds",
+      "npc": "Sam",
+      "location": "Lower Mall",
+      "repeatable": false
+    },
+    {
+      "id": "nature_leaves",
+      "npc": "Emily",
+      "location": "Main Mall",
+      "repeatable": false
+    },
+    {
+      "id": "nature_snow",
+      "npc": "Alex",
+      "location": "Marine Drive",
+      "repeatable": false
+    },
+    {
+      "id": "nature_wind",
+      "npc": "Daniel",
+      "location": "Rose Garden",
+      "repeatable": false
+    },
+    {
+      "id": "nature_garden",
+      "npc": "Lin",
+      "location": "Botanical Garden",
+      "repeatable": false
+    },
+    {
+      "id": "nature_forest",
+      "npc": "Aisha",
+      "location": "Lower Mall",
+      "repeatable": false
+    },
+    {
+      "id": "nature_night",
+      "npc": "Nora",
+      "location": "Rose Garden",
+      "repeatable": false
+    },
+    {
+      "id": "social_photo",
+      "npc": "Daniel",
+      "location": "Rose Garden",
+      "repeatable": false
+    },
+    {
+      "id": "social_walk",
+      "npc": "Sam",
+      "location": "Main Mall",
+      "repeatable": false
+    },
+    {
+      "id": "social_cycle",
+      "npc": "Leo",
+      "location": "West Mall",
+      "repeatable": false
+    },
+    {
+      "id": "social_bus",
+      "npc": "James",
+      "location": "Bus Exchange",
+      "repeatable": false
+    },
+    {
+      "id": "social_quiz",
+      "npc": "Emily",
+      "location": "Nest",
+      "repeatable": false
+    },
+    {
+      "id": "social_relay",
+      "npc": "Daniel",
+      "location": "Main Mall",
+      "repeatable": false
+    },
+    {
+      "id": "social_arena",
+      "npc": "Sam",
+      "location": "Arena",
+      "repeatable": false
+    },
+    {
+      "id": "social_horse",
+      "npc": "Leo",
+      "location": "West Mall",
+      "repeatable": false
+    },
+    {
+      "id": "social_tour",
+      "npc": "Aisha",
+      "location": "Bus Exchange",
+      "repeatable": false
+    },
+    {
+      "id": "social_reunion",
+      "npc": "Michael",
+      "location": "Nest",
+      "repeatable": false
+    }
+  ]
+}
